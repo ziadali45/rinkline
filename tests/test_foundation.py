@@ -1,0 +1,251 @@
+"""Foundation: db perms, migrations, auth fail-closed, permission pin,
+health/metrics, Sentry scrubbing, command reference, duplication gate."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import stat
+from pathlib import Path
+
+import pytest
+
+from rinkline import observability
+from rinkline.auth import (
+    PERMISSION_MAP,
+    Actor,
+    assert_permission_map,
+    authenticate,
+    create_actor,
+    hash_token,
+    require_permission,
+    verify_token,
+)
+from rinkline.cli import COMMANDS, main, parse_argv, run
+from rinkline.dates import normalise_ts, parse_ts
+from rinkline.db import MIGRATIONS, connect, schema_version
+from rinkline.errors import (
+    AuthError,
+    ConfigError,
+    MigrationError,
+    PermissionDeniedError,
+    ValidationError,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_database_file_is_owner_only(db_path: Path) -> None:
+    connect(db_path).close()
+    assert stat.S_IMODE(os.stat(db_path).st_mode) == 0o600
+
+
+def test_migrations_apply_in_order_and_are_idempotent(conn: sqlite3.Connection) -> None:
+    assert [m.version for m in MIGRATIONS] == sorted(m.version for m in MIGRATIONS)
+    assert schema_version(conn) == MIGRATIONS[-1].version
+    connect(":memory:").close()  # fresh db migrates cleanly too
+
+
+def test_altered_migration_history_is_refused(db_path: Path) -> None:
+    conn = connect(db_path)
+    conn.execute("UPDATE schema_migrations SET checksum = 'tampered' WHERE version = 2")
+    conn.commit()
+    conn.close()
+    with pytest.raises(MigrationError, match="altered"):
+        connect(db_path)
+
+
+def test_unknown_future_migration_is_refused(db_path: Path) -> None:
+    conn = connect(db_path)
+    conn.execute(
+        "INSERT INTO schema_migrations VALUES (99, 'from_the_future', 'x', '2026-01-01T00:00:00Z')"
+    )
+    conn.commit()
+    conn.close()
+    with pytest.raises(MigrationError, match="unknown migration 99"):
+        connect(db_path)
+
+
+def test_token_hash_is_scrypt_and_verifies() -> None:
+    stored = hash_token("correct horse battery")
+    assert stored.startswith("scrypt$")
+    assert "correct horse" not in stored
+    assert verify_token("correct horse battery", stored)
+    assert not verify_token("wrong horse battery", stored)
+
+
+def test_auth_fails_closed_without_secret(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    create_actor(conn, "ada", "admin", token="ada-token-123456")
+    monkeypatch.delenv("RINKLINE_TOKEN_SECRET")
+    with pytest.raises(ConfigError, match="RINKLINE_TOKEN_SECRET"):
+        authenticate(conn, "ada", "ada-token-123456")
+    with pytest.raises(ConfigError):
+        create_actor(conn, "bob", "viewer", token="bob-token-123456")
+
+
+def test_auth_rejects_missing_unknown_inactive_and_wrong(conn: sqlite3.Connection) -> None:
+    create_actor(conn, "ada", "admin", token="ada-token-123456")
+    for name, token in [(None, "x"), ("ada", None), ("ghost", "ada-token-123456")]:
+        with pytest.raises(AuthError):
+            authenticate(conn, name, token)
+    with pytest.raises(AuthError, match="invalid token"):
+        authenticate(conn, "ada", "not-the-token-123")
+    conn.execute("UPDATE actors SET active = 0 WHERE name = 'ada'")
+    conn.commit()
+    with pytest.raises(AuthError, match="inactive"):
+        authenticate(conn, "ada", "ada-token-123456")
+
+
+def test_permission_map_pinned_both_directions() -> None:
+    assert set(PERMISSION_MAP) == set(COMMANDS)
+    assert_permission_map(set(COMMANDS))  # exact match passes
+    with pytest.raises(ConfigError, match="drift"):
+        assert_permission_map(set(COMMANDS) | {"sheets explode"})
+    with pytest.raises(ConfigError, match="drift"):
+        assert_permission_map(set(COMMANDS) - {"sheets list"})
+
+
+def test_role_ranking_and_unknown_command_denied() -> None:
+    viewer = Actor(id=1, name="vic", role="viewer")
+    assert viewer.can("sheets list")
+    assert not viewer.can("sheets add")
+    assert not viewer.can("sheets explode")  # unmapped: fail closed
+    with pytest.raises(PermissionDeniedError, match="needs manager"):
+        require_permission(viewer, "sheets add")
+    with pytest.raises(PermissionDeniedError, match="no permission rule"):
+        require_permission(viewer, "sheets explode")
+
+
+def test_cli_bootstrap_then_permission_enforced(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RINKLINE_DB", str(db_path))
+    created = run(
+        ["actors", "add", "--name", "ada", "--role", "admin", "--new-token", "ada-token-123456"]
+    )
+    assert created["role"] == "admin"
+    # Registry no longer empty: unauthenticated add must fail.
+    with pytest.raises(AuthError):
+        run(["actors", "add", "--name", "eve", "--role", "admin"])
+    # Viewer cannot add sheets even with a valid token.
+    run(
+        [
+            "actors",
+            "add",
+            "--name",
+            "vic",
+            "--role",
+            "viewer",
+            "--new-token",
+            "vic-token-123456",
+            "--actor",
+            "ada",
+            "--token",
+            "ada-token-123456",
+        ]
+    )
+    with pytest.raises(PermissionDeniedError):
+        run(
+            [
+                "sheets",
+                "add",
+                "--name",
+                "X",
+                "--length-m",
+                "60",
+                "--width-m",
+                "30",
+                "--current-thickness-mm",
+                "35",
+                "--actor",
+                "vic",
+                "--token",
+                "vic-token-123456",
+            ]
+        )
+
+
+def test_cli_unknown_command_and_bad_usage() -> None:
+    with pytest.raises(ValidationError, match="unknown command"):
+        run(["sheets", "explode"])
+    with pytest.raises(ValidationError, match="usage"):
+        parse_argv(["sheets"])
+
+
+def test_health_and_metrics(conn: sqlite3.Connection) -> None:
+    report = observability.health(conn)
+    assert report["status"] == "ok"
+    assert report["schema_version"] == MIGRATIONS[-1].version
+    observability.record_audit(conn, "ada", "sheets list", "ok")
+    text = observability.render_metrics(conn)
+    assert "# TYPE rinkline_records gauge" in text
+    assert 'rinkline_records{table="ice_sheets"} 0' in text
+    assert 'rinkline_commands_total{command="sheets list",outcome="ok"} 1' in text
+    assert "rinkline_open_incidents 0" in text
+
+
+def test_sentry_is_env_only_and_scrubs() -> None:
+    assert observability.init_sentry() is False  # no DSN in test env
+    dirty = {
+        "token": "abc",
+        "nested": {"Authorization": "Bearer x", "keep": 1},
+        "items": [{"password": "p"}],
+    }
+    assert observability.scrub(dirty) == {
+        "token": "[redacted]",
+        "nested": {"Authorization": "[redacted]", "keep": 1},
+        "items": [{"password": "[redacted]"}],
+    }
+
+
+def test_dates_normalise_offsets_and_reject_naive() -> None:
+    assert normalise_ts("2026-12-26T20:00:00+02:00") == "2026-12-26T18:00:00Z"
+    assert normalise_ts("2026-12-26") == "2026-12-26T00:00:00Z"
+    with pytest.raises(ValidationError, match="timezone"):
+        parse_ts("2026-12-26T20:00:00")
+    with pytest.raises(ValidationError, match="ISO-8601"):
+        parse_ts("next friday-ish")
+
+
+def test_command_reference_is_pinned() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "gen_ref", ROOT / "scripts" / "generate_command_reference.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    on_disk = (ROOT / "docs" / "command-reference.md").read_text(encoding="utf-8")
+    assert on_disk == module.render()
+    for name in COMMANDS:
+        assert f"rinkline {name}" in on_disk
+
+
+def test_duplication_ceilings_are_the_agreed_ones() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("dup", ROOT / "scripts" / "check_duplication.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.CEILING_PERCENT == 16.0
+    assert module.CEILING_BLOCK_REPEATS == 5
+    percent, repeats, _total = module.measure()
+    assert percent <= 14.5
+    assert repeats <= 3
+
+
+def test_main_exit_codes(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RINKLINE_DB", str(db_path))
+    assert (
+        main(
+            ["actors", "add", "--name", "ada", "--role", "admin", "--new-token", "ada-token-123456"]
+        )
+        == 0
+    )
+    assert main(["system", "health", "--actor", "ada", "--token", "ada-token-123456"]) == 0
+    assert main(["system", "health", "--actor", "ada", "--token", "wrong-token-999"]) == 5
+    assert main(["bogus", "command"]) == 2
