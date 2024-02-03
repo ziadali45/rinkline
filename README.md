@@ -70,7 +70,7 @@ pip install -e .
 ruff check src tests scripts
 ruff format --check src tests scripts
 mypy
-uv run python scripts/check_duplication.py   # ceilings: 16.0% / 5 repeats
+uv run python scripts/duplication.py   # ceilings: 16.0% / 5 repeats
 pytest
 uv run python scripts/generate_command_reference.py  # after command changes
 ```
