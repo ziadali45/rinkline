@@ -9,11 +9,77 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline actors add` | admin | `--name`, `--role`, `--new-token` | Register an actor; prints its token once. |
 | `rinkline actors deactivate` | admin | `--name` | Deactivate an actor. |
 | `rinkline actors list` | manager | — | List registered actors. |
+| `rinkline coaches add` | manager | `--name`, `--certified-level`, `--hourly-rate-cents`, `--max-students` | Register a coach (rate is sensitive). |
+| `rinkline coaches list` | manager | `--status` | List coaches with rates. |
+| `rinkline concessions add` | manager | `--sku`, `--name`, `--category`, `--price-cents`, `--cost-cents`, `--stock`, `--reorder-level`, `--expires-at` | Add a concession item. |
+| `rinkline concessions list` | viewer | `--category`, `--status` | List items with margin and stock value. |
+| `rinkline concessions low-stock` | operator | — | Items at or under reorder level. |
+| `rinkline concessions restock` | operator | `--id`, `--quantity`, `--expires-at` | Add stock to an item. |
+| `rinkline concessions sales` | operator | `--item-id` | List recorded sales. |
+| `rinkline concessions sell` | operator | `--item-id`, `--quantity`, `--sold-at`, `--payment` | Sell units; stock decrements atomically. |
+| `rinkline concessions write-off` | manager | `--at` | Write off expired stock as of a date. |
+| `rinkline games forfeit` | operator | `--id`, `--forfeited-by` | Record a 3-0 forfeit. |
+| `rinkline games list` | viewer | `--league-id`, `--status` | List games. |
+| `rinkline games record` | operator | `--id`, `--home-goals`, `--away-goals` | Record a final score. |
+| `rinkline games schedule` | manager | `--league-id`, `--home-team-id`, `--away-team-id`, `--starts-at` | Schedule a league game. |
+| `rinkline giftcards expire` | manager | `--at` | Expire cards past validity as of a date. |
+| `rinkline giftcards issue` | operator | `--code`, `--initial-cents`, `--issued-at`, `--purchaser-name`, `--recipient-name` | Issue a gift card (check-digit code). |
+| `rinkline giftcards liability` | manager | — | Outstanding balance owed to holders. |
+| `rinkline giftcards list` | operator | `--status` | List cards by expiry (codes are sensitive). |
+| `rinkline giftcards redeem` | operator | `--code`, `--amount-cents`, `--redeemed-at`, `--note` | Redeem part or all of a balance. |
+| `rinkline giftcards show` | operator | `--code` | Show a card and its redemptions. |
+| `rinkline giftcards void` | manager | `--id` | Void a card (manager only). |
 | `rinkline incidents escalate` | manager | `--id` | Escalate a severity 3+ incident. |
 | `rinkline incidents list` | viewer | `--status`, `--min-severity` | List incidents. |
 | `rinkline incidents report` | operator | `--sheet-id`, `--category`, `--severity`, `--description` | Report a safety incident. |
 | `rinkline incidents resolve` | operator | `--id`, `--resolution-note` | Resolve with a resolution note. |
 | `rinkline incidents triage` | operator | `--id` | Pick an incident up for triage. |
+| `rinkline leagues add` | manager | `--name`, `--division`, `--season-starts-at`, `--season-ends-at` | Create a league season. |
+| `rinkline leagues list` | viewer | `--division`, `--status` | List leagues. |
+| `rinkline leagues standings` | viewer | `--league-id` | Computed league table. |
+| `rinkline lessons add` | manager | `--coach-id`, `--sheet-id`, `--title`, `--level`, `--starts-at`, `--ends-at`, `--capacity` | Schedule a group lesson. |
+| `rinkline lessons assess` | operator | `--id`, `--assessment-score` | Assess an enrolment; promotion rule applies. |
+| `rinkline lessons cancel` | manager | `--id` | Cancel a scheduled lesson. |
+| `rinkline lessons enrol` | operator | `--lesson-id`, `--student-name`, `--current-level` | Enrol a student (level-checked). |
+| `rinkline lessons list` | viewer | `--coach-id`, `--level` | List lessons with places left. |
+| `rinkline lessons show` | viewer | `--id` | Show a lesson and its enrolments. |
+| `rinkline lockers add` | manager | `--label`, `--size`, `--zone` | Add a locker to a zone. |
+| `rinkline lockers assign` | operator | `--id`, `--holder-name`, `--assigned-at`, `--days` | Assign a locker to a holder. |
+| `rinkline lockers list` | operator | `--size`, `--status`, `--zone` | List lockers (holder names are sensitive). |
+| `rinkline lockers overdue` | operator | `--at` | Overdue lockers as of a date. |
+| `rinkline lockers quote` | viewer | `--size`, `--days` | Rent and deposit for a size and term. |
+| `rinkline lockers release` | operator | `--id`, `--released-at` | Release; overdue fee capped at deposit. |
+| `rinkline lockers retire` | manager | `--id` | Retire a locker permanently. |
+| `rinkline lost claim` | operator | `--id`, `--claimant-name`, `--claimed-at`, `--id-verified` | Hand an item to its claimant. |
+| `rinkline lost dispose` | manager | `--id`, `--at` | Donate or dispose past-deadline items. |
+| `rinkline lost list` | operator | `--category`, `--status` | List lost property (claimants are sensitive). |
+| `rinkline lost report` | operator | `--description`, `--category`, `--found-at`, `--found-location` | Log a found item; deadline computed. |
+| `rinkline lost sweep` | operator | `--at` | Items past deadline at a date. |
+| `rinkline maintenance add` | operator | `--title`, `--area`, `--priority`, `--reported-at`, `--estimated-minutes`, `--assigned-to`, `--recurrence-days` | Report a task; SLA sets the due date. |
+| `rinkline maintenance assign` | operator | `--id`, `--assigned-to` | Assign a task to a person. |
+| `rinkline maintenance cancel` | manager | `--id` | Cancel a non-critical task. |
+| `rinkline maintenance complete` | operator | `--id`, `--completed-at`, `--actual-minutes` | Complete; recurrence reschedules. |
+| `rinkline maintenance list` | viewer | `--area`, `--priority`, `--status` | List tasks by due date. |
+| `rinkline maintenance overdue` | manager | `--at` | Overdue tasks with escalation level. |
+| `rinkline maintenance start` | operator | `--id` | Start work on a task. |
+| `rinkline memberships add` | operator | `--member-name`, `--plan`, `--starts-at` | Start a membership (expiry computed). |
+| `rinkline memberships cancel` | manager | `--id` | Cancel a membership. |
+| `rinkline memberships check` | operator | `--id`, `--at` | Entry state at an explicit date. |
+| `rinkline memberships freeze` | operator | `--id`, `--days`, `--at` | Freeze and push expiry out. |
+| `rinkline memberships list` | operator | `--plan`, `--status` | List memberships by expiry. |
+| `rinkline memberships plans` | viewer | — | Plan lengths and prices in cents. |
+| `rinkline memberships renew` | manager | `--id`, `--at`, `--plan` | Renew; early renewal is discounted. |
+| `rinkline memberships show` | operator | `--id` | Show one membership. |
+| `rinkline parties book` | operator | `--host-name`, `--contact-email`, `--sheet-id`, `--starts-at`, `--ends-at`, `--guests`, `--package` | Reserve a party booking. |
+| `rinkline parties cancel` | manager | `--id`, `--cancelled-at` | Cancel; refund by notice given. |
+| `rinkline parties confirm` | operator | `--id`, `--deposit-paid-cents` | Confirm once the deposit is paid. |
+| `rinkline parties list` | manager | `--status`, `--package` | List bookings (contacts are sensitive). |
+| `rinkline parties quote` | viewer | `--package`, `--guests` | Price and deposit for a package. |
+| `rinkline parties show` | manager | `--id` | Show one booking. |
+| `rinkline refrigeration alerts` | viewer | `--sheet-id` | Latest non-ok reading per sheet. |
+| `rinkline refrigeration efficiency` | manager | `--sheet-id`, `--from`, `--to` | Energy use over an explicit window. |
+| `rinkline refrigeration list` | viewer | `--sheet-id`, `--status` | List readings in time order. |
+| `rinkline refrigeration record` | operator | `--sheet-id`, `--recorded-at`, `--brine-temp-c`, `--ice-temp-c`, `--ambient-temp-c`, `--compressor-load-pct`, `--meter-kwh` | Record a plant reading; alerts derived. |
 | `rinkline rentals add-pair` | manager | `--label`, `--size-eu`, `--condition` | Add a skate pair to stock. |
 | `rinkline rentals list` | viewer | `--size-eu`, `--status` | List skate pairs. |
 | `rinkline rentals recommend` | viewer | `--foot-mm` | Recommend a size from foot length. |
@@ -34,3 +100,5 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline sheets show` | viewer | `--id` | Show one sheet and recent resurfacing. |
 | `rinkline system health` | viewer | — | Database and schema health. |
 | `rinkline system metrics` | manager | — | Prometheus metrics text. |
+| `rinkline teams add` | manager | `--league-id`, `--name`, `--captain-name`, `--roster-size` | Register a team in a league. |
+| `rinkline teams list` | viewer | `--league-id` | List teams. |
