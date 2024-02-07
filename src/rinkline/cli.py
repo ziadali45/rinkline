@@ -14,7 +14,22 @@ import os
 import sys
 from typing import Any
 
-from rinkline import incidents, rentals, sessions, sheets
+from rinkline import (
+    concessions,
+    giftcards,
+    incidents,
+    leagues,
+    lessons,
+    lockers,
+    lostproperty,
+    maintenance,
+    memberships,
+    parties,
+    refrigeration,
+    rentals,
+    sessions,
+    sheets,
+)
 from rinkline.auth import (
     Actor,
     assert_permission_map,
@@ -36,8 +51,28 @@ from rinkline.observability import (
 )
 from rinkline.store import Spec, Store
 
+# One module per domain slice; each declares SPECS and COMMANDS.
+# Adding a slice means adding it here and to the permission map —
+# assert_permission_map() below refuses to start if either is missed.
+_MODULES = (
+    sheets,
+    sessions,
+    rentals,
+    incidents,
+    lessons,
+    leagues,
+    memberships,
+    lockers,
+    concessions,
+    giftcards,
+    maintenance,
+    refrigeration,
+    lostproperty,
+    parties,
+)
+
 SPECS: dict[str, Spec] = {}
-for _module in (sheets, sessions, rentals, incidents):
+for _module in _MODULES:
     SPECS.update(_module.SPECS)
 
 
@@ -83,10 +118,7 @@ COMMANDS: dict[str, Command] = {
     command.name: command
     for command in (
         *_SYSTEM_COMMANDS,
-        *sheets.COMMANDS,
-        *sessions.COMMANDS,
-        *rentals.COMMANDS,
-        *incidents.COMMANDS,
+        *(command for module in _MODULES for command in module.COMMANDS),
     )
 }
 
