@@ -27,37 +27,118 @@ _ROLE_RANK = {role: rank for rank, role in enumerate(ROLES)}
 _SECRET_ENV = "RINKLINE_TOKEN_SECRET"
 _SCRYPT_N = 2**14
 
-# command -> minimum role. Pinned both ways against cli.COMMANDS in tests
-# and at startup via assert_permission_map().
+# Minimum role per command, grouped by role so the sensitive surface is
+# readable at a glance: anything exposing personal data (holder names,
+# claimant names, host contacts, gift-card codes, coach rates) sits at
+# operator or above, and money-moving or destructive commands at
+# manager. Pinned both ways against cli.COMMANDS in tests and at
+# startup via assert_permission_map().
+_COMMANDS_BY_ROLE: dict[str, tuple[str, ...]] = {
+    "viewer": (
+        "system health",
+        "sheets list",
+        "sheets show",
+        "sessions list",
+        "sessions show",
+        "rentals list",
+        "rentals recommend",
+        "incidents list",
+        "lessons list",
+        "lessons show",
+        "leagues list",
+        "leagues standings",
+        "teams list",
+        "games list",
+        "memberships plans",
+        "lockers quote",
+        "concessions list",
+        "maintenance list",
+        "refrigeration list",
+        "refrigeration alerts",
+        "parties quote",
+    ),
+    "operator": (
+        "sheets resurface",
+        "sessions admit",
+        "rentals rent",
+        "rentals return",
+        "incidents report",
+        "incidents triage",
+        "incidents resolve",
+        "lessons enrol",
+        "lessons assess",
+        "games record",
+        "games forfeit",
+        "memberships add",
+        "memberships list",
+        "memberships show",
+        "memberships check",
+        "memberships freeze",
+        "lockers list",
+        "lockers assign",
+        "lockers release",
+        "lockers overdue",
+        "concessions sell",
+        "concessions restock",
+        "concessions low-stock",
+        "concessions sales",
+        "giftcards issue",
+        "giftcards show",
+        "giftcards list",
+        "giftcards redeem",
+        "maintenance add",
+        "maintenance assign",
+        "maintenance start",
+        "maintenance complete",
+        "refrigeration record",
+        "lost report",
+        "lost list",
+        "lost claim",
+        "lost sweep",
+        "parties book",
+        "parties confirm",
+    ),
+    "manager": (
+        "system metrics",
+        "actors list",
+        "sheets add",
+        "sheets close",
+        "sheets reopen",
+        "sessions add",
+        "sessions cancel",
+        "sessions refund",
+        "rentals add-pair",
+        "rentals retire",
+        "incidents escalate",
+        "coaches add",
+        "coaches list",
+        "lessons add",
+        "lessons cancel",
+        "leagues add",
+        "teams add",
+        "games schedule",
+        "memberships renew",
+        "memberships cancel",
+        "lockers add",
+        "lockers retire",
+        "concessions add",
+        "concessions write-off",
+        "giftcards void",
+        "giftcards expire",
+        "giftcards liability",
+        "maintenance cancel",
+        "maintenance overdue",
+        "refrigeration efficiency",
+        "lost dispose",
+        "parties list",
+        "parties show",
+        "parties cancel",
+    ),
+    "admin": ("actors add", "actors deactivate"),
+}
+
 PERMISSION_MAP: dict[str, str] = {
-    "system health": "viewer",
-    "system metrics": "manager",
-    "actors add": "admin",
-    "actors list": "manager",
-    "actors deactivate": "admin",
-    "sheets add": "manager",
-    "sheets list": "viewer",
-    "sheets show": "viewer",
-    "sheets resurface": "operator",
-    "sheets close": "manager",
-    "sheets reopen": "manager",
-    "sessions add": "manager",
-    "sessions list": "viewer",
-    "sessions show": "viewer",
-    "sessions cancel": "manager",
-    "sessions admit": "operator",
-    "sessions refund": "manager",
-    "rentals add-pair": "manager",
-    "rentals list": "viewer",
-    "rentals recommend": "viewer",
-    "rentals rent": "operator",
-    "rentals return": "operator",
-    "rentals retire": "manager",
-    "incidents report": "operator",
-    "incidents list": "viewer",
-    "incidents triage": "operator",
-    "incidents escalate": "manager",
-    "incidents resolve": "operator",
+    command: role for role, commands in _COMMANDS_BY_ROLE.items() for command in commands
 }
 
 
@@ -76,6 +157,9 @@ class Actor:
 
 def assert_permission_map(commands: set[str]) -> None:
     """Pin the map to the registry in both directions."""
+    listed = [command for group in _COMMANDS_BY_ROLE.values() for command in group]
+    if len(listed) != len(set(listed)):
+        raise ConfigError("permission map lists a command under two roles")
     mapped = set(PERMISSION_MAP)
     if mapped != commands:
         missing = sorted(commands - mapped)
