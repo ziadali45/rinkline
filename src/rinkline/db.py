@@ -161,6 +161,198 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        6,
+        "coaches_lessons_enrolments",
+        """
+        CREATE TABLE coaches (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE,
+            certified_level INTEGER NOT NULL, hourly_rate_cents INTEGER NOT NULL,
+            max_students INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE lessons (
+            id INTEGER PRIMARY KEY,
+            coach_id INTEGER NOT NULL REFERENCES coaches(id),
+            sheet_id INTEGER NOT NULL REFERENCES ice_sheets(id),
+            title TEXT NOT NULL, level INTEGER NOT NULL,
+            starts_at TEXT NOT NULL, ends_at TEXT NOT NULL,
+            capacity INTEGER NOT NULL, price_cents INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE lesson_enrolments (
+            id INTEGER PRIMARY KEY,
+            lesson_id INTEGER NOT NULL REFERENCES lessons(id),
+            student_name TEXT NOT NULL, current_level INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'enrolled',
+            assessment_score INTEGER, promoted_to_level INTEGER,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        7,
+        "leagues_teams_games",
+        """
+        CREATE TABLE leagues (
+            id INTEGER PRIMARY KEY, name TEXT NOT NULL, division TEXT NOT NULL,
+            season_starts_at TEXT NOT NULL, season_ends_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE teams (
+            id INTEGER PRIMARY KEY,
+            league_id INTEGER NOT NULL REFERENCES leagues(id),
+            name TEXT NOT NULL, captain_name TEXT NOT NULL,
+            roster_size INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE games (
+            id INTEGER PRIMARY KEY,
+            league_id INTEGER NOT NULL REFERENCES leagues(id),
+            home_team_id INTEGER NOT NULL REFERENCES teams(id),
+            away_team_id INTEGER NOT NULL REFERENCES teams(id),
+            starts_at TEXT NOT NULL, home_goals INTEGER NOT NULL DEFAULT 0,
+            away_goals INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'scheduled', forfeited_by TEXT,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        8,
+        "memberships",
+        """
+        CREATE TABLE memberships (
+            id INTEGER PRIMARY KEY, member_name TEXT NOT NULL, plan TEXT NOT NULL,
+            starts_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+            price_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+            freeze_days_used INTEGER NOT NULL DEFAULT 0, frozen_until TEXT,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        9,
+        "lockers",
+        """
+        CREATE TABLE lockers (
+            id INTEGER PRIMARY KEY, label TEXT NOT NULL UNIQUE,
+            size TEXT NOT NULL, zone TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'available', holder_name TEXT,
+            assigned_at TEXT, rented_until TEXT,
+            deposit_cents INTEGER NOT NULL DEFAULT 0,
+            rent_cents INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        10,
+        "concession_items_and_sales",
+        """
+        CREATE TABLE concession_items (
+            id INTEGER PRIMARY KEY, sku TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+            category TEXT NOT NULL, price_cents INTEGER NOT NULL,
+            cost_cents INTEGER NOT NULL, stock INTEGER NOT NULL DEFAULT 0,
+            reorder_level INTEGER NOT NULL DEFAULT 0, expires_at TEXT,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE concession_sales (
+            id INTEGER PRIMARY KEY,
+            item_id INTEGER NOT NULL REFERENCES concession_items(id),
+            quantity INTEGER NOT NULL, unit_price_cents INTEGER NOT NULL,
+            total_cents INTEGER NOT NULL, sold_at TEXT NOT NULL,
+            payment TEXT NOT NULL DEFAULT 'card',
+            status TEXT NOT NULL DEFAULT 'completed',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        11,
+        "gift_cards_and_redemptions",
+        """
+        CREATE TABLE gift_cards (
+            id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE,
+            initial_cents INTEGER NOT NULL, balance_cents INTEGER NOT NULL,
+            issued_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+            purchaser_name TEXT NOT NULL, recipient_name TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE gift_card_redemptions (
+            id INTEGER PRIMARY KEY,
+            card_id INTEGER NOT NULL REFERENCES gift_cards(id),
+            amount_cents INTEGER NOT NULL, balance_after_cents INTEGER NOT NULL,
+            redeemed_at TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        12,
+        "maintenance_tasks",
+        """
+        CREATE TABLE maintenance_tasks (
+            id INTEGER PRIMARY KEY, title TEXT NOT NULL, area TEXT NOT NULL,
+            priority TEXT NOT NULL, reported_at TEXT NOT NULL, due_at TEXT NOT NULL,
+            estimated_minutes INTEGER NOT NULL, assigned_to TEXT,
+            status TEXT NOT NULL DEFAULT 'open', completed_at TEXT,
+            actual_minutes INTEGER, recurrence_days INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        13,
+        "energy_readings",
+        """
+        CREATE TABLE energy_readings (
+            id INTEGER PRIMARY KEY,
+            sheet_id INTEGER NOT NULL REFERENCES ice_sheets(id),
+            recorded_at TEXT NOT NULL, brine_temp_c REAL NOT NULL,
+            ice_temp_c REAL NOT NULL, ambient_temp_c REAL NOT NULL,
+            compressor_load_pct REAL NOT NULL, meter_kwh REAL NOT NULL,
+            status TEXT NOT NULL DEFAULT 'ok', alert_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        14,
+        "lost_items",
+        """
+        CREATE TABLE lost_items (
+            id INTEGER PRIMARY KEY, description TEXT NOT NULL, category TEXT NOT NULL,
+            found_at TEXT NOT NULL, found_location TEXT NOT NULL,
+            finder_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'stored',
+            claim_deadline TEXT NOT NULL, claimant_name TEXT, claimed_at TEXT,
+            id_verified INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
+    Migration(
+        15,
+        "party_bookings",
+        """
+        CREATE TABLE party_bookings (
+            id INTEGER PRIMARY KEY, host_name TEXT NOT NULL,
+            contact_email TEXT NOT NULL,
+            sheet_id INTEGER NOT NULL REFERENCES ice_sheets(id),
+            starts_at TEXT NOT NULL, ends_at TEXT NOT NULL,
+            guests INTEGER NOT NULL, package TEXT NOT NULL,
+            price_cents INTEGER NOT NULL, deposit_cents INTEGER NOT NULL,
+            deposit_paid_cents INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'reserved',
+            cancel_refund_cents INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        """,
+    ),
 )
 
 
