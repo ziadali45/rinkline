@@ -11,9 +11,18 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline.commands import Args, Command, Context, pick, require, require_int
+from rinkline.commands import (
+    Args,
+    Command,
+    Context,
+    creator,
+    lister,
+    require,
+    require_int,
+    transitioner,
+)
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Field, Record, Spec, Store
+from rinkline.store import Record, Spec, Store, count, flag, ref, status, text
 
 CATEGORIES = ("fall", "collision", "medical", "equipment", "other")
 FOLLOW_UP_SEVERITY = 4
@@ -32,17 +41,15 @@ def _validate_report(store: Store, values: Record) -> None:
 INCIDENT_SPEC = Spec(
     table="safety_incidents",
     fields=(
-        Field("sheet_id", "int", required=False),
-        Field("category", choices=CATEGORIES),
-        Field("severity", "int", minimum=1, maximum=5),
-        Field("description", max_length=1000),
-        Field("reported_by", max_length=80),
-        Field(
-            "status", default="reported", choices=("reported", "triaged", "escalated", "resolved")
-        ),
-        Field("follow_up_required", "bool", default=0),
-        Field("triaged_by", required=False, max_length=80),
-        Field("resolution_note", required=False, default="", max_length=1000),
+        ref("sheet_id", required=False),
+        text("category", choices=CATEGORIES),
+        count("severity", minimum=1, maximum=5),
+        text("description", 1000),
+        text("reported_by"),
+        status("reported", ("reported", "triaged", "escalated", "resolved")),
+        flag("follow_up_required"),
+        text("triaged_by", required=False),
+        text("resolution_note", 1000, required=False, default=""),
     ),
     status_field="status",
     transitions={
@@ -56,31 +63,20 @@ INCIDENT_SPEC = Spec(
 
 SPECS = {INCIDENT_SPEC.table: INCIDENT_SPEC}
 
-
-def report(ctx: Context, args: Args) -> Record:
-    values = pick(args, ("sheet_id", "category", "severity", "description", "follow_up_required"))
-    values["reported_by"] = ctx.actor.name
-    return ctx.store.create("safety_incidents", values)
+report = creator(
+    "safety_incidents",
+    ("sheet_id", "category", "severity", "description", "follow_up_required"),
+    stamp_actor="reported_by",
+)
+triage = transitioner("safety_incidents", "triaged", stamp_actor="triaged_by")
 
 
 def list_incidents(ctx: Context, args: Args) -> list[Record]:
-    where: dict[str, object] = {}
-    if "status" in args:
-        where["status"] = args["status"]
+    rows = lister("safety_incidents", filters=("status",))(ctx, args)
     if "min_severity" in args:
-        floor = int(args["min_severity"])
-        rows = ctx.store.list("safety_incidents", where=where, order="id")
-        return [row for row in rows if int(row["severity"]) >= floor]
-    return ctx.store.list("safety_incidents", where=where, order="id")
-
-
-def triage(ctx: Context, args: Args) -> Record:
-    return ctx.store.transition(
-        "safety_incidents",
-        require_int(args, "id"),
-        "triaged",
-        {"triaged_by": ctx.actor.name},
-    )
+        floor = require_int(args, "min_severity")
+        rows = [row for row in rows if int(row["severity"]) >= floor]
+    return rows
 
 
 def escalate(ctx: Context, args: Args) -> Record:
@@ -97,10 +93,7 @@ def resolve(ctx: Context, args: Args) -> Record:
     if len(note) < 10:
         raise ValidationError("resolution_note needs at least 10 characters")
     return ctx.store.transition(
-        "safety_incidents",
-        require_int(args, "id"),
-        "resolved",
-        {"resolution_note": note},
+        "safety_incidents", require_int(args, "id"), "resolved", {"resolution_note": note}
     )
 
 
