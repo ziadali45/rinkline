@@ -89,21 +89,38 @@ def record_audit(
     conn.commit()
 
 
+def _tables(conn: sqlite3.Connection) -> list[str]:
+    return [
+        str(row[0])
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+            " AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        )
+    ]
+
+
 def health(conn: sqlite3.Connection) -> dict[str, Any]:
+    """Liveness/readiness report behind ``rinkline system health``.
+
+    The container HEALTHCHECK runs this command; it is also the first
+    thing to check after a deploy or a restore.
+    """
     integrity = str(conn.execute("PRAGMA integrity_check").fetchone()[0])
     version = schema_version(conn)
     expected = max(migration.version for migration in MIGRATIONS)
-    tables = [
-        str(row[0])
-        for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
-    ]
-    ok = integrity == "ok" and version == expected
+    tables = _tables(conn)
+    checks = {
+        "database_integrity": integrity == "ok",
+        "schema_current": version == expected,
+        "audit_writable": "audit_log" in tables,
+    }
     return {
-        "status": "ok" if ok else "degraded",
+        "status": "ok" if all(checks.values()) else "degraded",
         "version": __version__,
         "schema_version": version,
         "expected_schema_version": expected,
         "integrity": integrity,
+        "checks": checks,
         "tables": tables,
     }
 
@@ -117,16 +134,11 @@ def render_metrics(conn: sqlite3.Connection) -> str:
         "# HELP rinkline_records Records per domain table.",
         "# TYPE rinkline_records gauge",
     ]
-    for table in (
-        "actors",
-        "ice_sheets",
-        "resurfacing_logs",
-        "sessions",
-        "admissions",
-        "skate_pairs",
-        "rentals",
-        "safety_incidents",
-    ):
+    # Every domain table present in the schema, so new slices appear in
+    # metrics without editing this module. Internal tables are excluded.
+    for table in _tables(conn):
+        if table in ("schema_migrations", "audit_log"):
+            continue
         count = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
         lines.append(f'rinkline_records{{table="{table}"}} {count}')
     lines += [
