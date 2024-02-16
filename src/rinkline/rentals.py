@@ -13,10 +13,19 @@ from __future__ import annotations
 
 import math
 
-from rinkline.commands import Args, Command, Context, pick, require, require_int
-from rinkline.dates import add_minutes, minutes_between, now_text, parse_ts
+from rinkline.commands import (
+    Args,
+    Command,
+    Context,
+    creator,
+    optional_int,
+    require,
+    require_int,
+    transitioner,
+)
+from rinkline.dates import add_minutes, format_ts, minutes_between, now_text, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Field, Record, Spec, Store
+from rinkline.store import Field, Record, Spec, Store, money, ref, stamp, status, text
 
 MIN_SIZE_EU = 25.0
 MAX_SIZE_EU = 48.0
@@ -62,12 +71,10 @@ def _validate_pair(_store: Store, values: Record) -> None:
 PAIR_SPEC = Spec(
     table="skate_pairs",
     fields=(
-        Field("label", max_length=40),
+        text("label", 40),
         Field("size_eu", "float"),
-        Field("condition", default="good", choices=tuple(DEPOSIT_BY_CONDITION)),
-        Field(
-            "status", default="available", choices=("available", "rented", "maintenance", "retired")
-        ),
+        text("condition", default="good", choices=tuple(DEPOSIT_BY_CONDITION)),
+        status("available", ("available", "rented", "maintenance", "retired")),
     ),
     unique=("label",),
     status_field="status",
@@ -88,21 +95,23 @@ def _validate_rental(store: Store, values: Record) -> None:
         raise ConflictError(f"pair {pair['label']!r} is damaged and cannot be rented")
     if pair["status"] != "available":
         raise ConflictError(f"pair {pair['label']!r} is {pair['status']}, not available")
+    if parse_ts(str(values["due_at"])) <= parse_ts(str(values["rented_at"])):
+        raise ValidationError("due_at must be after rented_at")
     values["deposit_cents"] = deposit_for(str(pair["condition"]))
 
 
 RENTAL_SPEC = Spec(
     table="rentals",
     fields=(
-        Field("pair_id", "int", immutable=True),
-        Field("customer_name", max_length=80),
-        Field("deposit_cents", "int", required=False, default=0, minimum=0),
-        Field("rented_at", "ts"),
-        Field("due_at", "ts"),
-        Field("returned_at", "ts", required=False),
-        Field("late_fee_cents", "int", default=0, minimum=0),
-        Field("damage_fee_cents", "int", default=0, minimum=0),
-        Field("status", default="out", choices=("out", "returned")),
+        ref("pair_id"),
+        text("customer_name"),
+        money("deposit_cents", default=0),
+        stamp("rented_at"),
+        stamp("due_at"),
+        stamp("returned_at", required=False),
+        money("late_fee_cents", default=0),
+        money("damage_fee_cents", default=0),
+        status("out", ("out", "returned")),
     ),
     status_field="status",
     transitions={"out": ("returned",), "returned": ()},
@@ -111,9 +120,8 @@ RENTAL_SPEC = Spec(
 
 SPECS = {PAIR_SPEC.table: PAIR_SPEC, RENTAL_SPEC.table: RENTAL_SPEC}
 
-
-def add_pair(ctx: Context, args: Args) -> Record:
-    return ctx.store.create("skate_pairs", pick(args, ("label", "size_eu", "condition")))
+add_pair = creator("skate_pairs", ("label", "size_eu", "condition"))
+retire_pair = transitioner("skate_pairs", "retired")
 
 
 def list_pairs(ctx: Context, args: Args) -> list[Record]:
@@ -135,24 +143,21 @@ def recommend(ctx: Context, args: Args) -> Record:
 
 def rent(ctx: Context, args: Args) -> Record:
     rented_at = args.get("rented_at") or now_text()
-    due = args.get("due_at") or _default_due(rented_at)
-    rental = ctx.store.create(
-        "rentals",
-        {
-            "pair_id": require(args, "pair_id"),
-            "customer_name": require(args, "customer_name"),
-            "rented_at": rented_at,
-            "due_at": due,
-        },
+    due = args.get("due_at") or format_ts(
+        add_minutes(parse_ts(rented_at, "rented_at"), RENTAL_HOURS * 60)
     )
-    ctx.store.transition("skate_pairs", int(rental["pair_id"]), "rented")
+    with ctx.store.transaction():
+        rental = ctx.store.create(
+            "rentals",
+            {
+                "pair_id": require(args, "pair_id"),
+                "customer_name": require(args, "customer_name"),
+                "rented_at": rented_at,
+                "due_at": due,
+            },
+        )
+        ctx.store.transition("skate_pairs", int(rental["pair_id"]), "rented")
     return rental
-
-
-def _default_due(rented_at: str) -> str:
-    from rinkline.dates import format_ts
-
-    return format_ts(add_minutes(parse_ts(rented_at, "rented_at"), RENTAL_HOURS * 60))
 
 
 def return_pair(ctx: Context, args: Args) -> Record:
@@ -160,30 +165,27 @@ def return_pair(ctx: Context, args: Args) -> Record:
     if rental["status"] != "out":
         raise ConflictError(f"rental #{rental['id']} was already returned")
     returned_at = args.get("returned_at") or now_text()
-    damage_fee = int(args.get("damage_fee_cents", "0"))
+    damage_fee = optional_int(args, "damage_fee_cents", 0)
     if damage_fee < 0:
         raise ValidationError("damage_fee_cents must be >= 0")
-    updated = ctx.store.transition(
-        "rentals",
-        int(rental["id"]),
-        "returned",
-        {
-            "returned_at": returned_at,
-            "late_fee_cents": late_fee_cents(str(rental["due_at"]), returned_at),
-            "damage_fee_cents": damage_fee,
-        },
-    )
-    pair_status = "maintenance" if damage_fee > 0 else "available"
-    pair_changes: dict[str, object] = {"status": pair_status}
-    if damage_fee > 0:
-        pair_changes["condition"] = "damaged"
-    # Direct update: rented -> maintenance/available are both legal moves.
-    ctx.store.update("skate_pairs", int(rental["pair_id"]), pair_changes)
+    with ctx.store.transaction():
+        updated = ctx.store.transition(
+            "rentals",
+            int(rental["id"]),
+            "returned",
+            {
+                "returned_at": returned_at,
+                "late_fee_cents": late_fee_cents(str(rental["due_at"]), returned_at),
+                "damage_fee_cents": damage_fee,
+            },
+        )
+        pair_changes: dict[str, object] = {
+            "status": "maintenance" if damage_fee > 0 else "available"
+        }
+        if damage_fee > 0:
+            pair_changes["condition"] = "damaged"
+        ctx.store.update("skate_pairs", int(rental["pair_id"]), pair_changes)
     return updated
-
-
-def retire_pair(ctx: Context, args: Args) -> Record:
-    return ctx.store.transition("skate_pairs", require_int(args, "id"), "retired")
 
 
 COMMANDS = (
