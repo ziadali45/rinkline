@@ -12,11 +12,20 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline.commands import Args, Command, Context, pick, require_int
+from rinkline.commands import (
+    Args,
+    Command,
+    Context,
+    creator,
+    lister,
+    require_int,
+    shower,
+    transitioner,
+)
 from rinkline.dates import minutes_between, overlaps, parse_ts, require_order, utcnow
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.sheets import sheet_area_m2
-from rinkline.store import Field, Record, Spec, Store
+from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
 
 M2_PER_SKATER = 8.0
 MIN_SESSION_MINUTES = 30.0
@@ -67,13 +76,13 @@ def _validate_session(store: Store, values: Record) -> None:
 SESSION_SPEC = Spec(
     table="sessions",
     fields=(
-        Field("sheet_id", "int", immutable=True),
-        Field("title", max_length=120),
-        Field("starts_at", "ts"),
-        Field("ends_at", "ts"),
-        Field("capacity", "int", required=False, default=0, minimum=0, maximum=2000),
-        Field("base_price_cents", "int", minimum=0, maximum=100_000),
-        Field("status", default="scheduled", choices=("scheduled", "cancelled", "finished")),
+        ref("sheet_id"),
+        text("title", 120),
+        stamp("starts_at"),
+        stamp("ends_at"),
+        count("capacity", maximum=2000, default=0),
+        money("base_price_cents", maximum=100_000),
+        status("scheduled", ("scheduled", "cancelled", "finished")),
     ),
     status_field="status",
     transitions={"scheduled": ("cancelled", "finished"), "cancelled": (), "finished": ()},
@@ -100,11 +109,11 @@ def _validate_admission(store: Store, values: Record) -> None:
 ADMISSION_SPEC = Spec(
     table="admissions",
     fields=(
-        Field("session_id", "int", immutable=True),
-        Field("skater_name", max_length=80),
-        Field("category", default="adult", choices=tuple(CATEGORY_FACTOR)),
-        Field("price_cents", "int", required=False, default=0, minimum=0),
-        Field("status", default="admitted", choices=("admitted", "refunded")),
+        ref("session_id"),
+        text("skater_name"),
+        text("category", default="adult", choices=tuple(CATEGORY_FACTOR)),
+        money("price_cents", default=0),
+        status("admitted", ("admitted", "refunded")),
     ),
     status_field="status",
     transitions={"admitted": ("refunded",), "refunded": ()},
@@ -114,37 +123,26 @@ ADMISSION_SPEC = Spec(
 SPECS = {SESSION_SPEC.table: SESSION_SPEC, ADMISSION_SPEC.table: ADMISSION_SPEC}
 
 
-def add_session(ctx: Context, args: Args) -> Record:
-    return ctx.store.create(
-        "sessions",
-        pick(args, ("sheet_id", "title", "starts_at", "ends_at", "capacity", "base_price_cents")),
-    )
+def _enrich_session(ctx: Context, session: Record) -> None:
+    taken = admitted_count(ctx.store, int(session["id"]))
+    session["admitted"] = taken
+    session["places_left"] = int(session["capacity"]) - taken
 
 
-def list_sessions(ctx: Context, args: Args) -> list[Record]:
-    where = {"sheet_id": int(args["sheet_id"])} if "sheet_id" in args else None
-    sessions = ctx.store.list("sessions", where=where, order="starts_at")
-    for session in sessions:
-        taken = admitted_count(ctx.store, int(session["id"]))
-        session["admitted"] = taken
-        session["places_left"] = int(session["capacity"]) - taken
-    return sessions
+def _enrich_show(ctx: Context, session: Record) -> None:
+    _enrich_session(ctx, session)
+    session["admissions"] = ctx.store.list("admissions", where={"session_id": session["id"]})
 
 
-def show_session(ctx: Context, args: Args) -> Record:
-    session = ctx.store.get("sessions", require_int(args, "id"))
-    session["admissions"] = ctx.store.list(
-        "admissions", where={"session_id": session["id"]}, order="id"
-    )
-    return session
-
-
-def cancel_session(ctx: Context, args: Args) -> Record:
-    return ctx.store.transition("sessions", require_int(args, "id"), "cancelled")
-
-
-def admit(ctx: Context, args: Args) -> Record:
-    return ctx.store.create("admissions", pick(args, ("session_id", "skater_name", "category")))
+add_session = creator(
+    "sessions", ("sheet_id", "title", "starts_at", "ends_at", "capacity", "base_price_cents")
+)
+list_sessions = lister(
+    "sessions", order="starts_at", int_filters=("sheet_id",), enrich=_enrich_session
+)
+show_session = shower("sessions", enrich=_enrich_show)
+cancel_session = transitioner("sessions", "cancelled")
+admit = creator("admissions", ("session_id", "skater_name", "category"))
 
 
 def refund(ctx: Context, args: Args) -> Record:
