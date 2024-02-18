@@ -12,26 +12,34 @@ Ice rules that belong to this slice alone:
 
 from __future__ import annotations
 
-from rinkline.commands import Args, Command, Context, pick, require_int
+from rinkline.commands import Args, Command, Context, creator, lister, pick, shower, transitioner
 from rinkline.dates import now_text
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Field, Record, Spec, Store
+from rinkline.store import Field, Record, Spec, Store, flag, ref, stamp, status, text
 
 MIN_THICKNESS_MM = 20.0
 MAX_THICKNESS_MM = 60.0
 THIN_ICE_MM = 25.0
 MAX_SHAVE_MM = 3.0
 FLOOD_LITRES_PER_M2 = 0.35
+_THICKNESS = Field(
+    "current_thickness_mm", "float", minimum=MIN_THICKNESS_MM, maximum=MAX_THICKNESS_MM
+)
+
+
+def _thickness(name: str) -> Field:
+    return Field(name, "float", minimum=MIN_THICKNESS_MM, maximum=MAX_THICKNESS_MM)
+
 
 SHEET_SPEC = Spec(
     table="ice_sheets",
     fields=(
-        Field("name", max_length=80),
+        text("name"),
         Field("length_m", "float", minimum=10, maximum=120),
         Field("width_m", "float", minimum=8, maximum=60),
-        Field("current_thickness_mm", "float", minimum=MIN_THICKNESS_MM, maximum=MAX_THICKNESS_MM),
-        Field("status", default="active", choices=("active", "resurfacing", "closed")),
-        Field("last_resurfaced_at", "ts", required=False),
+        _THICKNESS,
+        status("active", ("active", "resurfacing", "closed")),
+        stamp("last_resurfaced_at", required=False),
     ),
     unique=("name",),
     status_field="status",
@@ -55,17 +63,14 @@ def recommended_flood_litres(sheet: Record) -> float:
 def ice_quality(thickness_mm: float) -> str:
     if thickness_mm < THIN_ICE_MM:
         return "thin"
-    if thickness_mm > 50.0:
-        return "heavy"
-    return "good"
+    return "heavy" if thickness_mm > 50.0 else "good"
 
 
 def _validate_resurfacing(store: Store, values: Record) -> None:
     sheet = store.get("ice_sheets", int(values["sheet_id"]))
     if sheet["status"] == "closed":
         raise ConflictError(f"sheet {sheet['name']!r} is closed; reopen it before resurfacing")
-    before = float(values["thickness_before_mm"])
-    after = float(values["thickness_after_mm"])
+    before, after = float(values["thickness_before_mm"]), float(values["thickness_after_mm"])
     if after < before - MAX_SHAVE_MM:
         raise ValidationError(
             f"one pass may shave at most {MAX_SHAVE_MM:g} mm ({before:g} -> {after:g})"
@@ -81,13 +86,13 @@ def _validate_resurfacing(store: Store, values: Record) -> None:
 LOG_SPEC = Spec(
     table="resurfacing_logs",
     fields=(
-        Field("sheet_id", "int", immutable=True),
-        Field("operator", max_length=80),
-        Field("thickness_before_mm", "float", minimum=MIN_THICKNESS_MM, maximum=MAX_THICKNESS_MM),
-        Field("thickness_after_mm", "float", minimum=MIN_THICKNESS_MM, maximum=MAX_THICKNESS_MM),
+        ref("sheet_id"),
+        text("operator"),
+        _thickness("thickness_before_mm"),
+        _thickness("thickness_after_mm"),
         Field("water_litres", "float", minimum=0, maximum=5000),
-        Field("blade_changed", "bool", default=0),
-        Field("notes", required=False, default="", max_length=500),
+        flag("blade_changed"),
+        text("notes", 500, required=False, default=""),
     ),
     before_create=_validate_resurfacing,
 )
@@ -95,64 +100,47 @@ LOG_SPEC = Spec(
 SPECS = {SHEET_SPEC.table: SHEET_SPEC, LOG_SPEC.table: LOG_SPEC}
 
 
-def add_sheet(ctx: Context, args: Args) -> Record:
-    return ctx.store.create(
-        "ice_sheets",
-        pick(args, ("name", "length_m", "width_m", "current_thickness_mm")),
-    )
-
-
-def list_sheets(ctx: Context, _args: Args) -> list[Record]:
-    sheets = ctx.store.list("ice_sheets", order="name")
-    for sheet in sheets:
-        sheet["area_m2"] = sheet_area_m2(sheet)
-        sheet["ice_quality"] = ice_quality(float(sheet["current_thickness_mm"]))
-    return sheets
-
-
-def show_sheet(ctx: Context, args: Args) -> Record:
-    sheet = ctx.store.get("ice_sheets", require_int(args, "id"))
+def _enrich_sheet(_ctx: Context, sheet: Record) -> None:
     sheet["area_m2"] = sheet_area_m2(sheet)
     sheet["ice_quality"] = ice_quality(float(sheet["current_thickness_mm"]))
+
+
+def _enrich_show(ctx: Context, sheet: Record) -> None:
+    _enrich_sheet(ctx, sheet)
     sheet["recommended_flood_litres"] = recommended_flood_litres(sheet)
     sheet["recent_resurfacing"] = ctx.store.list(
-        "resurfacing_logs", where={"sheet_id": sheet["id"]}, order="id"
+        "resurfacing_logs", where={"sheet_id": sheet["id"]}
     )[-5:]
-    return sheet
+
+
+add_sheet = creator("ice_sheets", ("name", "length_m", "width_m", "current_thickness_mm"))
+list_sheets = lister("ice_sheets", order="name", enrich=_enrich_sheet)
+show_sheet = shower("ice_sheets", enrich=_enrich_show)
+close_sheet = transitioner("ice_sheets", "closed")
+reopen_sheet = transitioner("ice_sheets", "active")
 
 
 def resurface(ctx: Context, args: Args) -> Record:
     """Log a pass and fold its result back onto the sheet atomically."""
-    values = pick(
-        args,
-        (
-            "sheet_id",
-            "thickness_before_mm",
-            "thickness_after_mm",
-            "water_litres",
-            "blade_changed",
-            "notes",
-        ),
+    keys = (
+        "sheet_id",
+        "thickness_before_mm",
+        "thickness_after_mm",
+        "water_litres",
+        "blade_changed",
+        "notes",
     )
-    values["operator"] = ctx.actor.name
-    log = ctx.store.create("resurfacing_logs", values)
-    ctx.store.update(
-        "ice_sheets",
-        int(log["sheet_id"]),
-        {
-            "current_thickness_mm": log["thickness_after_mm"],
-            "last_resurfaced_at": now_text(),
-        },
-    )
+    with ctx.store.transaction():
+        log = ctx.store.create("resurfacing_logs", {**pick(args, keys), "operator": ctx.actor.name})
+        ctx.store.update(
+            "ice_sheets",
+            int(log["sheet_id"]),
+            {
+                "current_thickness_mm": log["thickness_after_mm"],
+                "last_resurfaced_at": now_text(),
+            },
+        )
     return log
-
-
-def close_sheet(ctx: Context, args: Args) -> Record:
-    return ctx.store.transition("ice_sheets", require_int(args, "id"), "closed")
-
-
-def reopen_sheet(ctx: Context, args: Args) -> Record:
-    return ctx.store.transition("ice_sheets", require_int(args, "id"), "active")
 
 
 COMMANDS = (
