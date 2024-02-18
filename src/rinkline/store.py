@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -63,6 +64,78 @@ class Spec:
     @property
     def columns(self) -> list[str]:
         return ["id", *[item.name for item in self.fields], "created_at", "updated_at"]
+
+
+# Field factories: the recurring shapes, declared once. Money is always
+# integer cents, references are immutable foreign keys, stamps are UTC.
+def text(
+    name: str,
+    max_length: int = 80,
+    *,
+    required: bool = True,
+    default: Any = None,
+    choices: tuple[str, ...] = (),
+    pattern: str | None = None,
+) -> Field:
+    return Field(
+        name,
+        required=required,
+        default=default,
+        choices=choices,
+        max_length=max_length,
+        pattern=pattern,
+    )
+
+
+def ref(name: str, *, required: bool = True) -> Field:
+    return Field(name, "int", required=required, immutable=True)
+
+
+def money(
+    name: str,
+    *,
+    default: int | None = None,
+    maximum: int = 10_000_000,
+    required: bool | None = None,
+) -> Field:
+    return Field(
+        name,
+        "int",
+        required=default is None if required is None else required,
+        default=default,
+        minimum=0,
+        maximum=maximum,
+    )
+
+
+def count(
+    name: str,
+    *,
+    minimum: int = 0,
+    maximum: int = 100_000,
+    default: int | None = None,
+    required: bool | None = None,
+) -> Field:
+    return Field(
+        name,
+        "int",
+        required=default is None if required is None else required,
+        default=default,
+        minimum=minimum,
+        maximum=maximum,
+    )
+
+
+def stamp(name: str, *, required: bool = True) -> Field:
+    return Field(name, "ts", required=required)
+
+
+def status(default: str, choices: tuple[str, ...]) -> Field:
+    return Field("status", default=default, choices=choices)
+
+
+def flag(name: str) -> Field:
+    return Field(name, "bool", default=0)
 
 
 def _coerce(spec_field: Field, value: Any) -> Any:
@@ -123,6 +196,7 @@ class Store:
     def __init__(self, conn: sqlite3.Connection, specs: Mapping[str, Spec]) -> None:
         self.conn = conn
         self.specs = dict(specs)
+        self._depth = 0
         for spec in self.specs.values():
             actual = table_columns(conn, spec.table)
             if actual != spec.columns:
@@ -174,7 +248,40 @@ class Store:
         return [dict(row) for row in self.conn.execute(sql, params)]
 
     def count(self, table: str, where: Mapping[str, Any] | None = None) -> int:
-        return len(self.list(table, where=where))
+        spec = self.spec(table)
+        clauses, params = [], []
+        for key, value in (where or {}).items():
+            if key not in spec.columns:
+                raise ValidationError(f"cannot filter {table} by {key!r}")
+            clauses.append(f"{key} = ?")
+            params.append(value)
+        sql = f"SELECT COUNT(*) FROM {table}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        return int(self.conn.execute(sql, params).fetchone()[0])
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Savepoint transaction: validation and writes commit together.
+
+        Nested use (a handler wrapping several store writes, each of
+        which transacts itself) rolls back to the innermost savepoint
+        on failure; only the outermost exit commits.
+        """
+        self._depth += 1
+        name = f"rinkline_sp_{self._depth}"
+        self.conn.execute(f"SAVEPOINT {name}")
+        try:
+            yield
+        except BaseException:
+            self.conn.execute(f"ROLLBACK TO {name}")
+            self.conn.execute(f"RELEASE {name}")
+            self._depth -= 1
+            raise
+        self.conn.execute(f"RELEASE {name}")
+        self._depth -= 1
+        if self._depth == 0:
+            self.conn.commit()
 
     # -- writes --------------------------------------------------------
     def _prepare(self, spec: Spec, values: Mapping[str, Any], partial: bool) -> Record:
@@ -203,6 +310,10 @@ class Store:
                 raise ConflictError(f"{spec.table} {column}={values[column]!r} already exists")
 
     def create(self, table: str, values: Mapping[str, Any]) -> Record:
+        with self.transaction():
+            return self._create(table, values)
+
+    def _create(self, table: str, values: Mapping[str, Any]) -> Record:
         spec = self.spec(table)
         prepared = self._prepare(spec, values, partial=False)
         if spec.before_create is not None:
@@ -217,10 +328,13 @@ class Store:
             f" VALUES ({placeholders}, ?, ?)",
             [prepared[name] for name in columns] + [stamp, stamp],
         )
-        self.conn.commit()
         return self.get(table, int(cursor.lastrowid or 0))
 
     def update(self, table: str, record_id: int, values: Mapping[str, Any]) -> Record:
+        with self.transaction():
+            return self._update(table, record_id, values)
+
+    def _update(self, table: str, record_id: int, values: Mapping[str, Any]) -> Record:
         spec = self.spec(table)
         current = self.get(table, record_id)
         changes = self._prepare(spec, values, partial=True)
@@ -241,7 +355,6 @@ class Store:
             f"UPDATE {table} SET {assignments}, updated_at = ? WHERE id = ?",
             [*merged.values(), now_text(), record_id],
         )
-        self.conn.commit()
         return self.get(table, record_id)
 
     def _assert_transition(self, spec: Spec, current: str, target: str) -> None:
