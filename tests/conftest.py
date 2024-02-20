@@ -8,13 +8,15 @@ from pathlib import Path
 
 import pytest
 
-from rinkline.auth import Actor, create_actor
+from rinkline.auth import Actor, hash_token
 from rinkline.cli import SPECS
 from rinkline.commands import Context
+from rinkline.dates import now_text
 from rinkline.db import connect
 from rinkline.store import Record, Store
 
 SECRET = "test-secret-that-is-long-enough"
+_HASH_CACHE: dict[str, str] = {}
 
 
 @pytest.fixture(autouse=True)
@@ -42,10 +44,25 @@ def store(conn: sqlite3.Connection) -> Store:
 
 @pytest.fixture()
 def actors(conn: sqlite3.Connection) -> dict[str, Actor]:
+    """One actor per role, named ``<role>-one``.
+
+    Token hashes are cached across tests (scrypt is deliberately
+    slow); the rows themselves are real rows in the test database,
+    and create_actor itself is covered by the foundation tests.
+    """
     made: dict[str, Actor] = {}
+    stamp = now_text()
     for role in ("viewer", "operator", "manager", "admin"):
-        actor, _token = create_actor(conn, f"{role}-one", role, token=f"{role}-token-12345")
-        made[role] = actor
+        token = f"{role}-token-12345"
+        if token not in _HASH_CACHE:
+            _HASH_CACHE[token] = hash_token(token, salt=b"rinkline-test-16")
+        cursor = conn.execute(
+            "INSERT INTO actors (name, role, token_hash, active, created_at, updated_at)"
+            " VALUES (?, ?, ?, 1, ?, ?)",
+            (f"{role}-one", role, _HASH_CACHE[token], stamp, stamp),
+        )
+        made[role] = Actor(id=int(cursor.lastrowid or 0), name=f"{role}-one", role=role)
+    conn.commit()
     return made
 
 
