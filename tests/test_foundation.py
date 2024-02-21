@@ -227,7 +227,7 @@ def test_command_reference_is_pinned() -> None:
 def test_duplication_ceilings_are_the_agreed_ones() -> None:
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("dup", ROOT / "scripts" / "check_duplication.py")
+    spec = importlib.util.spec_from_file_location("dup", ROOT / "scripts" / "duplication.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
