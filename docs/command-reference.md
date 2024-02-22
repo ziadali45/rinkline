@@ -19,7 +19,7 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline concessions sell` | operator | `--item-id`, `--quantity`, `--sold-at`, `--payment` | Sell units; stock decrements atomically. |
 | `rinkline concessions write-off` | manager | `--at` | Write off expired stock as of a date. |
 | `rinkline games forfeit` | operator | `--id`, `--forfeited-by` | Record a 3-0 forfeit. |
-| `rinkline games list` | viewer | `--league-id`, `--status` | List games. |
+| `rinkline games list` | viewer | `--status`, `--league-id` | List games. |
 | `rinkline games record` | operator | `--id`, `--home-goals`, `--away-goals` | Record a final score. |
 | `rinkline games schedule` | manager | `--league-id`, `--home-team-id`, `--away-team-id`, `--starts-at` | Schedule a league game. |
 | `rinkline giftcards expire` | manager | `--at` | Expire cards past validity as of a date. |
@@ -55,7 +55,7 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline lost list` | operator | `--category`, `--status` | List lost property (claimants are sensitive). |
 | `rinkline lost report` | operator | `--description`, `--category`, `--found-at`, `--found-location` | Log a found item; deadline computed. |
 | `rinkline lost sweep` | operator | `--at` | Items past deadline at a date. |
-| `rinkline maintenance add` | operator | `--title`, `--area`, `--priority`, `--reported-at`, `--estimated-minutes`, `--assigned-to`, `--recurrence-days` | Report a task; SLA sets the due date. |
+| `rinkline maintenance add` | operator | `--title`, `--area`, `--priority`, `--reported-at`, `--due-at`, `--estimated-minutes`, `--assigned-to`, `--recurrence-days` | Report a task; SLA sets the due date. |
 | `rinkline maintenance assign` | operator | `--id`, `--assigned-to` | Assign a task to a person. |
 | `rinkline maintenance cancel` | manager | `--id` | Cancel a non-critical task. |
 | `rinkline maintenance complete` | operator | `--id`, `--completed-at`, `--actual-minutes` | Complete; recurrence reschedules. |
@@ -78,12 +78,12 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline parties show` | manager | `--id` | Show one booking. |
 | `rinkline refrigeration alerts` | viewer | `--sheet-id` | Latest non-ok reading per sheet. |
 | `rinkline refrigeration efficiency` | manager | `--sheet-id`, `--from`, `--to` | Energy use over an explicit window. |
-| `rinkline refrigeration list` | viewer | `--sheet-id`, `--status` | List readings in time order. |
+| `rinkline refrigeration list` | viewer | `--status`, `--sheet-id` | List readings in time order. |
 | `rinkline refrigeration record` | operator | `--sheet-id`, `--recorded-at`, `--brine-temp-c`, `--ice-temp-c`, `--ambient-temp-c`, `--compressor-load-pct`, `--meter-kwh` | Record a plant reading; alerts derived. |
 | `rinkline rentals add-pair` | manager | `--label`, `--size-eu`, `--condition` | Add a skate pair to stock. |
 | `rinkline rentals list` | viewer | `--size-eu`, `--status` | List skate pairs. |
 | `rinkline rentals recommend` | viewer | `--foot-mm` | Recommend a size from foot length. |
-| `rinkline rentals rent` | operator | `--pair-id`, `--customer-name`, `--due-at` | Rent a pair out. |
+| `rinkline rentals rent` | operator | `--pair-id`, `--customer-name`, `--rented-at`, `--due-at` | Rent a pair out. |
 | `rinkline rentals retire` | manager | `--id` | Retire a pair permanently. |
 | `rinkline rentals return` | operator | `--id`, `--returned-at`, `--damage-fee-cents` | Return a pair; late/damage fees apply. |
 | `rinkline sessions add` | manager | `--sheet-id`, `--title`, `--starts-at`, `--ends-at`, `--capacity`, `--base-price-cents` | Schedule a session on a sheet. |
@@ -96,7 +96,7 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline sheets close` | manager | `--id` | Close a sheet. |
 | `rinkline sheets list` | viewer | — | List sheets with area and ice quality. |
 | `rinkline sheets reopen` | manager | `--id` | Reopen a closed sheet. |
-| `rinkline sheets resurface` | operator | `--sheet-id`, `--thickness-before-mm`, `--thickness-after-mm`, `--water-litres` | Log a resurfacing pass. |
+| `rinkline sheets resurface` | operator | `--sheet-id`, `--thickness-before-mm`, `--thickness-after-mm`, `--water-litres`, `--blade-changed`, `--notes` | Log a resurfacing pass. |
 | `rinkline sheets show` | viewer | `--id` | Show one sheet and recent resurfacing. |
 | `rinkline system health` | viewer | — | Database and schema health. |
 | `rinkline system metrics` | manager | — | Prometheus metrics text. |
