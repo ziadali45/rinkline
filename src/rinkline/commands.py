@@ -6,6 +6,11 @@ Argument extraction and the four boring handler shapes (create, list,
 show, transition) live here once, as factories, so a domain slice only
 writes the rules that are actually its own. Slices with a genuinely
 different shape still write a plain function.
+
+Handlers carry their own option names (factories attach them, plain
+functions use :func:`options`), and :func:`cmd` builds a registry row
+from that metadata, so the documented options cannot drift from the
+options a handler actually reads.
 """
 
 from __future__ import annotations
@@ -13,10 +18,10 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 
 from rinkline.auth import Actor
-from rinkline.errors import ValidationError
+from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
 
 Args = Mapping[str, str]
@@ -37,6 +42,31 @@ class Context:
     conn: sqlite3.Connection
     store: Store
     actor: Actor
+
+
+_F = TypeVar("_F", bound=Handler)
+
+
+def options(*names: str) -> Callable[[_F], _F]:
+    """Declare the ``--options`` a plain handler reads, for the registry."""
+
+    def decorate(handler: _F) -> _F:
+        handler.options = names  # type: ignore[attr-defined]
+        return handler
+
+    return decorate
+
+
+def cmd(name: str, summary: str, handler: Handler, opts: tuple[str, ...] | None = None) -> Command:
+    """One registry row; options default to the handler's own metadata."""
+    declared = getattr(handler, "options", ())
+    return Command(name, summary, handler, declared if opts is None else opts)
+
+
+def guard_status(record: Record, allowed: tuple[str, ...], message: str) -> None:
+    """Refuse an action on a record whose status forbids it."""
+    if record["status"] not in allowed:
+        raise ConflictError(message.format(status=record["status"], id=record["id"]))
 
 
 def require(args: Args, key: str) -> str:
@@ -101,6 +131,7 @@ def creator(
             values[stamp_actor] = ctx.actor.name
         return ctx.store.create(table, values)
 
+    handle.options = keys  # type: ignore[attr-defined]
     return handle
 
 
@@ -121,6 +152,7 @@ def lister(
                 enrich(ctx, row)
         return rows
 
+    handle.options = filters + int_filters  # type: ignore[attr-defined]
     return handle
 
 
@@ -133,6 +165,7 @@ def shower(table: str, *, enrich: Enrich | None = None) -> Callable[[Context, Ar
             enrich(ctx, row)
         return row
 
+    handle.options = ("id",)  # type: ignore[attr-defined]
     return handle
 
 
@@ -151,4 +184,5 @@ def transitioner(
             extra[stamp_actor] = ctx.actor.name
         return ctx.store.transition(table, require_int(args, "id"), target, extra)
 
+    handle.options = ("id", *extra_keys)  # type: ignore[attr-defined]
     return handle
