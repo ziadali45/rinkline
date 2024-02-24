@@ -31,8 +31,9 @@ class Migration:
 
 
 # Append only: never edit or reorder an entry once it has shipped.
-MIGRATIONS: tuple[Migration, ...] = (
-    Migration(
+# Rows are (version, name, sql); the SQL text itself is checksum-pinned.
+_ROWS: tuple[tuple[int, str, str], ...] = (
+    (
         1,
         "actors_and_audit",
         """
@@ -55,7 +56,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         2,
         "ice_sheets_and_resurfacing",
         """
@@ -84,7 +85,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         3,
         "sessions_and_admissions",
         """
@@ -112,7 +113,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         4,
         "skate_pairs_and_rentals",
         """
@@ -141,7 +142,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         5,
         "safety_incidents",
         """
@@ -161,7 +162,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         6,
         "coaches_lessons_enrolments",
         """
@@ -191,7 +192,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         7,
         "leagues_teams_games",
         """
@@ -220,7 +221,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         8,
         "memberships",
         """
@@ -233,7 +234,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         9,
         "lockers",
         """
@@ -248,7 +249,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         10,
         "concession_items_and_sales",
         """
@@ -271,7 +272,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         11,
         "gift_cards_and_redemptions",
         """
@@ -292,7 +293,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         12,
         "maintenance_tasks",
         """
@@ -306,7 +307,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         13,
         "energy_readings",
         """
@@ -321,7 +322,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         14,
         "lost_items",
         """
@@ -335,7 +336,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
-    Migration(
+    (
         15,
         "party_bookings",
         """
@@ -354,6 +355,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
     ),
 )
+
+MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
 
 
 def _restrict_permissions(path: Path) -> None:
