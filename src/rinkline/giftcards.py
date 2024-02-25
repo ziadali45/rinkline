@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
-from rinkline.commands import Args, Command, Context, lister, require, require_int, transitioner
+from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, money, ref, stamp, status, text
@@ -79,21 +79,14 @@ CARD_SPEC = Spec(
         status("active", ("active", "redeemed", "expired", "void")),
     ),
     unique=("code",),
-    status_field="status",
-    transitions={
-        "active": ("redeemed", "expired", "void"),
-        "redeemed": (),
-        "expired": (),
-        "void": (),
-    },
+    transitions={"active": ("redeemed", "expired", "void")},
     before_create=_validate_card,
 )
 
 
 def _validate_redemption(store: Store, values: Record) -> None:
     card = store.get("gift_cards", int(values["card_id"]))
-    if card["status"] != "active":
-        raise ConflictError(f"gift card {card['code']} is {card['status']}")
+    commands.guard_status(card, ("active",), f"gift card {card['code']} is {{status}}")
     if parse_ts(str(values["redeemed_at"])) > parse_ts(str(card["expires_at"])):
         raise ConflictError(f"gift card {card['code']} expired at {card['expires_at']}")
     amount = int(values["amount_cents"])
@@ -118,40 +111,34 @@ REDEMPTION_SPEC = Spec(
 
 SPECS = {CARD_SPEC.table: CARD_SPEC, REDEMPTION_SPEC.table: REDEMPTION_SPEC}
 
-list_cards = lister("gift_cards", order="expires_at", filters=("status",))
-void_card = transitioner("gift_cards", "void")
+list_cards = commands.lister("gift_cards", order="expires_at", filters=("status",))
+void_card = commands.transitioner("gift_cards", "void")
 
 
-def _card_by_code(ctx: Context, args: Args) -> Record:
-    code = validate_code(require(args, "code"))
+def _card_by_code(ctx: commands.Context, args: commands.Args) -> Record:
+    code = validate_code(commands.require(args, "code"))
     card = ctx.store.find("gift_cards", code=code)
     if card is None:
         raise ConflictError(f"gift card {code} does not exist")
     return card
 
 
-def issue(ctx: Context, args: Args) -> Record:
-    return ctx.store.create(
-        "gift_cards",
-        {
-            "code": require(args, "code"),
-            "initial_cents": require_int(args, "initial_cents"),
-            "issued_at": require(args, "issued_at"),
-            "purchaser_name": require(args, "purchaser_name"),
-            "recipient_name": require(args, "recipient_name"),
-        },
-    )
+issue = commands.creator(
+    "gift_cards", ("code", "initial_cents", "issued_at", "purchaser_name", "recipient_name")
+)
 
 
-def show_card(ctx: Context, args: Args) -> Record:
+@commands.options("code")
+def show_card(ctx: commands.Context, args: commands.Args) -> Record:
     card = _card_by_code(ctx, args)
     card["redemptions"] = ctx.store.list("gift_card_redemptions", where={"card_id": card["id"]})
     return card
 
 
-def redeem(ctx: Context, args: Args) -> Record:
+@commands.options("code", "amount_cents", "redeemed_at", "note")
+def redeem(ctx: commands.Context, args: commands.Args) -> Record:
     card = _card_by_code(ctx, args)
-    amount = require_int(args, "amount_cents")
+    amount = commands.require_int(args, "amount_cents")
     if amount < 1:
         raise ValidationError("amount_cents must be at least 1")
     with ctx.store.transaction():
@@ -160,7 +147,7 @@ def redeem(ctx: Context, args: Args) -> Record:
             {
                 "card_id": card["id"],
                 "amount_cents": amount,
-                "redeemed_at": require(args, "redeemed_at"),
+                "redeemed_at": commands.require(args, "redeemed_at"),
                 "note": args.get("note", ""),
             },
         )
@@ -173,9 +160,10 @@ def redeem(ctx: Context, args: Args) -> Record:
     return redemption
 
 
-def expire_cards(ctx: Context, args: Args) -> list[Record]:
+@commands.options("at")
+def expire_cards(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Move active cards past expiry (as of an explicit date) to expired."""
-    at = parse_ts(require(args, "at"), "at")
+    at = parse_ts(commands.require(args, "at"), "at")
     expired = []
     with ctx.store.transaction():
         for card in ctx.store.list("gift_cards", where={"status": "active"}):
@@ -186,7 +174,8 @@ def expire_cards(ctx: Context, args: Args) -> list[Record]:
     return expired
 
 
-def liability(ctx: Context, _args: Args) -> Record:
+@commands.options()
+def liability(ctx: commands.Context, _args: commands.Args) -> Record:
     """Outstanding gift-card liability: money owed to card holders."""
     active = ctx.store.list("gift_cards", where={"status": "active"})
     return {
@@ -197,23 +186,11 @@ def liability(ctx: Context, _args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "giftcards issue",
-        "Issue a gift card (check-digit code).",
-        issue,
-        ("code", "initial_cents", "issued_at", "purchaser_name", "recipient_name"),
-    ),
-    Command("giftcards show", "Show a card and its redemptions.", show_card, ("code",)),
-    Command(
-        "giftcards list", "List cards by expiry (codes are sensitive).", list_cards, ("status",)
-    ),
-    Command(
-        "giftcards redeem",
-        "Redeem part or all of a balance.",
-        redeem,
-        ("code", "amount_cents", "redeemed_at", "note"),
-    ),
-    Command("giftcards void", "Void a card (manager only).", void_card, ("id",)),
-    Command("giftcards expire", "Expire cards past validity as of a date.", expire_cards, ("at",)),
-    Command("giftcards liability", "Outstanding balance owed to holders.", liability),
+    commands.cmd("giftcards issue", "Issue a gift card (check-digit code).", issue),
+    commands.cmd("giftcards show", "Show a card and its redemptions.", show_card),
+    commands.cmd("giftcards list", "List cards by expiry (codes are sensitive).", list_cards),
+    commands.cmd("giftcards redeem", "Redeem part or all of a balance.", redeem),
+    commands.cmd("giftcards void", "Void a card (manager only).", void_card),
+    commands.cmd("giftcards expire", "Expire cards past validity as of a date.", expire_cards),
+    commands.cmd("giftcards liability", "Outstanding balance owed to holders.", liability),
 )
