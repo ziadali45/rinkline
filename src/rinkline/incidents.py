@@ -11,16 +11,7 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline.commands import (
-    Args,
-    Command,
-    Context,
-    creator,
-    lister,
-    require,
-    require_int,
-    transitioner,
-)
+from rinkline import commands
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, flag, ref, status, text
 
@@ -51,36 +42,36 @@ INCIDENT_SPEC = Spec(
         text("triaged_by", required=False),
         text("resolution_note", 1000, required=False, default=""),
     ),
-    status_field="status",
     transitions={
         "reported": ("triaged", "escalated"),
         "triaged": ("escalated", "resolved"),
         "escalated": ("resolved",),
-        "resolved": (),
     },
     before_create=_validate_report,
 )
 
 SPECS = {INCIDENT_SPEC.table: INCIDENT_SPEC}
 
-report = creator(
+report = commands.creator(
     "safety_incidents",
     ("sheet_id", "category", "severity", "description", "follow_up_required"),
     stamp_actor="reported_by",
 )
-triage = transitioner("safety_incidents", "triaged", stamp_actor="triaged_by")
+triage = commands.transitioner("safety_incidents", "triaged", stamp_actor="triaged_by")
 
 
-def list_incidents(ctx: Context, args: Args) -> list[Record]:
-    rows = lister("safety_incidents", filters=("status",))(ctx, args)
+@commands.options("status", "min_severity")
+def list_incidents(ctx: commands.Context, args: commands.Args) -> list[Record]:
+    rows = commands.lister("safety_incidents", filters=("status",))(ctx, args)
     if "min_severity" in args:
-        floor = require_int(args, "min_severity")
+        floor = commands.require_int(args, "min_severity")
         rows = [row for row in rows if int(row["severity"]) >= floor]
     return rows
 
 
-def escalate(ctx: Context, args: Args) -> Record:
-    incident = ctx.store.get("safety_incidents", require_int(args, "id"))
+@commands.options("id")
+def escalate(ctx: commands.Context, args: commands.Args) -> Record:
+    incident = ctx.store.get("safety_incidents", commands.require_int(args, "id"))
     if int(incident["severity"]) < ESCALATION_SEVERITY:
         raise ConflictError(
             f"severity {incident['severity']} incidents are handled at triage, not escalated"
@@ -88,26 +79,26 @@ def escalate(ctx: Context, args: Args) -> Record:
     return ctx.store.transition("safety_incidents", int(incident["id"]), "escalated")
 
 
-def resolve(ctx: Context, args: Args) -> Record:
-    note = require(args, "resolution_note")
+@commands.options("id", "resolution_note")
+def resolve(ctx: commands.Context, args: commands.Args) -> Record:
+    note = commands.require(args, "resolution_note")
     if len(note) < 10:
         raise ValidationError("resolution_note needs at least 10 characters")
     return ctx.store.transition(
-        "safety_incidents", require_int(args, "id"), "resolved", {"resolution_note": note}
+        "safety_incidents", commands.require_int(args, "id"), "resolved", {"resolution_note": note}
     )
 
 
 COMMANDS = (
-    Command(
+    # follow_up_required is derived from severity, never caller-set here.
+    commands.cmd(
         "incidents report",
         "Report a safety incident.",
         report,
         ("sheet_id", "category", "severity", "description"),
     ),
-    Command("incidents list", "List incidents.", list_incidents, ("status", "min_severity")),
-    Command("incidents triage", "Pick an incident up for triage.", triage, ("id",)),
-    Command("incidents escalate", "Escalate a severity 3+ incident.", escalate, ("id",)),
-    Command(
-        "incidents resolve", "Resolve with a resolution note.", resolve, ("id", "resolution_note")
-    ),
+    commands.cmd("incidents list", "List incidents.", list_incidents),
+    commands.cmd("incidents triage", "Pick an incident up for triage.", triage),
+    commands.cmd("incidents escalate", "Escalate a severity 3+ incident.", escalate),
+    commands.cmd("incidents resolve", "Resolve with a resolution note.", resolve),
 )
