@@ -15,7 +15,7 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline.commands import Args, Command, Context, creator, lister, require, require_int
+from rinkline import commands
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
@@ -45,10 +45,8 @@ LEAGUE_SPEC = Spec(
         stamp("season_ends_at"),
         status("active", ("active", "finished")),
     ),
-    status_field="status",
-    transitions={"active": ("finished",), "finished": ()},
-    before_create=_validate_league,
-    before_update=_validate_league,
+    transitions={"active": ("finished",)},
+    validate=_validate_league,
 )
 
 
@@ -73,10 +71,8 @@ TEAM_SPEC = Spec(
         count("roster_size", minimum=MIN_ROSTER, maximum=MAX_ROSTER),
         status("active", ("active", "withdrawn")),
     ),
-    status_field="status",
-    transitions={"active": ("withdrawn",), "withdrawn": ()},
-    before_create=_validate_team,
-    before_update=_validate_team,
+    transitions={"active": ("withdrawn",)},
+    validate=_validate_team,
 )
 
 
@@ -115,13 +111,7 @@ GAME_SPEC = Spec(
         status("scheduled", ("scheduled", "played", "forfeited", "cancelled")),
         text("forfeited_by", choices=("home", "away"), required=False),
     ),
-    status_field="status",
-    transitions={
-        "scheduled": ("played", "forfeited", "cancelled"),
-        "played": (),
-        "forfeited": (),
-        "cancelled": (),
-    },
+    transitions={"scheduled": ("played", "forfeited", "cancelled")},
     before_create=_validate_game,
 )
 
@@ -177,37 +167,43 @@ def compute_standings(teams: list[Record], games: list[Record]) -> list[Record]:
     return rows
 
 
-add_league = creator("leagues", ("name", "division", "season_starts_at", "season_ends_at"))
-list_leagues = lister("leagues", order="name", filters=("division", "status"))
-add_team = creator("teams", ("league_id", "name", "captain_name", "roster_size"))
-list_teams = lister("teams", order="name", int_filters=("league_id",))
-schedule_game = creator("games", ("league_id", "home_team_id", "away_team_id", "starts_at"))
-list_games = lister("games", order="starts_at", filters=("status",), int_filters=("league_id",))
+add_league = commands.creator("leagues", ("name", "division", "season_starts_at", "season_ends_at"))
+list_leagues = commands.lister("leagues", order="name", filters=("division", "status"))
+add_team = commands.creator("teams", ("league_id", "name", "captain_name", "roster_size"))
+list_teams = commands.lister("teams", order="name", int_filters=("league_id",))
+schedule_game = commands.creator(
+    "games", ("league_id", "home_team_id", "away_team_id", "starts_at")
+)
+list_games = commands.lister(
+    "games", order="starts_at", filters=("status",), int_filters=("league_id",)
+)
 
 
-def _scheduled_game(ctx: Context, args: Args) -> Record:
-    game = ctx.store.get("games", require_int(args, "id"))
+def _scheduled_game(ctx: commands.Context, args: commands.Args) -> Record:
+    game = ctx.store.get("games", commands.require_int(args, "id"))
     if game["status"] != "scheduled":
         raise ConflictError(f"game #{game['id']} is already {game['status']}")
     return game
 
 
-def record_result(ctx: Context, args: Args) -> Record:
+@commands.options("id", "home_goals", "away_goals")
+def record_result(ctx: commands.Context, args: commands.Args) -> Record:
     game = _scheduled_game(ctx, args)
     return ctx.store.transition(
         "games",
         int(game["id"]),
         "played",
         {
-            "home_goals": require_int(args, "home_goals"),
-            "away_goals": require_int(args, "away_goals"),
+            "home_goals": commands.require_int(args, "home_goals"),
+            "away_goals": commands.require_int(args, "away_goals"),
         },
     )
 
 
-def forfeit_game(ctx: Context, args: Args) -> Record:
+@commands.options("id", "forfeited_by")
+def forfeit_game(ctx: commands.Context, args: commands.Args) -> Record:
     game = _scheduled_game(ctx, args)
-    side = require(args, "forfeited_by")
+    side = commands.require(args, "forfeited_by")
     if side not in ("home", "away"):
         raise ValidationError(f"forfeited_by must be home or away: {side!r}")
     goals = (
@@ -220,8 +216,9 @@ def forfeit_game(ctx: Context, args: Args) -> Record:
     )
 
 
-def standings(ctx: Context, args: Args) -> list[Record]:
-    league_id = require_int(args, "league_id")
+@commands.options("league_id")
+def standings(ctx: commands.Context, args: commands.Args) -> list[Record]:
+    league_id = commands.require_int(args, "league_id")
     ctx.store.get("leagues", league_id)  # must exist
     teams = ctx.store.list("teams", where={"league_id": league_id})
     games = ctx.store.list("games", where={"league_id": league_id})
@@ -229,30 +226,13 @@ def standings(ctx: Context, args: Args) -> list[Record]:
 
 
 COMMANDS = (
-    Command(
-        "leagues add",
-        "Create a league season.",
-        add_league,
-        ("name", "division", "season_starts_at", "season_ends_at"),
-    ),
-    Command("leagues list", "List leagues.", list_leagues, ("division", "status")),
-    Command("leagues standings", "Computed league table.", standings, ("league_id",)),
-    Command(
-        "teams add",
-        "Register a team in a league.",
-        add_team,
-        ("league_id", "name", "captain_name", "roster_size"),
-    ),
-    Command("teams list", "List teams.", list_teams, ("league_id",)),
-    Command(
-        "games schedule",
-        "Schedule a league game.",
-        schedule_game,
-        ("league_id", "home_team_id", "away_team_id", "starts_at"),
-    ),
-    Command("games list", "List games.", list_games, ("league_id", "status")),
-    Command(
-        "games record", "Record a final score.", record_result, ("id", "home_goals", "away_goals")
-    ),
-    Command("games forfeit", "Record a 3-0 forfeit.", forfeit_game, ("id", "forfeited_by")),
+    commands.cmd("leagues add", "Create a league season.", add_league),
+    commands.cmd("leagues list", "List leagues.", list_leagues),
+    commands.cmd("leagues standings", "Computed league table.", standings),
+    commands.cmd("teams add", "Register a team in a league.", add_team),
+    commands.cmd("teams list", "List teams.", list_teams),
+    commands.cmd("games schedule", "Schedule a league game.", schedule_game),
+    commands.cmd("games list", "List games.", list_games),
+    commands.cmd("games record", "Record a final score.", record_result),
+    commands.cmd("games forfeit", "Record a 3-0 forfeit.", forfeit_game),
 )
