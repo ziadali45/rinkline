@@ -18,19 +18,10 @@ from __future__ import annotations
 
 import math
 
-from rinkline.commands import (
-    Args,
-    Command,
-    Context,
-    creator,
-    lister,
-    require_int,
-    shower,
-    transitioner,
-)
-from rinkline.dates import minutes_between, overlaps, parse_ts, require_order
+from rinkline import commands
+from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, clash_in, count, money, ref, stamp, status, text
 
 MIN_LEVEL = 1
 MAX_LEVEL = 8
@@ -75,14 +66,8 @@ COACH_SPEC = Spec(
         status("active", ("active", "on_leave", "retired")),
     ),
     unique=("name",),
-    status_field="status",
-    transitions={
-        "active": ("on_leave", "retired"),
-        "on_leave": ("active", "retired"),
-        "retired": (),
-    },
-    before_create=_validate_coach,
-    before_update=_validate_coach,
+    transitions={"active": ("on_leave", "retired"), "on_leave": ("active", "retired")},
+    validate=_validate_coach,
 )
 
 
@@ -109,13 +94,14 @@ def _validate_lesson(store: Store, values: Record) -> None:
         raise ValidationError(
             f"lesson must last {MIN_LESSON_MINUTES:g}-{MAX_LESSON_MINUTES:g} minutes"
         )
-    for other in store.list("lessons", where={"coach_id": values["coach_id"]}):
-        if other["status"] == "cancelled" or other["id"] == values.get("id"):
-            continue
-        if overlaps(
-            starts, ends, parse_ts(str(other["starts_at"])), parse_ts(str(other["ends_at"]))
-        ):
-            raise ConflictError(f"coach already teaches lesson #{other['id']} then")
+    clash = clash_in(
+        store.list("lessons", where={"coach_id": values["coach_id"]}),
+        starts,
+        ends,
+        exclude_id=values.get("id"),
+    )
+    if clash is not None:
+        raise ConflictError(f"coach already teaches lesson #{clash['id']} then")
     values["price_cents"] = lesson_price_cents(
         int(coach["hourly_rate_cents"]), int(values["level"]), minutes, int(values["capacity"])
     )
@@ -134,10 +120,8 @@ LESSON_SPEC = Spec(
         money("price_cents", default=0),
         status("scheduled", ("scheduled", "cancelled", "completed")),
     ),
-    status_field="status",
-    transitions={"scheduled": ("cancelled", "completed"), "cancelled": (), "completed": ()},
-    before_create=_validate_lesson,
-    before_update=_validate_lesson,
+    transitions={"scheduled": ("cancelled", "completed")},
+    validate=_validate_lesson,
 )
 
 
@@ -147,8 +131,7 @@ def enrolled_count(store: Store, lesson_id: int) -> int:
 
 def _validate_enrolment(store: Store, values: Record) -> None:
     lesson = store.get("lessons", int(values["lesson_id"]))
-    if lesson["status"] != "scheduled":
-        raise ConflictError(f"lesson #{lesson['id']} is {lesson['status']}")
+    commands.guard_status(lesson, ("scheduled",), "lesson #{id} is {status}")
     current, level = int(values["current_level"]), int(lesson["level"])
     if level not in (current, current + 1):
         raise ValidationError(
@@ -173,47 +156,49 @@ ENROLMENT_SPEC = Spec(
         count("assessment_score", minimum=0, maximum=100, required=False),
         count("promoted_to_level", minimum=MIN_LEVEL, maximum=MAX_LEVEL, required=False),
     ),
-    status_field="status",
-    transitions={"enrolled": ("assessed", "withdrawn"), "assessed": (), "withdrawn": ()},
+    transitions={"enrolled": ("assessed", "withdrawn")},
     before_create=_validate_enrolment,
 )
 
 SPECS = {spec.table: spec for spec in (COACH_SPEC, LESSON_SPEC, ENROLMENT_SPEC)}
 
-add_coach = creator("coaches", ("name", "certified_level", "hourly_rate_cents", "max_students"))
-list_coaches = lister("coaches", order="name", filters=("status",))
-add_lesson = creator(
+add_coach = commands.creator(
+    "coaches", ("name", "certified_level", "hourly_rate_cents", "max_students")
+)
+list_coaches = commands.lister("coaches", order="name", filters=("status",))
+add_lesson = commands.creator(
     "lessons",
     ("coach_id", "sheet_id", "title", "level", "starts_at", "ends_at", "capacity"),
 )
-cancel_lesson = transitioner("lessons", "cancelled")
-enrol = creator("lesson_enrolments", ("lesson_id", "student_name", "current_level"))
+cancel_lesson = commands.transitioner("lessons", "cancelled")
+enrol = commands.creator("lesson_enrolments", ("lesson_id", "student_name", "current_level"))
 
 
-def _enrich_lesson(ctx: Context, lesson: Record) -> None:
+def _enrich_lesson(ctx: commands.Context, lesson: Record) -> None:
     taken = enrolled_count(ctx.store, int(lesson["id"]))
     lesson["enrolled"] = taken
     lesson["places_left"] = int(lesson["capacity"]) - taken
 
 
-list_lessons = lister(
+list_lessons = commands.lister(
     "lessons", order="starts_at", int_filters=("coach_id", "level"), enrich=_enrich_lesson
 )
 
 
-def _enrich_show(ctx: Context, lesson: Record) -> None:
+def _enrich_show(ctx: commands.Context, lesson: Record) -> None:
     _enrich_lesson(ctx, lesson)
     lesson["enrolments"] = ctx.store.list("lesson_enrolments", where={"lesson_id": lesson["id"]})
 
 
-show_lesson = shower("lessons", enrich=_enrich_show)
+show_lesson = commands.shower("lessons", enrich=_enrich_show)
 
 
-def assess(ctx: Context, args: Args) -> Record:
+@commands.options("id", "assessment_score")
+def assess(ctx: commands.Context, args: commands.Args) -> Record:
     """Record an assessment and apply the promotion rule exactly."""
-    enrolment = ctx.store.get("lesson_enrolments", require_int(args, "id"))
+    enrolment = ctx.store.get("lesson_enrolments", commands.require_int(args, "id"))
     lesson = ctx.store.get("lessons", int(enrolment["lesson_id"]))
-    score = require_int(args, "assessment_score")
+    score = commands.require_int(args, "assessment_score")
     outcome, new_level = promotion_outcome(
         int(enrolment["current_level"]), int(lesson["level"]), score
     )
@@ -232,32 +217,12 @@ def assess(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "coaches add",
-        "Register a coach (rate is sensitive).",
-        add_coach,
-        ("name", "certified_level", "hourly_rate_cents", "max_students"),
-    ),
-    Command("coaches list", "List coaches with rates.", list_coaches, ("status",)),
-    Command(
-        "lessons add",
-        "Schedule a group lesson.",
-        add_lesson,
-        ("coach_id", "sheet_id", "title", "level", "starts_at", "ends_at", "capacity"),
-    ),
-    Command("lessons list", "List lessons with places left.", list_lessons, ("coach_id", "level")),
-    Command("lessons show", "Show a lesson and its enrolments.", show_lesson, ("id",)),
-    Command("lessons cancel", "Cancel a scheduled lesson.", cancel_lesson, ("id",)),
-    Command(
-        "lessons enrol",
-        "Enrol a student (level-checked).",
-        enrol,
-        ("lesson_id", "student_name", "current_level"),
-    ),
-    Command(
-        "lessons assess",
-        "Assess an enrolment; promotion rule applies.",
-        assess,
-        ("id", "assessment_score"),
-    ),
+    commands.cmd("coaches add", "Register a coach (rate is sensitive).", add_coach),
+    commands.cmd("coaches list", "List coaches with rates.", list_coaches),
+    commands.cmd("lessons add", "Schedule a group lesson.", add_lesson),
+    commands.cmd("lessons list", "List lessons with places left.", list_lessons),
+    commands.cmd("lessons show", "Show a lesson and its enrolments.", show_lesson),
+    commands.cmd("lessons cancel", "Cancel a scheduled lesson.", cancel_lesson),
+    commands.cmd("lessons enrol", "Enrol a student (level-checked).", enrol),
+    commands.cmd("lessons assess", "Assess an enrolment; promotion rule applies.", assess),
 )
