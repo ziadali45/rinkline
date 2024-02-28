@@ -18,18 +18,9 @@ from __future__ import annotations
 import math
 from datetime import timedelta
 
-from rinkline.commands import (
-    Args,
-    Command,
-    Context,
-    creator,
-    lister,
-    require,
-    require_int,
-    transitioner,
-)
+from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
-from rinkline.errors import ConflictError, ValidationError
+from rinkline.errors import ValidationError
 from rinkline.store import Record, Spec, money, stamp, status, text
 
 MONTHLY_RENT_CENTS = {"small": 1_500, "large": 2_500}
@@ -78,35 +69,33 @@ LOCKER_SPEC = Spec(
         money("rent_cents", default=0),
     ),
     unique=("label",),
-    status_field="status",
     transitions={
         "available": ("occupied", "maintenance", "retired"),
         "occupied": ("available", "maintenance"),
         "maintenance": ("available", "retired"),
-        "retired": (),
     },
 )
 
 SPECS = {LOCKER_SPEC.table: LOCKER_SPEC}
 
-add_locker = creator("lockers", ("label", "size", "zone"))
-list_lockers = lister("lockers", order="label", filters=("size", "status", "zone"))
-retire_locker = transitioner("lockers", "retired")
+add_locker = commands.creator("lockers", ("label", "size", "zone"))
+list_lockers = commands.lister("lockers", order="label", filters=("size", "status", "zone"))
+retire_locker = commands.transitioner("lockers", "retired")
 
 
-def assign(ctx: Context, args: Args) -> Record:
-    locker = ctx.store.get("lockers", require_int(args, "id"))
-    if locker["status"] != "available":
-        raise ConflictError(f"locker {locker['label']!r} is {locker['status']}")
-    days = require_int(args, "days")
-    assigned_at = parse_ts(require(args, "assigned_at"), "assigned_at")
+@commands.options("id", "holder_name", "assigned_at", "days")
+def assign(ctx: commands.Context, args: commands.Args) -> Record:
+    locker = ctx.store.get("lockers", commands.require_int(args, "id"))
+    commands.guard_status(locker, ("available",), f"locker {locker['label']!r} is {{status}}")
+    days = commands.require_int(args, "days")
+    assigned_at = parse_ts(commands.require(args, "assigned_at"), "assigned_at")
     size = str(locker["size"])
     return ctx.store.transition(
         "lockers",
         int(locker["id"]),
         "occupied",
         {
-            "holder_name": require(args, "holder_name"),
+            "holder_name": commands.require(args, "holder_name"),
             "assigned_at": format_ts(assigned_at),
             "rented_until": format_ts(assigned_at + timedelta(days=days)),
             "deposit_cents": deposit_cents(size),
@@ -115,11 +104,11 @@ def assign(ctx: Context, args: Args) -> Record:
     )
 
 
-def release(ctx: Context, args: Args) -> Record:
-    locker = ctx.store.get("lockers", require_int(args, "id"))
-    if locker["status"] != "occupied":
-        raise ConflictError(f"locker {locker['label']!r} is not occupied")
-    released_at = require(args, "released_at")
+@commands.options("id", "released_at")
+def release(ctx: commands.Context, args: commands.Args) -> Record:
+    locker = ctx.store.get("lockers", commands.require_int(args, "id"))
+    commands.guard_status(locker, ("occupied",), f"locker {locker['label']!r} is not occupied")
+    released_at = commands.require(args, "released_at")
     fee = overdue_fee_cents(str(locker["rented_until"]), released_at, int(locker["deposit_cents"]))
     updated = ctx.store.transition(
         "lockers",
@@ -138,9 +127,10 @@ def release(ctx: Context, args: Args) -> Record:
     return updated
 
 
-def overdue(ctx: Context, args: Args) -> list[Record]:
+@commands.options("at")
+def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Occupied lockers past their paid date, as of an explicit date."""
-    at = parse_ts(require(args, "at"), "at")
+    at = parse_ts(commands.require(args, "at"), "at")
     rows = []
     for locker in ctx.store.list("lockers", where={"status": "occupied"}, order="label"):
         until = parse_ts(str(locker["rented_until"]))
@@ -153,9 +143,10 @@ def overdue(ctx: Context, args: Args) -> list[Record]:
     return rows
 
 
-def quote(_ctx: Context, args: Args) -> Record:
-    size = require(args, "size")
-    days = require_int(args, "days")
+@commands.options("size", "days")
+def quote(_ctx: commands.Context, args: commands.Args) -> Record:
+    size = commands.require(args, "size")
+    days = commands.require_int(args, "days")
     return {
         "size": size,
         "days": days,
@@ -166,23 +157,11 @@ def quote(_ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command("lockers add", "Add a locker to a zone.", add_locker, ("label", "size", "zone")),
-    Command(
-        "lockers list",
-        "List lockers (holder names are sensitive).",
-        list_lockers,
-        ("size", "status", "zone"),
-    ),
-    Command("lockers quote", "Rent and deposit for a size and term.", quote, ("size", "days")),
-    Command(
-        "lockers assign",
-        "Assign a locker to a holder.",
-        assign,
-        ("id", "holder_name", "assigned_at", "days"),
-    ),
-    Command(
-        "lockers release", "Release; overdue fee capped at deposit.", release, ("id", "released_at")
-    ),
-    Command("lockers overdue", "Overdue lockers as of a date.", overdue, ("at",)),
-    Command("lockers retire", "Retire a locker permanently.", retire_locker, ("id",)),
+    commands.cmd("lockers add", "Add a locker to a zone.", add_locker),
+    commands.cmd("lockers list", "List lockers (holder names are sensitive).", list_lockers),
+    commands.cmd("lockers quote", "Rent and deposit for a size and term.", quote),
+    commands.cmd("lockers assign", "Assign a locker to a holder.", assign),
+    commands.cmd("lockers release", "Release; overdue fee capped at deposit.", release),
+    commands.cmd("lockers overdue", "Overdue lockers as of a date.", overdue),
+    commands.cmd("lockers retire", "Retire a locker permanently.", retire_locker),
 )
