@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from rinkline.commands import Args, Command, Context, lister, require, require_int
+from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, flag, stamp, status, text
@@ -68,56 +68,50 @@ ITEM_SPEC = Spec(
         stamp("claimed_at", required=False),
         flag("id_verified"),
     ),
-    status_field="status",
-    transitions={
-        "stored": ("claimed", "donated", "disposed"),
-        "claimed": (),
-        "donated": (),
-        "disposed": (),
-    },
+    transitions={"stored": ("claimed", "donated", "disposed")},
     before_create=_validate_item,
 )
 
 SPECS = {ITEM_SPEC.table: ITEM_SPEC}
 
-list_items = lister("lost_items", order="found_at", filters=("category", "status"))
+list_items = commands.lister("lost_items", order="found_at", filters=("category", "status"))
 
 
-def report_found(ctx: Context, args: Args) -> Record:
-    values = {
-        key: require(args, key) for key in ("description", "category", "found_at", "found_location")
-    }
-    values["finder_name"] = ctx.actor.name
-    return ctx.store.create("lost_items", values)
+report_found = commands.creator(
+    "lost_items",
+    ("description", "category", "found_at", "found_location"),
+    stamp_actor="finder_name",
+)
 
 
-def claim(ctx: Context, args: Args) -> Record:
-    item = ctx.store.get("lost_items", require_int(args, "id"))
-    if item["status"] != "stored":
-        raise ConflictError(f"item #{item['id']} is already {item['status']}")
-    claimed_at = require(args, "claimed_at")
+@commands.options("id", "claimant_name", "claimed_at", "id_verified")
+def claim(ctx: commands.Context, args: commands.Args) -> Record:
+    item = ctx.store.get("lost_items", commands.require_int(args, "id"))
+    commands.guard_status(item, ("stored",), "item #{id} is already {status}")
+    claimed_at = commands.require(args, "claimed_at")
     if parse_ts(claimed_at, "claimed_at") > parse_ts(str(item["claim_deadline"])):
         raise ConflictError(
             f"claim deadline {item['claim_deadline']} has passed for item #{item['id']}"
         )
     id_verified = args.get("id_verified", "false").lower() in ("true", "yes", "1")
     if item["category"] in ID_REQUIRED and not id_verified:
-        raise ValidationError(f"{item['category']} claims require verified ID")
+        raise ValidationError(f"{item['category']} claims commands.require verified ID")
     return ctx.store.transition(
         "lost_items",
         int(item["id"]),
         "claimed",
         {
-            "claimant_name": require(args, "claimant_name"),
+            "claimant_name": commands.require(args, "claimant_name"),
             "claimed_at": claimed_at,
             "id_verified": id_verified,
         },
     )
 
 
-def sweep(ctx: Context, args: Args) -> list[Record]:
+@commands.options("at")
+def sweep(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Stored items past their claim deadline at an explicit date."""
-    at = parse_ts(require(args, "at"), "at")
+    at = parse_ts(commands.require(args, "at"), "at")
     rows = []
     for item in ctx.store.list("lost_items", where={"status": "stored"}, order="found_at"):
         if parse_ts(str(item["claim_deadline"])) < at:
@@ -126,11 +120,11 @@ def sweep(ctx: Context, args: Args) -> list[Record]:
     return rows
 
 
-def dispose(ctx: Context, args: Args) -> Record:
-    item = ctx.store.get("lost_items", require_int(args, "id"))
-    at = parse_ts(require(args, "at"), "at")
-    if item["status"] != "stored":
-        raise ConflictError(f"item #{item['id']} is already {item['status']}")
+@commands.options("id", "at")
+def dispose(ctx: commands.Context, args: commands.Args) -> Record:
+    item = ctx.store.get("lost_items", commands.require_int(args, "id"))
+    at = parse_ts(commands.require(args, "at"), "at")
+    commands.guard_status(item, ("stored",), "item #{id} is already {status}")
     if at <= parse_ts(str(item["claim_deadline"])):
         raise ConflictError(f"item #{item['id']} must be kept until {item['claim_deadline']}")
     route = DISPOSAL_ROUTE[str(item["category"])]
@@ -140,24 +134,9 @@ def dispose(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "lost report",
-        "Log a found item; deadline computed.",
-        report_found,
-        ("description", "category", "found_at", "found_location"),
-    ),
-    Command(
-        "lost list",
-        "List lost property (claimants are sensitive).",
-        list_items,
-        ("category", "status"),
-    ),
-    Command(
-        "lost claim",
-        "Hand an item to its claimant.",
-        claim,
-        ("id", "claimant_name", "claimed_at", "id_verified"),
-    ),
-    Command("lost sweep", "Items past deadline at a date.", sweep, ("at",)),
-    Command("lost dispose", "Donate or dispose past-deadline items.", dispose, ("id", "at")),
+    commands.cmd("lost report", "Log a found item; deadline computed.", report_found),
+    commands.cmd("lost list", "List lost property (claimants are sensitive).", list_items),
+    commands.cmd("lost claim", "Hand an item to its claimant.", claim),
+    commands.cmd("lost sweep", "Items past deadline at a date.", sweep),
+    commands.cmd("lost dispose", "Donate or dispose past-deadline items.", dispose),
 )
