@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from rinkline.commands import Args, Command, Context, creator, lister, require_int, transitioner
+from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, stamp, status, text
@@ -80,19 +80,16 @@ TASK_SPEC = Spec(
         count("actual_minutes", minimum=1, maximum=10_000, required=False),
         count("recurrence_days", maximum=365, default=0),
     ),
-    status_field="status",
     transitions={
         "open": ("in_progress", "done", "cancelled"),
         "in_progress": ("done", "cancelled"),
-        "done": (),
-        "cancelled": (),
     },
     before_create=_validate_task,
 )
 
 SPECS = {TASK_SPEC.table: TASK_SPEC}
 
-add_task = creator(
+add_task = commands.creator(
     "maintenance_tasks",
     (
         "title",
@@ -105,25 +102,28 @@ add_task = creator(
         "recurrence_days",
     ),
 )
-list_tasks = lister("maintenance_tasks", order="due_at", filters=("area", "priority", "status"))
-start_task = transitioner("maintenance_tasks", "in_progress")
+list_tasks = commands.lister(
+    "maintenance_tasks", order="due_at", filters=("area", "priority", "status")
+)
+start_task = commands.transitioner("maintenance_tasks", "in_progress")
 
 
-def assign_task(ctx: Context, args: Args) -> Record:
-    task = ctx.store.get("maintenance_tasks", require_int(args, "id"))
-    if task["status"] in ("done", "cancelled"):
-        raise ConflictError(f"task #{task['id']} is {task['status']}")
+@commands.options("id", "assigned_to")
+def assign_task(ctx: commands.Context, args: commands.Args) -> Record:
+    task = ctx.store.get("maintenance_tasks", commands.require_int(args, "id"))
+    commands.guard_status(task, ("open", "in_progress"), "task #{id} is {status}")
     return ctx.store.update(
         "maintenance_tasks", int(task["id"]), {"assigned_to": args.get("assigned_to", "")}
     )
 
 
-def complete_task(ctx: Context, args: Args) -> Record:
-    task = ctx.store.get("maintenance_tasks", require_int(args, "id"))
+@commands.options("id", "completed_at", "actual_minutes")
+def complete_task(ctx: commands.Context, args: commands.Args) -> Record:
+    task = ctx.store.get("maintenance_tasks", commands.require_int(args, "id"))
     completed_at = args.get("completed_at", "")
     if parse_ts(completed_at, "completed_at") < parse_ts(str(task["reported_at"])):
         raise ValidationError("completed_at is before reported_at")
-    actual = require_int(args, "actual_minutes")
+    actual = commands.require_int(args, "actual_minutes")
     with ctx.store.transaction():
         done = ctx.store.transition(
             "maintenance_tasks",
@@ -155,14 +155,16 @@ def complete_task(ctx: Context, args: Args) -> Record:
     return done
 
 
-def cancel_task(ctx: Context, args: Args) -> Record:
-    task = ctx.store.get("maintenance_tasks", require_int(args, "id"))
+@commands.options("id")
+def cancel_task(ctx: commands.Context, args: commands.Args) -> Record:
+    task = ctx.store.get("maintenance_tasks", commands.require_int(args, "id"))
     if task["priority"] == "critical":
         raise ConflictError("critical tasks cannot be cancelled, only completed")
     return ctx.store.transition("maintenance_tasks", int(task["id"]), "cancelled")
 
 
-def overdue(ctx: Context, args: Args) -> list[Record]:
+@commands.options("at")
+def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
     at = args.get("at", "")
     parse_ts(at, "at")  # validate before scanning
     rows = []
@@ -181,31 +183,12 @@ def overdue(ctx: Context, args: Args) -> list[Record]:
 
 
 COMMANDS = (
-    Command(
-        "maintenance add",
-        "Report a task; SLA sets the due date.",
-        add_task,
-        (
-            "title",
-            "area",
-            "priority",
-            "reported_at",
-            "estimated_minutes",
-            "assigned_to",
-            "recurrence_days",
-        ),
-    ),
-    Command(
-        "maintenance list", "List tasks by due date.", list_tasks, ("area", "priority", "status")
-    ),
-    Command("maintenance assign", "Assign a task to a person.", assign_task, ("id", "assigned_to")),
-    Command("maintenance start", "Start work on a task.", start_task, ("id",)),
-    Command(
-        "maintenance complete",
-        "Complete; recurrence reschedules.",
-        complete_task,
-        ("id", "completed_at", "actual_minutes"),
-    ),
-    Command("maintenance cancel", "Cancel a non-critical task.", cancel_task, ("id",)),
-    Command("maintenance overdue", "Overdue tasks with escalation level.", overdue, ("at",)),
+    # due_at is SLA-derived; only a critical task may pull it sooner.
+    commands.cmd("maintenance add", "Report a task; SLA sets the due date.", add_task),
+    commands.cmd("maintenance list", "List tasks by due date.", list_tasks),
+    commands.cmd("maintenance assign", "Assign a task to a person.", assign_task),
+    commands.cmd("maintenance start", "Start work on a task.", start_task),
+    commands.cmd("maintenance complete", "Complete; recurrence reschedules.", complete_task),
+    commands.cmd("maintenance cancel", "Cancel a non-critical task.", cancel_task),
+    commands.cmd("maintenance overdue", "Overdue tasks with escalation level.", overdue),
 )
