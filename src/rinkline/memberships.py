@@ -21,16 +21,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from rinkline.commands import (
-    Args,
-    Command,
-    Context,
-    creator,
-    lister,
-    require_int,
-    shower,
-    transitioner,
-)
+from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, money, stamp, status, text
@@ -105,20 +96,20 @@ MEMBERSHIP_SPEC = Spec(
         count("freeze_days_used", maximum=MAX_FREEZE_DAYS, default=0),
         stamp("frozen_until", required=False),
     ),
-    status_field="status",
-    transitions={"active": ("cancelled",), "cancelled": ()},
+    transitions={"active": ("cancelled",)},
     before_create=_validate_membership,
 )
 
 SPECS = {MEMBERSHIP_SPEC.table: MEMBERSHIP_SPEC}
 
-add_membership = creator("memberships", ("member_name", "plan", "starts_at"))
-list_memberships = lister("memberships", order="expires_at", filters=("plan", "status"))
-show_membership = shower("memberships")
-cancel_membership = transitioner("memberships", "cancelled")
+add_membership = commands.creator("memberships", ("member_name", "plan", "starts_at"))
+list_memberships = commands.lister("memberships", order="expires_at", filters=("plan", "status"))
+show_membership = commands.shower("memberships")
+cancel_membership = commands.transitioner("memberships", "cancelled")
 
 
-def plans(_ctx: Context, _args: Args) -> list[Record]:
+@commands.options()
+def plans(_ctx: commands.Context, _args: commands.Args) -> list[Record]:
     return [
         {
             "plan": name,
@@ -130,8 +121,9 @@ def plans(_ctx: Context, _args: Args) -> list[Record]:
     ]
 
 
-def check(ctx: Context, args: Args) -> Record:
-    membership = ctx.store.get("memberships", require_int(args, "id"))
+@commands.options("id", "at")
+def check(ctx: commands.Context, args: commands.Args) -> Record:
+    membership = ctx.store.get("memberships", commands.require_int(args, "id"))
     at = args.get("at") or str(membership["starts_at"])
     state = membership_state(membership, at)
     return {
@@ -145,9 +137,10 @@ def check(ctx: Context, args: Args) -> Record:
     }
 
 
-def freeze(ctx: Context, args: Args) -> Record:
-    membership = ctx.store.get("memberships", require_int(args, "id"))
-    days = require_int(args, "days")
+@commands.options("id", "days", "at")
+def freeze(ctx: commands.Context, args: commands.Args) -> Record:
+    membership = ctx.store.get("memberships", commands.require_int(args, "id"))
+    days = commands.require_int(args, "days")
     at = parse_ts(args.get("at") or str(membership["starts_at"]), "at")
     if membership_state(membership, format_ts(at)) != "active":
         raise ConflictError("only an active membership can be frozen")
@@ -167,8 +160,9 @@ def freeze(ctx: Context, args: Args) -> Record:
     )
 
 
-def renew(ctx: Context, args: Args) -> Record:
-    membership = ctx.store.get("memberships", require_int(args, "id"))
+@commands.options("id", "at", "plan")
+def renew(ctx: commands.Context, args: commands.Args) -> Record:
+    membership = ctx.store.get("memberships", commands.require_int(args, "id"))
     if membership["status"] == "cancelled":
         raise ConflictError("a cancelled membership cannot be renewed")
     at = parse_ts(args.get("at") or str(membership["expires_at"]), "at")
@@ -190,21 +184,12 @@ def renew(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command("memberships plans", "Plan lengths and prices in cents.", plans),
-    Command(
-        "memberships add",
-        "Start a membership (expiry computed).",
-        add_membership,
-        ("member_name", "plan", "starts_at"),
-    ),
-    Command(
-        "memberships list", "List memberships by expiry.", list_memberships, ("plan", "status")
-    ),
-    Command("memberships show", "Show one membership.", show_membership, ("id",)),
-    Command("memberships check", "Entry state at an explicit date.", check, ("id", "at")),
-    Command("memberships freeze", "Freeze and push expiry out.", freeze, ("id", "days", "at")),
-    Command(
-        "memberships renew", "Renew; early renewal is discounted.", renew, ("id", "at", "plan")
-    ),
-    Command("memberships cancel", "Cancel a membership.", cancel_membership, ("id",)),
+    commands.cmd("memberships plans", "Plan lengths and prices in cents.", plans),
+    commands.cmd("memberships add", "Start a membership (expiry computed).", add_membership),
+    commands.cmd("memberships list", "List memberships by expiry.", list_memberships),
+    commands.cmd("memberships show", "Show one membership.", show_membership),
+    commands.cmd("memberships check", "Entry state at an explicit date.", check),
+    commands.cmd("memberships freeze", "Freeze and push expiry out.", freeze),
+    commands.cmd("memberships renew", "Renew; early renewal is discounted.", renew),
+    commands.cmd("memberships cancel", "Cancel a membership.", cancel_membership),
 )
