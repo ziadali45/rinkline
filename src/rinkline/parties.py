@@ -20,12 +20,12 @@ from __future__ import annotations
 import math
 from datetime import timedelta
 
-from rinkline.commands import Args, Command, Context, lister, require, require_int, shower
-from rinkline.dates import minutes_between, overlaps, parse_ts, require_order
+from rinkline import commands
+from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.sessions import capacity_for_area
 from rinkline.sheets import sheet_area_m2
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, clash_in, count, money, ref, stamp, status, text
 
 PACKAGE_CENTS_PER_GUEST = {"basic": 1_500, "premium": 2_400, "deluxe": 3_600}
 MIN_CHARGED_GUESTS = 10
@@ -75,20 +75,15 @@ def _validate_booking(store: Store, values: Record) -> None:
     price, deposit = quote_cents(str(values["package"]), int(values["guests"]))
     values["price_cents"] = price
     values["deposit_cents"] = deposit
-    for other in store.list("party_bookings", where={"sheet_id": values["sheet_id"]}):
-        if other["status"] == "cancelled" or other["id"] == values.get("id"):
-            continue
-        if overlaps(
-            starts, ends, parse_ts(str(other["starts_at"])), parse_ts(str(other["ends_at"]))
-        ):
-            raise ConflictError(f"overlaps party booking #{other['id']}")
-    for session in store.list("sessions", where={"sheet_id": values["sheet_id"]}):
-        if session["status"] == "cancelled":
-            continue
-        if overlaps(
-            starts, ends, parse_ts(str(session["starts_at"])), parse_ts(str(session["ends_at"]))
-        ):
-            raise ConflictError(f"overlaps session #{session['id']} {session['title']!r}")
+    same_sheet = {"sheet_id": values["sheet_id"]}
+    clash = clash_in(
+        store.list("party_bookings", where=same_sheet), starts, ends, exclude_id=values.get("id")
+    )
+    if clash is not None:
+        raise ConflictError(f"overlaps party booking #{clash['id']}")
+    session = clash_in(store.list("sessions", where=same_sheet), starts, ends)
+    if session is not None:
+        raise ConflictError(f"overlaps session #{session['id']} {session['title']!r}")
 
 
 BOOKING_SPEC = Spec(
@@ -107,25 +102,20 @@ BOOKING_SPEC = Spec(
         status("reserved", ("reserved", "confirmed", "cancelled", "completed")),
         money("cancel_refund_cents", default=0),
     ),
-    status_field="status",
-    transitions={
-        "reserved": ("confirmed", "cancelled"),
-        "confirmed": ("cancelled", "completed"),
-        "cancelled": (),
-        "completed": (),
-    },
+    transitions={"reserved": ("confirmed", "cancelled"), "confirmed": ("cancelled", "completed")},
     before_create=_validate_booking,
 )
 
 SPECS = {BOOKING_SPEC.table: BOOKING_SPEC}
 
-list_bookings = lister("party_bookings", order="starts_at", filters=("status", "package"))
-show_booking = shower("party_bookings")
+list_bookings = commands.lister("party_bookings", order="starts_at", filters=("status", "package"))
+show_booking = commands.shower("party_bookings")
 
 
-def quote(_ctx: Context, args: Args) -> Record:
-    package = require(args, "package")
-    guests = require_int(args, "guests")
+@commands.options("package", "guests")
+def quote(_ctx: commands.Context, args: commands.Args) -> Record:
+    package = commands.require(args, "package")
+    guests = commands.require_int(args, "guests")
     price, deposit = quote_cents(package, guests)
     return {
         "package": package,
@@ -137,27 +127,16 @@ def quote(_ctx: Context, args: Args) -> Record:
     }
 
 
-def book(ctx: Context, args: Args) -> Record:
-    return ctx.store.create(
-        "party_bookings",
-        {
-            key: require(args, key)
-            for key in (
-                "host_name",
-                "contact_email",
-                "sheet_id",
-                "starts_at",
-                "ends_at",
-                "guests",
-                "package",
-            )
-        },
-    )
+book = commands.creator(
+    "party_bookings",
+    ("host_name", "contact_email", "sheet_id", "starts_at", "ends_at", "guests", "package"),
+)
 
 
-def confirm(ctx: Context, args: Args) -> Record:
-    booking = ctx.store.get("party_bookings", require_int(args, "id"))
-    paid = require_int(args, "deposit_paid_cents")
+@commands.options("id", "deposit_paid_cents")
+def confirm(ctx: commands.Context, args: commands.Args) -> Record:
+    booking = ctx.store.get("party_bookings", commands.require_int(args, "id"))
+    paid = commands.require_int(args, "deposit_paid_cents")
     if paid < int(booking["deposit_cents"]):
         raise ValidationError(f"deposit is {booking['deposit_cents']} cents, only {paid} paid")
     return ctx.store.transition(
@@ -165,9 +144,10 @@ def confirm(ctx: Context, args: Args) -> Record:
     )
 
 
-def cancel(ctx: Context, args: Args) -> Record:
-    booking = ctx.store.get("party_bookings", require_int(args, "id"))
-    cancelled_at = require(args, "cancelled_at")
+@commands.options("id", "cancelled_at")
+def cancel(ctx: commands.Context, args: commands.Args) -> Record:
+    booking = ctx.store.get("party_bookings", commands.require_int(args, "id"))
+    cancelled_at = commands.require(args, "cancelled_at")
     refund = refund_cents(
         int(booking["deposit_paid_cents"]), str(booking["starts_at"]), cancelled_at
     )
@@ -179,25 +159,10 @@ def cancel(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command("parties quote", "Price and deposit for a package.", quote, ("package", "guests")),
-    Command(
-        "parties book",
-        "Reserve a party booking.",
-        book,
-        ("host_name", "contact_email", "sheet_id", "starts_at", "ends_at", "guests", "package"),
-    ),
-    Command(
-        "parties list",
-        "List bookings (contacts are sensitive).",
-        list_bookings,
-        ("status", "package"),
-    ),
-    Command("parties show", "Show one booking.", show_booking, ("id",)),
-    Command(
-        "parties confirm",
-        "Confirm once the deposit is paid.",
-        confirm,
-        ("id", "deposit_paid_cents"),
-    ),
-    Command("parties cancel", "Cancel; refund by notice given.", cancel, ("id", "cancelled_at")),
+    commands.cmd("parties quote", "Price and deposit for a package.", quote),
+    commands.cmd("parties book", "Reserve a party booking.", book),
+    commands.cmd("parties list", "List bookings (contacts are sensitive).", list_bookings),
+    commands.cmd("parties show", "Show one booking.", show_booking),
+    commands.cmd("parties confirm", "Confirm once the deposit is paid.", confirm),
+    commands.cmd("parties cancel", "Cancel; refund by notice given.", cancel),
 )
