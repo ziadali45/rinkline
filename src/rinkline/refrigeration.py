@@ -17,7 +17,7 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline.commands import Args, Command, Context, creator, lister, require
+from rinkline import commands
 from rinkline.dates import minutes_between, parse_ts
 from rinkline.errors import ValidationError
 from rinkline.store import Field, Record, Spec, Store, ref, stamp, status, text
@@ -123,7 +123,6 @@ READING_SPEC = Spec(
         status("ok", ("ok", "warning", "critical")),
         text("alert_reason", 500, required=False, default=""),
     ),
-    status_field="status",
     transitions={
         "ok": ("warning", "critical"),
         "warning": ("ok", "critical"),
@@ -134,7 +133,7 @@ READING_SPEC = Spec(
 
 SPECS = {READING_SPEC.table: READING_SPEC}
 
-record_reading = creator(
+record_reading = commands.creator(
     "energy_readings",
     (
         "sheet_id",
@@ -146,12 +145,13 @@ record_reading = creator(
         "meter_kwh",
     ),
 )
-list_readings = lister(
+list_readings = commands.lister(
     "energy_readings", order="recorded_at", filters=("status",), int_filters=("sheet_id",)
 )
 
 
-def alerts(ctx: Context, args: Args) -> list[Record]:
+@commands.options("sheet_id")
+def alerts(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Latest reading per sheet that is not ok, worst first."""
     latest: dict[int, Record] = {}
     for row in ctx.store.list("energy_readings", order="recorded_at"):
@@ -163,11 +163,15 @@ def alerts(ctx: Context, args: Args) -> list[Record]:
     return rows
 
 
-def efficiency(ctx: Context, args: Args) -> Record:
+@commands.options("sheet_id", "from", "to")
+def efficiency(ctx: commands.Context, args: commands.Args) -> Record:
     """Energy used between two explicit dates for one sheet."""
-    sheet_id = int(require(args, "sheet_id"))
+    sheet_id = int(commands.require(args, "sheet_id"))
     ctx.store.get("ice_sheets", sheet_id)
-    start, end = parse_ts(require(args, "from"), "from"), parse_ts(require(args, "to"), "to")
+    start, end = (
+        parse_ts(commands.require(args, "from"), "from"),
+        parse_ts(commands.require(args, "to"), "to"),
+    )
     if end <= start:
         raise ValidationError("--to must be after --from")
     rows = [
@@ -200,28 +204,8 @@ def efficiency(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "refrigeration record",
-        "Record a plant reading; alerts derived.",
-        record_reading,
-        (
-            "sheet_id",
-            "recorded_at",
-            "brine_temp_c",
-            "ice_temp_c",
-            "ambient_temp_c",
-            "compressor_load_pct",
-            "meter_kwh",
-        ),
-    ),
-    Command(
-        "refrigeration list", "List readings in time order.", list_readings, ("sheet_id", "status")
-    ),
-    Command("refrigeration alerts", "Latest non-ok reading per sheet.", alerts, ("sheet_id",)),
-    Command(
-        "refrigeration efficiency",
-        "Energy use over an explicit window.",
-        efficiency,
-        ("sheet_id", "from", "to"),
-    ),
+    commands.cmd("refrigeration record", "Record a plant reading; alerts derived.", record_reading),
+    commands.cmd("refrigeration list", "List readings in time order.", list_readings),
+    commands.cmd("refrigeration alerts", "Latest non-ok reading per sheet.", alerts),
+    commands.cmd("refrigeration efficiency", "Energy use over an explicit window.", efficiency),
 )
