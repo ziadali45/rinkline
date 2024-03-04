@@ -13,16 +13,7 @@ from __future__ import annotations
 
 import math
 
-from rinkline.commands import (
-    Args,
-    Command,
-    Context,
-    creator,
-    optional_int,
-    require,
-    require_int,
-    transitioner,
-)
+from rinkline import commands
 from rinkline.dates import add_minutes, format_ts, minutes_between, now_text, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Spec, Store, money, ref, stamp, status, text
@@ -77,15 +68,12 @@ PAIR_SPEC = Spec(
         status("available", ("available", "rented", "maintenance", "retired")),
     ),
     unique=("label",),
-    status_field="status",
     transitions={
         "available": ("rented", "maintenance", "retired"),
         "rented": ("available", "maintenance"),
         "maintenance": ("available", "retired"),
-        "retired": (),
     },
-    before_create=_validate_pair,
-    before_update=_validate_pair,
+    validate=_validate_pair,
 )
 
 
@@ -113,18 +101,18 @@ RENTAL_SPEC = Spec(
         money("damage_fee_cents", default=0),
         status("out", ("out", "returned")),
     ),
-    status_field="status",
-    transitions={"out": ("returned",), "returned": ()},
+    transitions={"out": ("returned",)},
     before_create=_validate_rental,
 )
 
 SPECS = {PAIR_SPEC.table: PAIR_SPEC, RENTAL_SPEC.table: RENTAL_SPEC}
 
-add_pair = creator("skate_pairs", ("label", "size_eu", "condition"))
-retire_pair = transitioner("skate_pairs", "retired")
+add_pair = commands.creator("skate_pairs", ("label", "size_eu", "condition"))
+retire_pair = commands.transitioner("skate_pairs", "retired")
 
 
-def list_pairs(ctx: Context, args: Args) -> list[Record]:
+@commands.options("size_eu", "status")
+def list_pairs(ctx: commands.Context, args: commands.Args) -> list[Record]:
     where: dict[str, object] = {}
     if "size_eu" in args:
         where["size_eu"] = check_size_eu(float(args["size_eu"]))
@@ -133,15 +121,17 @@ def list_pairs(ctx: Context, args: Args) -> list[Record]:
     return ctx.store.list("skate_pairs", where=where, order="label")
 
 
-def recommend(ctx: Context, args: Args) -> Record:
-    size = recommend_size_eu(float(require(args, "foot_mm")))
+@commands.options("foot_mm")
+def recommend(ctx: commands.Context, args: commands.Args) -> Record:
+    size = recommend_size_eu(float(commands.require(args, "foot_mm")))
     available = ctx.store.list(
         "skate_pairs", where={"size_eu": size, "status": "available"}, order="label"
     )
     return {"recommended_size_eu": size, "available": available}
 
 
-def rent(ctx: Context, args: Args) -> Record:
+@commands.options("pair_id", "customer_name", "rented_at", "due_at")
+def rent(ctx: commands.Context, args: commands.Args) -> Record:
     rented_at = args.get("rented_at") or now_text()
     due = args.get("due_at") or format_ts(
         add_minutes(parse_ts(rented_at, "rented_at"), RENTAL_HOURS * 60)
@@ -150,8 +140,8 @@ def rent(ctx: Context, args: Args) -> Record:
         rental = ctx.store.create(
             "rentals",
             {
-                "pair_id": require(args, "pair_id"),
-                "customer_name": require(args, "customer_name"),
+                "pair_id": commands.require(args, "pair_id"),
+                "customer_name": commands.require(args, "customer_name"),
                 "rented_at": rented_at,
                 "due_at": due,
             },
@@ -160,12 +150,13 @@ def rent(ctx: Context, args: Args) -> Record:
     return rental
 
 
-def return_pair(ctx: Context, args: Args) -> Record:
-    rental = ctx.store.get("rentals", require_int(args, "id"))
+@commands.options("id", "returned_at", "damage_fee_cents")
+def return_pair(ctx: commands.Context, args: commands.Args) -> Record:
+    rental = ctx.store.get("rentals", commands.require_int(args, "id"))
     if rental["status"] != "out":
         raise ConflictError(f"rental #{rental['id']} was already returned")
     returned_at = args.get("returned_at") or now_text()
-    damage_fee = optional_int(args, "damage_fee_cents", 0)
+    damage_fee = commands.optional_int(args, "damage_fee_cents", 0)
     if damage_fee < 0:
         raise ValidationError("damage_fee_cents must be >= 0")
     with ctx.store.transaction():
@@ -189,20 +180,10 @@ def return_pair(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "rentals add-pair",
-        "Add a skate pair to stock.",
-        add_pair,
-        ("label", "size_eu", "condition"),
-    ),
-    Command("rentals list", "List skate pairs.", list_pairs, ("size_eu", "status")),
-    Command("rentals recommend", "Recommend a size from foot length.", recommend, ("foot_mm",)),
-    Command("rentals rent", "Rent a pair out.", rent, ("pair_id", "customer_name", "due_at")),
-    Command(
-        "rentals return",
-        "Return a pair; late/damage fees apply.",
-        return_pair,
-        ("id", "returned_at", "damage_fee_cents"),
-    ),
-    Command("rentals retire", "Retire a pair permanently.", retire_pair, ("id",)),
+    commands.cmd("rentals add-pair", "Add a skate pair to stock.", add_pair),
+    commands.cmd("rentals list", "List skate pairs.", list_pairs),
+    commands.cmd("rentals recommend", "Recommend a size from foot length.", recommend),
+    commands.cmd("rentals rent", "Rent a pair out.", rent),
+    commands.cmd("rentals return", "Return a pair; late/damage fees apply.", return_pair),
+    commands.cmd("rentals retire", "Retire a pair permanently.", retire_pair),
 )
