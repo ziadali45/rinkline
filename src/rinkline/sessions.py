@@ -12,20 +12,11 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline.commands import (
-    Args,
-    Command,
-    Context,
-    creator,
-    lister,
-    require_int,
-    shower,
-    transitioner,
-)
-from rinkline.dates import minutes_between, overlaps, parse_ts, require_order, utcnow
+from rinkline import commands
+from rinkline.dates import minutes_between, parse_ts, require_order, utcnow
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.sheets import sheet_area_m2
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, clash_in, count, money, ref, stamp, status, text
 
 M2_PER_SKATER = 8.0
 MIN_SESSION_MINUTES = 30.0
@@ -64,13 +55,14 @@ def _validate_session(store: Store, values: Record) -> None:
         raise ValidationError(
             f"capacity {values['capacity']} exceeds safe capacity {ceiling} for this sheet"
         )
-    for other in store.list("sessions", where={"sheet_id": values["sheet_id"]}):
-        if other["status"] == "cancelled" or other["id"] == values.get("id"):
-            continue
-        if overlaps(
-            starts, ends, parse_ts(str(other["starts_at"])), parse_ts(str(other["ends_at"]))
-        ):
-            raise ConflictError(f"overlaps session #{other['id']} {other['title']!r}")
+    clash = clash_in(
+        store.list("sessions", where={"sheet_id": values["sheet_id"]}),
+        starts,
+        ends,
+        exclude_id=values.get("id"),
+    )
+    if clash is not None:
+        raise ConflictError(f"overlaps session #{clash['id']} {clash['title']!r}")
 
 
 SESSION_SPEC = Spec(
@@ -84,10 +76,8 @@ SESSION_SPEC = Spec(
         money("base_price_cents", maximum=100_000),
         status("scheduled", ("scheduled", "cancelled", "finished")),
     ),
-    status_field="status",
-    transitions={"scheduled": ("cancelled", "finished"), "cancelled": (), "finished": ()},
-    before_create=_validate_session,
-    before_update=_validate_session,
+    transitions={"scheduled": ("cancelled", "finished")},
+    validate=_validate_session,
 )
 
 
@@ -115,38 +105,38 @@ ADMISSION_SPEC = Spec(
         money("price_cents", default=0),
         status("admitted", ("admitted", "refunded")),
     ),
-    status_field="status",
-    transitions={"admitted": ("refunded",), "refunded": ()},
+    transitions={"admitted": ("refunded",)},
     before_create=_validate_admission,
 )
 
 SPECS = {SESSION_SPEC.table: SESSION_SPEC, ADMISSION_SPEC.table: ADMISSION_SPEC}
 
 
-def _enrich_session(ctx: Context, session: Record) -> None:
+def _enrich_session(ctx: commands.Context, session: Record) -> None:
     taken = admitted_count(ctx.store, int(session["id"]))
     session["admitted"] = taken
     session["places_left"] = int(session["capacity"]) - taken
 
 
-def _enrich_show(ctx: Context, session: Record) -> None:
+def _enrich_show(ctx: commands.Context, session: Record) -> None:
     _enrich_session(ctx, session)
     session["admissions"] = ctx.store.list("admissions", where={"session_id": session["id"]})
 
 
-add_session = creator(
+add_session = commands.creator(
     "sessions", ("sheet_id", "title", "starts_at", "ends_at", "capacity", "base_price_cents")
 )
-list_sessions = lister(
+list_sessions = commands.lister(
     "sessions", order="starts_at", int_filters=("sheet_id",), enrich=_enrich_session
 )
-show_session = shower("sessions", enrich=_enrich_show)
-cancel_session = transitioner("sessions", "cancelled")
-admit = creator("admissions", ("session_id", "skater_name", "category"))
+show_session = commands.shower("sessions", enrich=_enrich_show)
+cancel_session = commands.transitioner("sessions", "cancelled")
+admit = commands.creator("admissions", ("session_id", "skater_name", "category"))
 
 
-def refund(ctx: Context, args: Args) -> Record:
-    admission = ctx.store.get("admissions", require_int(args, "id"))
+@commands.options("id")
+def refund(ctx: commands.Context, args: commands.Args) -> Record:
+    admission = ctx.store.get("admissions", commands.require_int(args, "id"))
     session = ctx.store.get("sessions", int(admission["session_id"]))
     if parse_ts(str(session["starts_at"])) <= utcnow():
         raise ConflictError("cannot refund after the session has started")
@@ -154,20 +144,10 @@ def refund(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "sessions add",
-        "Schedule a session on a sheet.",
-        add_session,
-        ("sheet_id", "title", "starts_at", "ends_at", "capacity", "base_price_cents"),
-    ),
-    Command("sessions list", "List sessions with places left.", list_sessions, ("sheet_id",)),
-    Command("sessions show", "Show a session and its admissions.", show_session, ("id",)),
-    Command("sessions cancel", "Cancel a scheduled session.", cancel_session, ("id",)),
-    Command(
-        "sessions admit",
-        "Admit a skater (capacity-checked).",
-        admit,
-        ("session_id", "skater_name", "category"),
-    ),
-    Command("sessions refund", "Refund an admission before start.", refund, ("id",)),
+    commands.cmd("sessions add", "Schedule a session on a sheet.", add_session),
+    commands.cmd("sessions list", "List sessions with places left.", list_sessions),
+    commands.cmd("sessions show", "Show a session and its admissions.", show_session),
+    commands.cmd("sessions cancel", "Cancel a scheduled session.", cancel_session),
+    commands.cmd("sessions admit", "Admit a skater (capacity-checked).", admit),
+    commands.cmd("sessions refund", "Refund an admission before start.", refund),
 )
