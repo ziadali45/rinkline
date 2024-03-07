@@ -12,7 +12,7 @@ Ice rules that belong to this slice alone:
 
 from __future__ import annotations
 
-from rinkline.commands import Args, Command, Context, creator, lister, pick, shower, transitioner
+from rinkline import commands
 from rinkline.dates import now_text
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Spec, Store, flag, ref, stamp, status, text
@@ -42,7 +42,6 @@ SHEET_SPEC = Spec(
         stamp("last_resurfaced_at", required=False),
     ),
     unique=("name",),
-    status_field="status",
     transitions={
         "active": ("resurfacing", "closed"),
         "resurfacing": ("active", "closed"),
@@ -100,12 +99,12 @@ LOG_SPEC = Spec(
 SPECS = {SHEET_SPEC.table: SHEET_SPEC, LOG_SPEC.table: LOG_SPEC}
 
 
-def _enrich_sheet(_ctx: Context, sheet: Record) -> None:
+def _enrich_sheet(_ctx: commands.Context, sheet: Record) -> None:
     sheet["area_m2"] = sheet_area_m2(sheet)
     sheet["ice_quality"] = ice_quality(float(sheet["current_thickness_mm"]))
 
 
-def _enrich_show(ctx: Context, sheet: Record) -> None:
+def _enrich_show(ctx: commands.Context, sheet: Record) -> None:
     _enrich_sheet(ctx, sheet)
     sheet["recommended_flood_litres"] = recommended_flood_litres(sheet)
     sheet["recent_resurfacing"] = ctx.store.list(
@@ -113,14 +112,22 @@ def _enrich_show(ctx: Context, sheet: Record) -> None:
     )[-5:]
 
 
-add_sheet = creator("ice_sheets", ("name", "length_m", "width_m", "current_thickness_mm"))
-list_sheets = lister("ice_sheets", order="name", enrich=_enrich_sheet)
-show_sheet = shower("ice_sheets", enrich=_enrich_show)
-close_sheet = transitioner("ice_sheets", "closed")
-reopen_sheet = transitioner("ice_sheets", "active")
+add_sheet = commands.creator("ice_sheets", ("name", "length_m", "width_m", "current_thickness_mm"))
+list_sheets = commands.lister("ice_sheets", order="name", enrich=_enrich_sheet)
+show_sheet = commands.shower("ice_sheets", enrich=_enrich_show)
+close_sheet = commands.transitioner("ice_sheets", "closed")
+reopen_sheet = commands.transitioner("ice_sheets", "active")
 
 
-def resurface(ctx: Context, args: Args) -> Record:
+@commands.options(
+    "sheet_id",
+    "thickness_before_mm",
+    "thickness_after_mm",
+    "water_litres",
+    "blade_changed",
+    "notes",
+)
+def resurface(ctx: commands.Context, args: commands.Args) -> Record:
     """Log a pass and fold its result back onto the sheet atomically."""
     keys = (
         "sheet_id",
@@ -131,7 +138,9 @@ def resurface(ctx: Context, args: Args) -> Record:
         "notes",
     )
     with ctx.store.transaction():
-        log = ctx.store.create("resurfacing_logs", {**pick(args, keys), "operator": ctx.actor.name})
+        log = ctx.store.create(
+            "resurfacing_logs", {**commands.pick(args, keys), "operator": ctx.actor.name}
+        )
         ctx.store.update(
             "ice_sheets",
             int(log["sheet_id"]),
@@ -144,20 +153,10 @@ def resurface(ctx: Context, args: Args) -> Record:
 
 
 COMMANDS = (
-    Command(
-        "sheets add",
-        "Register an ice sheet.",
-        add_sheet,
-        ("name", "length_m", "width_m", "current_thickness_mm"),
-    ),
-    Command("sheets list", "List sheets with area and ice quality.", list_sheets),
-    Command("sheets show", "Show one sheet and recent resurfacing.", show_sheet, ("id",)),
-    Command(
-        "sheets resurface",
-        "Log a resurfacing pass.",
-        resurface,
-        ("sheet_id", "thickness_before_mm", "thickness_after_mm", "water_litres"),
-    ),
-    Command("sheets close", "Close a sheet.", close_sheet, ("id",)),
-    Command("sheets reopen", "Reopen a closed sheet.", reopen_sheet, ("id",)),
+    commands.cmd("sheets add", "Register an ice sheet.", add_sheet),
+    commands.cmd("sheets list", "List sheets with area and ice quality.", list_sheets),
+    commands.cmd("sheets show", "Show one sheet and recent resurfacing.", show_sheet),
+    commands.cmd("sheets resurface", "Log a resurfacing pass.", resurface),
+    commands.cmd("sheets close", "Close a sheet.", close_sheet),
+    commands.cmd("sheets reopen", "Reopen a closed sheet.", reopen_sheet),
 )
