@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from rinkline.dates import normalise_ts, now_text
+from rinkline.dates import normalise_ts, now_text, overlaps, parse_ts
 from rinkline.db import table_columns
 from rinkline.errors import ConflictError, NotFoundError, TransitionError, ValidationError
 
@@ -51,11 +51,30 @@ class Spec:
     table: str
     fields: tuple[Field, ...]
     unique: tuple[str, ...] = ()
+    # Inferred when omitted: a field named "status" is the lifecycle
+    # field, statuses missing from ``transitions`` are final, and a
+    # ``validate`` hook guards both create and update. Slices declare
+    # only what differs from those defaults.
     status_field: str | None = None
     transitions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    validate: Hook | None = None
     before_create: Hook | None = None
     before_update: Hook | None = None
     before_transition: TransitionHook | None = None
+
+    def __post_init__(self) -> None:
+        names = [item.name for item in self.fields]
+        if self.status_field is None and "status" in names:
+            object.__setattr__(self, "status_field", "status")
+        if self.status_field is not None:
+            choices = self.field_map[self.status_field].choices
+            filled = {state: tuple(self.transitions.get(state, ())) for state in choices}
+            object.__setattr__(self, "transitions", filled)
+        if self.validate is not None:
+            if self.before_create is None:
+                object.__setattr__(self, "before_create", self.validate)
+            if self.before_update is None:
+                object.__setattr__(self, "before_update", self.validate)
 
     @property
     def field_map(self) -> dict[str, Field]:
@@ -221,13 +240,8 @@ class Store:
         rows = self.list(table, where=where, limit=1)
         return rows[0] if rows else None
 
-    def list(
-        self,
-        table: str,
-        where: Mapping[str, Any] | None = None,
-        order: str = "id",
-        limit: int | None = None,
-    ) -> list[Record]:
+    def _where(self, table: str, where: Mapping[str, Any] | None) -> tuple[list[str], list[Any]]:
+        """Bound-parameter equality clauses; column names are whitelisted."""
         spec = self.spec(table)
         clauses: list[str] = []
         params: list[Any] = []
@@ -236,6 +250,17 @@ class Store:
                 raise ValidationError(f"cannot filter {table} by {key!r}")
             clauses.append(f"{key} = ?")
             params.append(value)
+        return clauses, params
+
+    def list(
+        self,
+        table: str,
+        where: Mapping[str, Any] | None = None,
+        order: str = "id",
+        limit: int | None = None,
+    ) -> list[Record]:
+        spec = self.spec(table)
+        clauses, params = self._where(table, where)
         if order not in spec.columns:
             raise ValidationError(f"cannot order {table} by {order!r}")
         sql = f"SELECT * FROM {table}"
@@ -248,13 +273,7 @@ class Store:
         return [dict(row) for row in self.conn.execute(sql, params)]
 
     def count(self, table: str, where: Mapping[str, Any] | None = None) -> int:
-        spec = self.spec(table)
-        clauses, params = [], []
-        for key, value in (where or {}).items():
-            if key not in spec.columns:
-                raise ValidationError(f"cannot filter {table} by {key!r}")
-            clauses.append(f"{key} = ?")
-            params.append(value)
+        clauses, params = self._where(table, where)
         sql = f"SELECT COUNT(*) FROM {table}"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
@@ -376,3 +395,25 @@ class Store:
         if spec.before_transition is not None:
             spec.before_transition(self, current, target)
         return self.update(table, record_id, {spec.status_field: target, **(extra or {})})
+
+
+def clash_in(
+    rows: list[Record],
+    starts: Any,
+    ends: Any,
+    *,
+    skip_statuses: tuple[str, ...] = ("cancelled",),
+    exclude_id: Any = None,
+) -> Record | None:
+    """First row whose starts_at/ends_at window clashes with the given one.
+
+    The one home for the sheet/coach/party clash scan: cancelled rows
+    never block, back-to-back windows never clash, and a row being
+    updated never clashes with itself.
+    """
+    for row in rows:
+        if row.get("status") in skip_statuses or row["id"] == exclude_id:
+            continue
+        if overlaps(starts, ends, parse_ts(str(row["starts_at"])), parse_ts(str(row["ends_at"]))):
+            return row
+    return None
