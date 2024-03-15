@@ -18,9 +18,11 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, TypeVar
 
 from rinkline.auth import Actor
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
 
@@ -186,3 +188,53 @@ def transitioner(
 
     handle.options = ("id", *extra_keys)  # type: ignore[attr-defined]
     return handle
+
+
+def require_date(args: Args, key: str) -> datetime:
+    """An explicit operator-supplied date; never silently 'now'."""
+    return parse_ts(require(args, key), key)
+
+
+def date_window(args: Args) -> tuple[datetime, datetime]:
+    """A validated ``--from``/``--to`` window for report commands."""
+    start = require_date(args, "from")
+    end = require_date(args, "to")
+    if end <= start:
+        raise ValidationError("--to must be after --from")
+    return start, end
+
+
+def flag_value(args: Args, key: str, default: bool = False) -> bool:
+    """Parse a boolean option strictly; anything unrecognised refuses."""
+    raw = args.get(key)
+    if raw is None:
+        return default
+    lowered = raw.strip().lower()
+    if lowered in ("true", "yes", "1"):
+        return True
+    if lowered in ("false", "no", "0"):
+        return False
+    raise ValidationError(f"--{key} must be true or false: {raw!r}")
+
+
+def total_cents(rows: list[Record], field: str) -> int:
+    """Exact integer-cent sum over record rows; money never floats."""
+    return sum(int(row[field]) for row in rows)
+
+
+def by_status(rows: list[Record]) -> dict[str, int]:
+    """Count rows per status value, for occupancy-style reports."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        key = str(row["status"])
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def get_guarded(
+    ctx: Context, table: str, args: Args, allowed: tuple[str, ...], message: str
+) -> Record:
+    """Fetch by ``--id`` and refuse unless the status allows the action."""
+    record = ctx.store.get(table, require_int(args, "id"))
+    guard_status(record, allowed, message)
+    return record
