@@ -1,4 +1,4 @@
-"""Coaches, group lessons, and level progression.
+"""Coaches, group lessons, waitlists, and level progression.
 
 Rules unique to this slice:
 - Skaters progress through levels 1-8. A student may enrol in a lesson
@@ -8,10 +8,13 @@ Rules unique to this slice:
   lesson's capacity may not exceed the coach's safe group size.
 - Promotion is earned, not attended: an assessment score of 75+ at the
   stretch level promotes; 60-74 means repeat the level, below 60 the
-  coach must record a remedial note in the assessment outcome.
+  outcome is remedial work before another assessment.
 - Lesson price is the coach's hourly rate scaled by duration and a
   10% uplift per level above 1, split across the capacity, rounded up
   to the next 50 cents per student.
+Availability, waitlists, and milestones live in
+``rinkline.progression``; withdrawing here reports the waitlist head
+so the freed place can be offered without a second look-up.
 """
 
 from __future__ import annotations
@@ -36,8 +39,7 @@ def lesson_price_cents(hourly_rate_cents: int, level: int, minutes: float, capac
     if capacity < 1:
         raise ValidationError("capacity must be at least 1")
     coach_cost = hourly_rate_cents * (minutes / 60.0) * (1 + 0.10 * (level - 1))
-    per_student = coach_cost / capacity
-    return int(math.ceil(per_student / 50.0) * 50)
+    return int(math.ceil(coach_cost / capacity / 50.0) * 50)
 
 
 def promotion_outcome(current_level: int, lesson_level: int, score: int) -> tuple[str, int]:
@@ -51,8 +53,22 @@ def promotion_outcome(current_level: int, lesson_level: int, score: int) -> tupl
     return "remedial", current_level
 
 
+def level_window_ok(current_level: int, lesson_level: int) -> bool:
+    """Consolidation at own level or one stretch level; never a skip."""
+    return lesson_level in (current_level, current_level + 1)
+
+
+def _require_level_window(current_level: int, lesson_level: int) -> None:
+    if not level_window_ok(current_level, lesson_level):
+        raise ValidationError(
+            f"level {lesson_level} lesson needs a level {lesson_level - 1} or "
+            f"{lesson_level} student, not level {current_level}"
+        )
+
+
 def _validate_coach(_store: Store, values: Record) -> None:
-    if int(values["max_students"]) > 4 + 2 * int(values["certified_level"]):
+    safe_group = 4 + 2 * int(values["certified_level"])
+    if int(values["max_students"]) > safe_group:
         raise ValidationError("max_students exceeds the safe group size for this certified level")
 
 
@@ -129,16 +145,15 @@ def enrolled_count(store: Store, lesson_id: int) -> int:
     return store.count("lesson_enrolments", {"lesson_id": lesson_id, "status": "enrolled"})
 
 
+def places_left(store: Store, lesson: Record) -> int:
+    return int(lesson["capacity"]) - enrolled_count(store, int(lesson["id"]))
+
+
 def _validate_enrolment(store: Store, values: Record) -> None:
     lesson = store.get("lessons", int(values["lesson_id"]))
     commands.guard_status(lesson, ("scheduled",), "lesson #{id} is {status}")
-    current, level = int(values["current_level"]), int(lesson["level"])
-    if level not in (current, current + 1):
-        raise ValidationError(
-            f"level {level} lesson needs a level {level - 1} or {level} student, "
-            f"not level {current}"
-        )
-    if enrolled_count(store, int(lesson["id"])) >= int(lesson["capacity"]):
+    _require_level_window(int(values["current_level"]), int(lesson["level"]))
+    if places_left(store, lesson) < 1:
         raise ConflictError(f"lesson #{lesson['id']} is full ({lesson['capacity']} students)")
     for other in store.list("lesson_enrolments", where={"lesson_id": lesson["id"]}):
         same_student = str(other["student_name"]).lower() == str(values["student_name"]).lower()
@@ -160,6 +175,7 @@ ENROLMENT_SPEC = Spec(
     before_create=_validate_enrolment,
 )
 
+
 SPECS = {spec.table: spec for spec in (COACH_SPEC, LESSON_SPEC, ENROLMENT_SPEC)}
 
 add_coach = commands.creator(
@@ -178,6 +194,9 @@ def _enrich_lesson(ctx: commands.Context, lesson: Record) -> None:
     taken = enrolled_count(ctx.store, int(lesson["id"]))
     lesson["enrolled"] = taken
     lesson["places_left"] = int(lesson["capacity"]) - taken
+    lesson["waitlisted"] = ctx.store.count(
+        "lesson_waitlist", {"lesson_id": lesson["id"], "status": "waiting"}
+    )
 
 
 list_lessons = commands.lister(
@@ -216,6 +235,27 @@ def assess(ctx: commands.Context, args: commands.Args) -> Record:
     return updated
 
 
+@commands.options("id")
+def withdraw(ctx: commands.Context, args: commands.Args) -> Record:
+    """Withdraw an enrolment and report who is next on the waitlist."""
+    enrolment = commands.get_guarded(
+        ctx, "lesson_enrolments", args, ("enrolled",), "enrolment #{id} is already {status}"
+    )
+    with ctx.store.transaction():
+        updated = ctx.store.transition("lesson_enrolments", int(enrolment["id"]), "withdrawn")
+        lesson = ctx.store.get("lessons", int(enrolment["lesson_id"]))
+        waiting = [
+            row
+            for row in ctx.store.list(
+                "lesson_waitlist", where={"lesson_id": lesson["id"]}, order="joined_at"
+            )
+            if row["status"] == "waiting"
+        ]
+    updated["places_left"] = places_left(ctx.store, lesson)
+    updated["waitlist_head"] = waiting[0]["student_name"] if waiting else None
+    return updated
+
+
 COMMANDS = (
     commands.cmd("coaches add", "Register a coach (rate is sensitive).", add_coach),
     commands.cmd("coaches list", "List coaches with rates.", list_coaches),
@@ -225,4 +265,5 @@ COMMANDS = (
     commands.cmd("lessons cancel", "Cancel a scheduled lesson.", cancel_lesson),
     commands.cmd("lessons enrol", "Enrol a student (level-checked).", enrol),
     commands.cmd("lessons assess", "Assess an enrolment; promotion rule applies.", assess),
+    commands.cmd("lessons withdraw", "Withdraw an enrolment; report waitlist head.", withdraw),
 )
