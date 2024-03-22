@@ -21,188 +21,24 @@ from dataclasses import dataclass
 
 from rinkline.dates import now_text
 from rinkline.errors import AuthError, ConfigError, PermissionDeniedError, ValidationError
+from rinkline.permissions import PERMISSION_MAP, ROLE_RANK, ROLES, assert_permission_map
 
-ROLES = ("viewer", "operator", "manager", "admin")
-_ROLE_RANK = {role: rank for rank, role in enumerate(ROLES)}
+__all__ = [
+    "PERMISSION_MAP",
+    "ROLES",
+    "Actor",
+    "assert_permission_map",
+    "authenticate",
+    "create_actor",
+    "deactivate_actor",
+    "hash_token",
+    "list_actors",
+    "require_permission",
+    "verify_token",
+]
+
 _SECRET_ENV = "RINKLINE_TOKEN_SECRET"
 _SCRYPT_N = 2**14
-
-# Minimum role per command, grouped by role so the sensitive surface is
-# readable at a glance: anything exposing personal data (holder names,
-# claimant names, host contacts, gift-card codes, coach rates) sits at
-# operator or above, and money-moving or destructive commands at
-# manager. Pinned both ways against cli.COMMANDS in tests and at
-# startup via assert_permission_map().
-_COMMANDS_BY_ROLE: dict[str, tuple[str, ...]] = {
-    "viewer": (
-        "coaches available",
-        "leagues playoffs",
-        "refrigeration summary",
-        "refrigeration exposure",
-        "lockers occupancy",
-        "system health",
-        "sheets list",
-        "sheets show",
-        "sessions list",
-        "sessions show",
-        "rentals list",
-        "rentals recommend",
-        "incidents list",
-        "lessons list",
-        "lessons show",
-        "leagues list",
-        "leagues standings",
-        "teams list",
-        "games list",
-        "memberships plans",
-        "lockers quote",
-        "concessions list",
-        "maintenance list",
-        "refrigeration list",
-        "refrigeration alerts",
-        "parties quote",
-    ),
-    "operator": (
-        "coaches availability-list",
-        "lessons waitlist-join",
-        "lessons waitlist-list",
-        "lessons waitlist-promote",
-        "lessons waitlist-accept",
-        "lessons withdraw",
-        "lessons milestone-record",
-        "lessons progress",
-        "players register",
-        "players list",
-        "players release",
-        "players injure",
-        "players return",
-        "teams roster",
-        "parties pay",
-        "parties guests-add",
-        "parties guests-rsvp",
-        "parties complete",
-        "refrigeration acknowledge",
-        "refrigeration ack-list",
-        "lost search",
-        "lost transfer",
-        "lost transfers",
-        "giftcards topup",
-        "giftcards history",
-        "giftcards transfer",
-        "concessions order",
-        "concessions orders",
-        "concessions receive",
-        "concessions refund",
-        "lockers inspect",
-        "lockers inspections",
-        "lockers renew",
-        "lockers transfer",
-        "lockers maintenance",
-        "sheets resurface",
-        "sessions admit",
-        "rentals rent",
-        "rentals return",
-        "incidents report",
-        "incidents triage",
-        "incidents resolve",
-        "lessons enrol",
-        "lessons assess",
-        "games record",
-        "games forfeit",
-        "memberships add",
-        "memberships list",
-        "memberships show",
-        "memberships check",
-        "memberships freeze",
-        "lockers list",
-        "lockers assign",
-        "lockers release",
-        "lockers overdue",
-        "concessions sell",
-        "concessions restock",
-        "concessions low-stock",
-        "concessions sales",
-        "giftcards issue",
-        "giftcards show",
-        "giftcards list",
-        "giftcards redeem",
-        "maintenance add",
-        "maintenance assign",
-        "maintenance start",
-        "maintenance complete",
-        "refrigeration record",
-        "lost report",
-        "lost list",
-        "lost claim",
-        "lost sweep",
-        "parties book",
-        "parties confirm",
-    ),
-    "manager": (
-        "coaches availability-add",
-        "lessons milestone-verify",
-        "teams withdraw",
-        "games reschedule",
-        "games cancel",
-        "parties payments",
-        "parties balance",
-        "parties guests-list",
-        "parties amend-guests",
-        "refrigeration resolve-alert",
-        "refrigeration cost",
-        "refrigeration forecast",
-        "lost attempts",
-        "lost ageing",
-        "giftcards freeze",
-        "giftcards unfreeze",
-        "giftcards expiring",
-        "concessions supplier-add",
-        "concessions suppliers",
-        "concessions order-cancel",
-        "concessions summary",
-        "lockers return-to-service",
-        "lockers transfers",
-        "system metrics",
-        "actors list",
-        "sheets add",
-        "sheets close",
-        "sheets reopen",
-        "sessions add",
-        "sessions cancel",
-        "sessions refund",
-        "rentals add-pair",
-        "rentals retire",
-        "incidents escalate",
-        "coaches add",
-        "coaches list",
-        "lessons add",
-        "lessons cancel",
-        "leagues add",
-        "teams add",
-        "games schedule",
-        "memberships renew",
-        "memberships cancel",
-        "lockers add",
-        "lockers retire",
-        "concessions add",
-        "concessions write-off",
-        "giftcards void",
-        "giftcards expire",
-        "giftcards liability",
-        "maintenance cancel",
-        "maintenance overdue",
-        "refrigeration efficiency",
-        "lost dispose",
-        "parties list",
-        "parties show",
-        "parties cancel",
-    ),
-    "admin": ("actors add", "actors deactivate"),
-}
-
-PERMISSION_MAP: dict[str, str] = {
-    command: role for role, commands in _COMMANDS_BY_ROLE.items() for command in commands
-}
 
 
 @dataclass(frozen=True)
@@ -215,22 +51,7 @@ class Actor:
         required = PERMISSION_MAP.get(command)
         if required is None:
             return False  # unknown command: fail closed
-        return _ROLE_RANK[self.role] >= _ROLE_RANK[required]
-
-
-def assert_permission_map(commands: set[str]) -> None:
-    """Pin the map to the registry in both directions."""
-    listed = [command for group in _COMMANDS_BY_ROLE.values() for command in group]
-    if len(listed) != len(set(listed)):
-        raise ConfigError("permission map lists a command under two roles")
-    mapped = set(PERMISSION_MAP)
-    if mapped != commands:
-        missing = sorted(commands - mapped)
-        stale = sorted(mapped - commands)
-        raise ConfigError(f"permission map drift: unmapped={missing} stale={stale}")
-    bad = {cmd: role for cmd, role in PERMISSION_MAP.items() if role not in _ROLE_RANK}
-    if bad:
-        raise ConfigError(f"permission map has unknown roles: {bad}")
+        return ROLE_RANK[self.role] >= ROLE_RANK[required]
 
 
 def require_permission(actor: Actor, command: str) -> None:
@@ -280,7 +101,7 @@ def create_actor(
     conn: sqlite3.Connection, name: str, role: str, token: str | None = None
 ) -> tuple[Actor, str]:
     """Register an actor; returns the actor and its one-time token."""
-    if role not in _ROLE_RANK:
+    if role not in ROLE_RANK:
         raise ValidationError(f"role must be one of {', '.join(ROLES)}: {role!r}")
     clean = name.strip()
     if not clean:
