@@ -1,0 +1,124 @@
+"""Command argument extraction: strict, explicit, fail-closed parsing.
+
+Split from ``commands``; every ``--option`` a handler reads goes
+through these helpers so missing or malformed input is a typed
+validation error, never a silent default.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from rinkline.dates import parse_ts
+from rinkline.errors import ConflictError, ValidationError
+from rinkline.store import Record
+
+if TYPE_CHECKING:
+    from rinkline.commands import Context
+
+Args = Mapping[str, str]
+
+
+def guard_status(record: Record, allowed: tuple[str, ...], message: str) -> None:
+    """Refuse an action on a record whose status forbids it."""
+    if record["status"] not in allowed:
+        raise ConflictError(message.format(status=record["status"], id=record["id"]))
+
+
+def require(args: Args, key: str) -> str:
+    value = args.get(key, "").strip()
+    if not value:
+        raise ValidationError(f"--{key} is required")
+    return value
+
+
+def optional(args: Args, key: str, default: str = "") -> str:
+    return args.get(key, default).strip()
+
+
+def require_int(args: Args, key: str) -> int:
+    raw = require(args, key)
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValidationError(f"--{key} must be an integer: {raw!r}") from None
+
+
+def optional_int(args: Args, key: str, default: int) -> int:
+    return require_int(args, key) if key in args else default
+
+
+def require_float(args: Args, key: str) -> float:
+    raw = require(args, key)
+    try:
+        return float(raw)
+    except ValueError:
+        raise ValidationError(f"--{key} must be a number: {raw!r}") from None
+
+
+def pick(args: Args, keys: tuple[str, ...]) -> dict[str, str]:
+    """Forward only the named options that were actually supplied."""
+    return {key: args[key] for key in keys if key in args}
+
+
+def filters_from(
+    args: Args, keys: tuple[str, ...] = (), int_keys: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    """Build a store ``where`` mapping from supplied filter options."""
+    where: dict[str, Any] = {key: args[key] for key in keys if key in args}
+    for key in int_keys:
+        if key in args:
+            where[key] = require_int(args, key)
+    return where
+
+
+def require_date(args: Args, key: str) -> datetime:
+    """An explicit operator-supplied date; never silently 'now'."""
+    return parse_ts(require(args, key), key)
+
+
+def date_window(args: Args) -> tuple[datetime, datetime]:
+    """A validated ``--from``/``--to`` window for report commands."""
+    start = require_date(args, "from")
+    end = require_date(args, "to")
+    if end <= start:
+        raise ValidationError("--to must be after --from")
+    return start, end
+
+
+def flag_value(args: Args, key: str, default: bool = False) -> bool:
+    """Parse a boolean option strictly; anything unrecognised refuses."""
+    raw = args.get(key)
+    if raw is None:
+        return default
+    lowered = raw.strip().lower()
+    if lowered in ("true", "yes", "1"):
+        return True
+    if lowered in ("false", "no", "0"):
+        return False
+    raise ValidationError(f"--{key} must be true or false: {raw!r}")
+
+
+def total_cents(rows: list[Record], field: str) -> int:
+    """Exact integer-cent sum over record rows; money never floats."""
+    return sum(int(row[field]) for row in rows)
+
+
+def by_status(rows: list[Record]) -> dict[str, int]:
+    """Count rows per status value, for occupancy-style reports."""
+    counts: dict[str, int] = {}
+    for row in rows:
+        key = str(row["status"])
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def get_guarded(
+    ctx: Context, table: str, args: Args, allowed: tuple[str, ...], message: str
+) -> Record:
+    """Fetch by ``--id`` and refuse unless the status allows the action."""
+    record = ctx.store.get(table, require_int(args, "id"))
+    guard_status(record, allowed, message)
+    return record
