@@ -16,17 +16,56 @@ options a handler actually reads.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, TypeVar
 
 from rinkline.auth import Actor
-from rinkline.dates import parse_ts
-from rinkline.errors import ConflictError, ValidationError
+from rinkline.command_args import (
+    Args,
+    by_status,
+    date_window,
+    filters_from,
+    flag_value,
+    get_guarded,
+    guard_status,
+    optional,
+    optional_int,
+    pick,
+    require,
+    require_date,
+    require_float,
+    require_int,
+    total_cents,
+)
 from rinkline.store import Record, Store
 
-Args = Mapping[str, str]
+__all__ = [
+    "Args",
+    "Command",
+    "Context",
+    "Handler",
+    "by_status",
+    "cmd",
+    "creator",
+    "date_window",
+    "filters_from",
+    "flag_value",
+    "get_guarded",
+    "guard_status",
+    "lister",
+    "optional",
+    "optional_int",
+    "options",
+    "pick",
+    "require",
+    "require_date",
+    "require_float",
+    "require_int",
+    "shower",
+    "total_cents",
+    "transitioner",
+]
 Handler = Callable[["Context", Args], Any]
 Enrich = Callable[["Context", Record], None]
 
@@ -63,59 +102,6 @@ def cmd(name: str, summary: str, handler: Handler, opts: tuple[str, ...] | None 
     """One registry row; options default to the handler's own metadata."""
     declared = getattr(handler, "options", ())
     return Command(name, summary, handler, declared if opts is None else opts)
-
-
-def guard_status(record: Record, allowed: tuple[str, ...], message: str) -> None:
-    """Refuse an action on a record whose status forbids it."""
-    if record["status"] not in allowed:
-        raise ConflictError(message.format(status=record["status"], id=record["id"]))
-
-
-def require(args: Args, key: str) -> str:
-    value = args.get(key, "").strip()
-    if not value:
-        raise ValidationError(f"--{key} is required")
-    return value
-
-
-def optional(args: Args, key: str, default: str = "") -> str:
-    return args.get(key, default).strip()
-
-
-def require_int(args: Args, key: str) -> int:
-    raw = require(args, key)
-    try:
-        return int(raw)
-    except ValueError:
-        raise ValidationError(f"--{key} must be an integer: {raw!r}") from None
-
-
-def optional_int(args: Args, key: str, default: int) -> int:
-    return require_int(args, key) if key in args else default
-
-
-def require_float(args: Args, key: str) -> float:
-    raw = require(args, key)
-    try:
-        return float(raw)
-    except ValueError:
-        raise ValidationError(f"--{key} must be a number: {raw!r}") from None
-
-
-def pick(args: Args, keys: tuple[str, ...]) -> dict[str, str]:
-    """Forward only the named options that were actually supplied."""
-    return {key: args[key] for key in keys if key in args}
-
-
-def filters_from(
-    args: Args, keys: tuple[str, ...] = (), int_keys: tuple[str, ...] = ()
-) -> dict[str, Any]:
-    """Build a store ``where`` mapping from supplied filter options."""
-    where: dict[str, Any] = {key: args[key] for key in keys if key in args}
-    for key in int_keys:
-        if key in args:
-            where[key] = require_int(args, key)
-    return where
 
 
 def creator(
@@ -188,53 +174,3 @@ def transitioner(
 
     handle.options = ("id", *extra_keys)  # type: ignore[attr-defined]
     return handle
-
-
-def require_date(args: Args, key: str) -> datetime:
-    """An explicit operator-supplied date; never silently 'now'."""
-    return parse_ts(require(args, key), key)
-
-
-def date_window(args: Args) -> tuple[datetime, datetime]:
-    """A validated ``--from``/``--to`` window for report commands."""
-    start = require_date(args, "from")
-    end = require_date(args, "to")
-    if end <= start:
-        raise ValidationError("--to must be after --from")
-    return start, end
-
-
-def flag_value(args: Args, key: str, default: bool = False) -> bool:
-    """Parse a boolean option strictly; anything unrecognised refuses."""
-    raw = args.get(key)
-    if raw is None:
-        return default
-    lowered = raw.strip().lower()
-    if lowered in ("true", "yes", "1"):
-        return True
-    if lowered in ("false", "no", "0"):
-        return False
-    raise ValidationError(f"--{key} must be true or false: {raw!r}")
-
-
-def total_cents(rows: list[Record], field: str) -> int:
-    """Exact integer-cent sum over record rows; money never floats."""
-    return sum(int(row[field]) for row in rows)
-
-
-def by_status(rows: list[Record]) -> dict[str, int]:
-    """Count rows per status value, for occupancy-style reports."""
-    counts: dict[str, int] = {}
-    for row in rows:
-        key = str(row["status"])
-        counts[key] = counts.get(key, 0) + 1
-    return counts
-
-
-def get_guarded(
-    ctx: Context, table: str, args: Args, allowed: tuple[str, ...], message: str
-) -> Record:
-    """Fetch by ``--id`` and refuse unless the status allows the action."""
-    record = ctx.store.get(table, require_int(args, "id"))
-    guard_status(record, allowed, message)
-    return record
