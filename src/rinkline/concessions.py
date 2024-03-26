@@ -30,29 +30,32 @@ from __future__ import annotations
 from datetime import timedelta
 
 from rinkline import commands
+from rinkline.concessions_reports import (
+    enrich_item,
+    low_stock,
+    margin_basis_points,
+    sales_summary,
+    weighted_average_cost,
+    write_off_expired,
+)
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+
+__all__ = [
+    "COMMANDS",
+    "SPECS",
+    "low_stock",
+    "margin_basis_points",
+    "sales_summary",
+    "weighted_average_cost",
+    "write_off_expired",
+]
 
 CATEGORIES = ("hot_food", "cold_food", "snack", "drink")
 PAYMENTS = ("cash", "card", "gift_card")
 MAX_SALE_QUANTITY = 100
 EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
-
-
-def margin_basis_points(price_cents: int, cost_cents: int) -> int:
-    """Gross margin as basis points of price; negative means sold at a loss."""
-    if price_cents <= 0:
-        raise ValidationError("price_cents must be positive to compute margin")
-    return round((price_cents - cost_cents) * 10_000 / price_cents)
-
-
-def weighted_average_cost(stock: int, cost_cents: int, received: int, unit_cost_cents: int) -> int:
-    """Stock-weighted unit cost after a delivery, rounded to the cent."""
-    total_units = stock + received
-    if total_units < 1:
-        raise ValidationError("cannot average cost over zero units")
-    return round((stock * cost_cents + received * unit_cost_cents) / total_units)
 
 
 def _validate_item(_store: Store, values: Record) -> None:
@@ -162,14 +165,6 @@ ORDER_SPEC = Spec(
 SPECS = {spec.table: spec for spec in (ITEM_SPEC, SALE_SPEC, SUPPLIER_SPEC, ORDER_SPEC)}
 
 
-def _enrich_item(_ctx: commands.Context, item: Record) -> None:
-    item["margin_basis_points"] = margin_basis_points(
-        int(item["price_cents"]), int(item["cost_cents"])
-    )
-    item["below_cost"] = int(item["price_cents"]) <= int(item["cost_cents"])
-    item["stock_value_cents"] = int(item["stock"]) * int(item["cost_cents"])
-
-
 add_item = commands.creator(
     "concession_items",
     (
@@ -184,7 +179,7 @@ add_item = commands.creator(
     ),
 )
 list_items = commands.lister(
-    "concession_items", order="sku", filters=("category", "status"), enrich=_enrich_item
+    "concession_items", order="sku", filters=("category", "status"), enrich=enrich_item
 )
 list_sales = commands.lister("concession_sales", order="sold_at", int_filters=("item_id",))
 add_supplier = commands.creator(
@@ -292,69 +287,6 @@ def receive_order(ctx: commands.Context, args: commands.Args) -> Record:
     updated["blended_cost_cents"] = blended
     updated["late"] = received_at > parse_ts(str(order["expected_at"]))
     return updated
-
-
-@commands.options()
-def low_stock(ctx: commands.Context, _args: commands.Args) -> list[Record]:
-    rows = []
-    for item in ctx.store.list("concession_items", where={"status": "active"}, order="sku"):
-        if int(item["stock"]) <= int(item["reorder_level"]):
-            _enrich_item(ctx, item)
-            item["shortfall"] = int(item["reorder_level"]) - int(item["stock"]) + 1
-            rows.append(item)
-    return rows
-
-
-@commands.options("at")
-def write_off_expired(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Zero and retire every active item expired as of an explicit date."""
-    at = parse_ts(args.get("at", ""), "at")
-    written = []
-    with ctx.store.transaction():
-        for item in ctx.store.list("concession_items", where={"status": "active"}):
-            if item["expires_at"] and parse_ts(str(item["expires_at"])) < at:
-                updated = ctx.store.transition(
-                    "concession_items", int(item["id"]), "written_off", {"stock": 0}
-                )
-                updated["written_off_units"] = int(item["stock"])
-                updated["written_off_value_cents"] = int(item["stock"]) * int(item["cost_cents"])
-                written.append(updated)
-    return written
-
-
-@commands.options("from", "to")
-def sales_summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Window totals by category and payment; margin is an estimate."""
-    start, end = commands.date_window(args)
-    items = {int(item["id"]): item for item in ctx.store.list("concession_items")}
-    by_category: dict[str, Record] = {}
-    by_payment: dict[str, int] = {}
-    gross = 0
-    units = 0
-    estimated_margin = 0
-    for sale in ctx.store.list("concession_sales", where={"status": "completed"}):
-        sold_at = parse_ts(str(sale["sold_at"]))
-        if not start <= sold_at <= end:
-            continue
-        item = items[int(sale["item_id"])]
-        quantity = int(sale["quantity"])
-        gross += int(sale["total_cents"])
-        units += quantity
-        estimated_margin += quantity * (int(sale["unit_price_cents"]) - int(item["cost_cents"]))
-        bucket = by_category.setdefault(str(item["category"]), {"units": 0, "gross_cents": 0})
-        bucket["units"] += quantity
-        bucket["gross_cents"] += int(sale["total_cents"])
-        payment = str(sale["payment"])
-        by_payment[payment] = by_payment.get(payment, 0) + int(sale["total_cents"])
-    return {
-        "from": args["from"],
-        "to": args["to"],
-        "units": units,
-        "gross_cents": gross,
-        "estimated_margin_cents": estimated_margin,
-        "by_category": by_category,
-        "by_payment_cents": by_payment,
-    }
 
 
 COMMANDS = (
