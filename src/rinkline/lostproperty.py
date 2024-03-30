@@ -26,70 +26,25 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-import re
-from datetime import timedelta
-
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.lostproperty_search import (
+    DISPOSAL_ROUTE,
+    KEEP_DAYS,
+    ageing,
+    ageing_bucket,
+    claim_deadline,
+    match_score,
+    search,
+    sweep,
+    tokens,
+    transfer,
+)
 from rinkline.store import Record, Spec, Store, flag, ref, stamp, status, text
 
-KEEP_DAYS = {
-    "documents": 30,
-    "electronics": 60,
-    "skate": 90,
-    "clothing": 90,
-    "other": 90,
-}
 ID_REQUIRED = ("electronics", "documents")
-DISPOSAL_ROUTE = {
-    "clothing": "donated",
-    "skate": "donated",
-    "documents": "disposed",
-    "electronics": "disposed",
-    "other": "disposed",
-}
 ATTEMPT_OUTCOMES = ("accepted", "refused_id", "refused_deadline", "refused_status")
-_TOKEN_RE = re.compile(r"[a-z0-9]+")
-
-
-def claim_deadline(category: str, found_at: str) -> str:
-    try:
-        days = KEEP_DAYS[category]
-    except KeyError:
-        raise ValidationError(f"unknown lost-property category {category!r}") from None
-    return format_ts(parse_ts(found_at, "found_at") + timedelta(days=days))
-
-
-def tokens(raw: str) -> list[str]:
-    return [token for token in _TOKEN_RE.findall(raw.lower()) if len(token) >= 3]
-
-
-def match_score(item: Record, query_tokens: list[str]) -> int:
-    """Weighted word match: category 3, description 2, location 1."""
-    score = 0
-    description = set(tokens(str(item["description"])))
-    location = set(tokens(str(item["found_location"])))
-    for token in query_tokens:
-        if token == item["category"]:
-            score += 3
-        if token in description:
-            score += 2
-        if token in location:
-            score += 1
-    return score
-
-
-def ageing_bucket(deadline: str, at: str) -> str:
-    """Which planning bucket a stored item sits in at a given date."""
-    days_left = (parse_ts(deadline) - parse_ts(at, "at")).days
-    if days_left < 0:
-        return "overdue"
-    if days_left <= 7:
-        return "due_within_7_days"
-    if days_left <= 30:
-        return "due_within_30_days"
-    return "later"
 
 
 def _validate_item(_store: Store, values: Record) -> None:
@@ -158,6 +113,19 @@ TRANSFER_SPEC = Spec(
 )
 
 SPECS = {spec.table: spec for spec in (ITEM_SPEC, ATTEMPT_SPEC, TRANSFER_SPEC)}
+
+__all__ = [
+    "COMMANDS",
+    "SPECS",
+    "ageing",
+    "ageing_bucket",
+    "claim_deadline",
+    "match_score",
+    "search",
+    "sweep",
+    "tokens",
+    "transfer",
+]
 
 list_items = commands.lister("lost_items", order="found_at", filters=("category", "status"))
 list_attempts = commands.lister(
@@ -249,78 +217,6 @@ def claim(ctx: commands.Context, args: commands.Args) -> Record:
         )
     updated["attempts"] = ctx.store.count("lost_claim_attempts", {"item_id": item["id"]})
     return updated
-
-
-@commands.options("query", "category")
-def search(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Stored items matching claimant words, best match first."""
-    query_tokens = tokens(commands.require(args, "query"))
-    if not query_tokens:
-        raise ValidationError("query needs a word of at least 3 characters")
-    where: dict[str, object] = {"status": "stored"}
-    if "category" in args:
-        where["category"] = args["category"]
-    scored = []
-    for item in ctx.store.list("lost_items", where=where, order="found_at"):
-        score = match_score(item, query_tokens)
-        if score > 0:
-            item["match_score"] = score
-            scored.append(item)
-    scored.sort(key=lambda row: (-int(row["match_score"]), str(row["found_at"])))
-    return scored
-
-
-@commands.options("id", "to_location", "transferred_at", "reason")
-def transfer(ctx: commands.Context, args: commands.Args) -> Record:
-    """Move a stored item; the trail row and location commit together."""
-    item = ctx.store.get("lost_items", commands.require_int(args, "id"))
-    with ctx.store.transaction():
-        moved = ctx.store.create(
-            "lost_transfers",
-            {
-                "item_id": item["id"],
-                "from_location": item["found_location"],
-                "to_location": commands.require(args, "to_location"),
-                "transferred_at": commands.require(args, "transferred_at"),
-                "transferred_by": ctx.actor.name,
-                "reason": args.get("reason", ""),
-            },
-        )
-        ctx.store.update("lost_items", int(item["id"]), {"found_location": moved["to_location"]})
-    return moved
-
-
-@commands.options("at")
-def ageing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Stored items bucketed by days to deadline at an explicit date."""
-    at = commands.require(args, "at")
-    parse_ts(at, "at")
-    buckets = {"overdue": 0, "due_within_7_days": 0, "due_within_30_days": 0, "later": 0}
-    by_category: dict[str, int] = {}
-    stored = ctx.store.list("lost_items", where={"status": "stored"}, order="found_at")
-    for item in stored:
-        buckets[ageing_bucket(str(item["claim_deadline"]), at)] += 1
-        category = str(item["category"])
-        by_category[category] = by_category.get(category, 0) + 1
-    return {
-        "at": at,
-        "stored": len(stored),
-        "buckets": buckets,
-        "by_category": by_category,
-        "oldest_found_at": stored[0]["found_at"] if stored else None,
-    }
-
-
-@commands.options("at")
-def sweep(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Stored items past their claim deadline at an explicit date."""
-    at = parse_ts(commands.require(args, "at"), "at")
-    rows = []
-    for item in ctx.store.list("lost_items", where={"status": "stored"}, order="found_at"):
-        if parse_ts(str(item["claim_deadline"])) < at:
-            item["disposal_route"] = DISPOSAL_ROUTE[str(item["category"])]
-            rows.append(item)
-    return rows
 
 
 @commands.options("id", "at")
