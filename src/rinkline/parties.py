@@ -31,6 +31,7 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.parties_payments import PAYMENT_SPEC, balance, paid_cents, pay, recorded_payments
 from rinkline.sessions import capacity_for_area
 from rinkline.sheets import sheet_area_m2
 from rinkline.store import (
@@ -54,7 +55,6 @@ MIN_PARTY_MINUTES = 60.0
 MAX_PARTY_MINUTES = 180.0
 DEPOSIT_FRACTION = 0.25
 EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
-PAYMENT_METHODS = ("card", "cash", "transfer", "gift_card")
 
 
 def quote_cents(package: str, guests: int) -> tuple[int, int]:
@@ -134,48 +134,6 @@ BOOKING_SPEC = Spec(
 )
 
 
-def recorded_payments(store: Store, booking_id: int) -> list[Record]:
-    return store.list(
-        "party_payments", where={"booking_id": booking_id, "status": "recorded"}, order="paid_at"
-    )
-
-
-def paid_cents(store: Store, booking_id: int) -> int:
-    return commands.total_cents(recorded_payments(store, booking_id), "amount_cents")
-
-
-def _validate_payment(store: Store, values: Record) -> None:
-    booking = store.get("party_bookings", int(values["booking_id"]))
-    commands.guard_status(
-        booking, ("reserved", "confirmed"), "booking #{id} is {status}; cannot take payment"
-    )
-    amount = int(values["amount_cents"])
-    if amount < 1:
-        raise ValidationError("amount_cents must be at least 1")
-    already = paid_cents(store, int(booking["id"]))
-    if already + amount > int(booking["price_cents"]):
-        raise ValidationError(
-            f"payment of {amount} exceeds the {int(booking['price_cents']) - already} "
-            "cents still owed"
-        )
-    if parse_ts(str(values["paid_at"]), "paid_at") > parse_ts(str(booking["ends_at"])):
-        raise ValidationError("paid_at is after the party ends")
-
-
-PAYMENT_SPEC = Spec(
-    table="party_payments",
-    fields=(
-        ref("booking_id"),
-        money("amount_cents"),
-        stamp("paid_at"),
-        text("method", choices=PAYMENT_METHODS, default="card"),
-        status("recorded", ("recorded", "refunded", "void")),
-    ),
-    transitions={"recorded": ("refunded", "void")},
-    before_create=_validate_payment,
-)
-
-
 def _validate_guest(store: Store, values: Record) -> None:
     booking = store.get("party_bookings", int(values["booking_id"]))
     commands.guard_status(
@@ -206,6 +164,17 @@ GUEST_SPEC = Spec(
 
 SPECS = {spec.table: spec for spec in (BOOKING_SPEC, PAYMENT_SPEC, GUEST_SPEC)}
 
+__all__ = [
+    "COMMANDS",
+    "SPECS",
+    "balance",
+    "paid_cents",
+    "pay",
+    "quote_cents",
+    "recorded_payments",
+    "refund_cents",
+]
+
 list_bookings = commands.lister("party_bookings", order="starts_at", filters=("status", "package"))
 show_booking = commands.shower("party_bookings")
 list_payments = commands.lister("party_payments", order="paid_at", int_filters=("booking_id",))
@@ -229,46 +198,6 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
         "price_cents": price,
         "deposit_cents": deposit,
         "balance_cents": price - deposit,
-    }
-
-
-@commands.options("booking_id", "amount_cents", "paid_at", "method")
-def pay(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a payment and refresh the booking's paid total atomically."""
-    with ctx.store.transaction():
-        payment = ctx.store.create(
-            "party_payments",
-            {
-                "booking_id": commands.require_int(args, "booking_id"),
-                "amount_cents": commands.require_int(args, "amount_cents"),
-                "paid_at": commands.require(args, "paid_at"),
-                "method": args.get("method", "card"),
-            },
-        )
-        booking_id = int(payment["booking_id"])
-        total = paid_cents(ctx.store, booking_id)
-        booking = ctx.store.update("party_bookings", booking_id, {"deposit_paid_cents": total})
-    payment["paid_total_cents"] = total
-    payment["balance_cents"] = int(booking["price_cents"]) - total
-    payment["deposit_covered"] = total >= int(booking["deposit_cents"])
-    return payment
-
-
-@commands.options("id")
-def balance(ctx: commands.Context, args: commands.Args) -> Record:
-    """Money position of one booking, from payment rows not memory."""
-    booking = ctx.store.get("party_bookings", commands.require_int(args, "id"))
-    payments = recorded_payments(ctx.store, int(booking["id"]))
-    paid = commands.total_cents(payments, "amount_cents")
-    return {
-        "booking_id": booking["id"],
-        "status": booking["status"],
-        "price_cents": booking["price_cents"],
-        "deposit_cents": booking["deposit_cents"],
-        "paid_cents": paid,
-        "balance_cents": int(booking["price_cents"]) - paid,
-        "deposit_covered": paid >= int(booking["deposit_cents"]),
-        "payments": len(payments),
     }
 
 
