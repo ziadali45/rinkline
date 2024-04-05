@@ -116,7 +116,13 @@ def test_expire_and_liability(ctx_factory: Ctx) -> None:
         issued_at="2026-06-01T10:00:00Z",
     )
     liability = giftcards.liability(ctx_factory("manager"), {})
-    assert liability == {"active_cards": 2, "outstanding_cents": 7_000, "issued_cents": 7_000}
+    assert liability == {
+        "active_cards": 2,
+        "outstanding_cents": 7_000,
+        "issued_cents": 7_000,
+        "frozen_cards": 0,
+        "frozen_cents": 0,
+    }
     expired = giftcards.expire_cards(ctx_factory("manager"), {"at": "2027-07-01T00:00:00Z"})
     assert len(expired) == 1
     assert expired[0]["forfeited_cents"] == 2_000
