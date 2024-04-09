@@ -15,7 +15,9 @@ import sys
 from typing import Any
 
 from rinkline import (
+    certifications,
     concessions,
+    equipment,
     giftcards,
     incidents,
     leagues,
@@ -23,13 +25,17 @@ from rinkline import (
     lockers,
     lostproperty,
     maintenance,
+    membership_history,
     memberships,
     parties,
     progression,
     refrigeration,
     rentals,
+    resurfacing,
     sessions,
+    sharpening,
     sheets,
+    staff,
 )
 from rinkline.auth import (
     Actor,
@@ -71,6 +77,12 @@ _MODULES = (
     refrigeration,
     lostproperty,
     parties,
+    staff,
+    sharpening,
+    certifications,
+    resurfacing,
+    equipment,
+    membership_history,
 )
 
 SPECS: dict[str, Spec] = {}
