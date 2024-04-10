@@ -162,6 +162,13 @@ def freeze(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("id", "at", "plan")
 def renew(ctx: commands.Context, args: commands.Args) -> Record:
+    """Renew and write the ledger row in the same transaction.
+
+    The ledger (``membership_renewals``, owned by the history
+    slice) records old and new expiry, plan, exact price, and
+    whether the loyalty price applied, so renewal revenue can be
+    reconciled without trusting the membership row's current state.
+    """
     membership = ctx.store.get("memberships", commands.require_int(args, "id"))
     if membership["status"] == "cancelled":
         raise ConflictError("a cancelled membership cannot be renewed")
@@ -171,16 +178,35 @@ def renew(ctx: commands.Context, args: commands.Args) -> Record:
     state = membership_state(membership, format_ts(at))
     loyal = state in ("active", "grace", "frozen")
     base = parse_ts(str(membership["expires_at"])) if loyal else at
-    return ctx.store.update(
-        "memberships",
-        int(membership["id"]),
-        {
-            "plan": plan,
-            "expires_at": format_ts(base + timedelta(days=days)),
-            "price_cents": renewal_price_cents(plan, loyal),
-            "frozen_until": None,
-        },
-    )
+    new_expiry = format_ts(base + timedelta(days=days))
+    price = renewal_price_cents(plan, loyal)
+    with ctx.store.transaction():
+        renewed = ctx.store.update(
+            "memberships",
+            int(membership["id"]),
+            {
+                "plan": plan,
+                "expires_at": new_expiry,
+                "price_cents": price,
+                "frozen_until": None,
+            },
+        )
+        ledger = ctx.store.create(
+            "membership_renewals",
+            {
+                "membership_id": membership["id"],
+                "renewed_at": format_ts(at),
+                "previous_expires_at": membership["expires_at"],
+                "new_expires_at": new_expiry,
+                "plan": plan,
+                "price_cents": price,
+                "loyal": loyal,
+                "recorded_by": ctx.actor.name,
+            },
+        )
+    renewed["renewal_id"] = ledger["id"]
+    renewed["loyal"] = loyal
+    return renewed
 
 
 COMMANDS = (
