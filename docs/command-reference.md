@@ -9,7 +9,21 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline actors add` | admin | `--name`, `--role`, `--new-token` | Register an actor; prints its token once. |
 | `rinkline actors deactivate` | admin | `--name` | Deactivate an actor. |
 | `rinkline actors list` | manager | — | List registered actors. |
+| `rinkline catering book` | operator | `--customer-name`, `--contact-email`, `--event-at`, `--guests`, `--package`, `--booked-at`, `--dietary-notes` | Book group catering with 48h lead time. |
+| `rinkline catering cancel` | manager | `--id`, `--cancelled-at` | Cancel catering; refund by notice. |
+| `rinkline catering fulfil` | operator | `--id`, `--at` | Fulfil a settled catering order. |
+| `rinkline catering list` | manager | `--package`, `--status` | List catering orders (emails sensitive). |
+| `rinkline catering pay` | operator | `--id`, `--amount-cents`, `--at` | Pay toward a catering order; deposit confirms. |
+| `rinkline catering quote` | viewer | `--package`, `--guests` | Catering price and deposit for a package. |
+| `rinkline catering show` | manager | `--id` | Show one catering order (manager). |
+| `rinkline catering summary` | manager | `--from`, `--to` | Catering totals over a window (manager). |
 | `rinkline certifications coach-status` | operator | `--coach-id`, `--at` | Clearance check for one coach. |
+| `rinkline certifications education-compliance` | operator | `--coach-id`, `--at` | Credit compliance for one coach. |
+| `rinkline certifications education-list` | manager | `--status`, `--coach-id` | List education records (manager). |
+| `rinkline certifications education-record` | operator | `--coach-id`, `--course-name`, `--provider`, `--credits`, `--completed-at`, `--certificate-ref` | Record a continuing-education course. |
+| `rinkline certifications education-reject` | manager | `--id` | Reject an education record. |
+| `rinkline certifications education-summary` | manager | `--at` | Compliance across coaches (manager). |
+| `rinkline certifications education-verify` | manager | `--id`, `--at` | Verify an education record. |
 | `rinkline certifications expire` | manager | `--at` | Expire certificates past validity. |
 | `rinkline certifications expiring` | manager | `--at`, `--within-days` | Certificates expiring within a window. |
 | `rinkline certifications list` | manager | `--kind`, `--status`, `--coach-id` | List certificates (numbers sensitive). |
@@ -42,6 +56,11 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline concessions write-off` | manager | `--at` | Write off expired stock as of a date. |
 | `rinkline equipment add` | manager | `--asset-tag`, `--name`, `--category`, `--location`, `--purchase-price-cents`, `--purchased-at`, `--service-interval-days` | Register an asset (price sensitive). |
 | `rinkline equipment checkout` | operator | `--id`, `--to`, `--at`, `--days` | Check portable kit out to a person. |
+| `rinkline equipment inspect` | operator | `--equipment-id`, `--inspected-at`, `--checklist-score`, `--notes` | Inspect kit; failure quarantines it. |
+| `rinkline equipment inspection-clear` | manager | `--id` | Clear a finding after a pass. |
+| `rinkline equipment inspection-summary` | manager | `--from`, `--to` | Inspection outcomes over a window. |
+| `rinkline equipment inspections` | operator | `--equipment-id` | Inspection history for an asset. |
+| `rinkline equipment inspections-due` | operator | `--at` | Assets due a safety inspection. |
 | `rinkline equipment list` | operator | `--category`, `--status`, `--location` | List assets by tag. |
 | `rinkline equipment overdue-returns` | operator | `--at` | Checked-out kit past due back. |
 | `rinkline equipment retire` | manager | `--id` | Retire an asset permanently. |
@@ -51,6 +70,12 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline equipment service-history` | operator | `--equipment-id` | Service rows for an asset. |
 | `rinkline equipment show` | operator | `--id` | Show an asset and its service due date. |
 | `rinkline equipment summary` | manager | `--at` | Register book value at a date (manager). |
+| `rinkline fittings due` | operator | `--at` | Fittings due their 30-day follow-up. |
+| `rinkline fittings follow-up` | operator | `--id`, `--outcome`, `--at` | Record a fitting outcome. |
+| `rinkline fittings history` | operator | `--customer-name` | Fitting history for one customer. |
+| `rinkline fittings list` | operator | `--status`, `--arch` | List fittings by date (names sensitive). |
+| `rinkline fittings record` | operator | `--customer-name`, `--foot-length-mm`, `--foot-width-mm`, `--arch`, `--fitted-at`, `--notes` | Measure a foot; size and model computed. |
+| `rinkline fittings summary` | manager | `--from`, `--to` | Fitting conversion over a window. |
 | `rinkline games cancel` | manager | `--id` | Cancel a scheduled game. |
 | `rinkline games forfeit` | operator | `--id`, `--forfeited-by` | Record a 3-0 forfeit. |
 | `rinkline games list` | viewer | `--status`, `--league-id` | List games. |
@@ -70,11 +95,24 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline giftcards transfer` | operator | `--code`, `--to-recipient`, `--transferred-at` | Transfer a card to a new recipient. |
 | `rinkline giftcards unfreeze` | manager | `--id` | Unfreeze a card (manager only). |
 | `rinkline giftcards void` | manager | `--id` | Void a card (manager only). |
+| `rinkline groups book` | operator | `--organiser-name`, `--contact-email`, `--sheet-id`, `--starts-at`, `--ends-at`, `--skaters` | Book organised group ice time. |
+| `rinkline groups cancel` | manager | `--id`, `--cancelled-at` | Cancel a group booking; refund by notice. |
+| `rinkline groups check-in` | operator | `--id`, `--count`, `--at` | Check group skaters in at the door. |
+| `rinkline groups complete` | operator | `--id`, `--at` | Complete a finished, settled group booking. |
+| `rinkline groups list` | manager | `--status`, `--sheet-id` | List group bookings (emails sensitive). |
+| `rinkline groups pay` | operator | `--id`, `--amount-cents`, `--at` | Pay toward a group booking; deposit confirms. |
+| `rinkline groups quote` | viewer | `--skaters` | Group price, discount, and deposit. |
+| `rinkline groups show` | manager | `--id` | Show one group booking (manager). |
+| `rinkline groups summary` | manager | `--from`, `--to` | Group totals over a window (manager). |
 | `rinkline guests expire` | manager | `--at` | Expire guest passes past validity. |
 | `rinkline guests issue` | operator | `--membership-id`, `--guest-name`, `--issued-at` | Issue a guest pass against a membership. |
 | `rinkline guests list` | operator | `--status`, `--membership-id` | List guest passes (names sensitive). |
 | `rinkline guests redeem` | operator | `--id`, `--at` | Redeem a guest pass. |
 | `rinkline guests void` | manager | `--id` | Void an issued guest pass. |
+| `rinkline ice-quality check` | operator | `--sheet-id`, `--plan-id`, `--checked-at`, `--smoothness-score`, `--crack-count`, `--surface-temp-tenths-c`, `--notes` | Check ice; failure books rework. |
+| `rinkline ice-quality latest` | viewer | — | Latest result per sheet, no names. |
+| `rinkline ice-quality list` | operator | `--result`, `--sheet-id` | List quality checks by date. |
+| `rinkline ice-quality summary` | manager | `--from`, `--to` | Quality outcomes over a window. |
 | `rinkline incidents escalate` | manager | `--id` | Escalate a severity 3+ incident. |
 | `rinkline incidents list` | viewer | `--status`, `--min-severity` | List incidents. |
 | `rinkline incidents report` | operator | `--sheet-id`, `--category`, `--severity`, `--description` | Report a safety incident. |
@@ -113,6 +151,13 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline lockers return-to-service` | manager | `--id` | Return after a good inspection. |
 | `rinkline lockers transfer` | operator | `--id`, `--to-holder`, `--transferred-at` | Transfer a locker to a new holder. |
 | `rinkline lockers transfers` | manager | `--locker-id` | Transfer history (manager). |
+| `rinkline lockers waitlist` | manager | `--size`, `--zone`, `--status` | List the waitlist (names sensitive). |
+| `rinkline lockers waitlist-accept` | operator | `--id`, `--accepted-at`, `--days` | Accept an offer and take the locker. |
+| `rinkline lockers waitlist-cancel` | operator | `--id` | Leave the locker waitlist. |
+| `rinkline lockers waitlist-expire` | manager | `--at` | Expire lapsed offers as of a date. |
+| `rinkline lockers waitlist-join` | operator | `--holder-name`, `--size`, `--zone`, `--joined-at` | Join the queue for a size and zone. |
+| `rinkline lockers waitlist-offer` | operator | `--locker-id`, `--at` | Offer a locker to the queue head. |
+| `rinkline lockers waitlist-position` | operator | `--id` | Queue position for one entry. |
 | `rinkline lost ageing` | manager | `--at` | Stored items by days to deadline. |
 | `rinkline lost attempts` | manager | `--item-id` | Claim attempt history (manager). |
 | `rinkline lost claim` | operator | `--id`, `--claimant-name`, `--claimed-at`, `--id-verified` | Hand an item to its claimant. |
@@ -138,6 +183,12 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline memberships freeze` | operator | `--id`, `--days`, `--at` | Freeze and push expiry out. |
 | `rinkline memberships list` | operator | `--plan`, `--status` | List memberships by expiry. |
 | `rinkline memberships plans` | viewer | — | Plan lengths and prices in cents. |
+| `rinkline memberships reminder-convert` | operator | `--id`, `--at` | Convert a live reminder offer. |
+| `rinkline memberships reminder-expire` | manager | `--at` | Expire stale reminder offers. |
+| `rinkline memberships reminder-send` | operator | `--membership-id`, `--sent-at`, `--channel` | Send a renewal reminder offer. |
+| `rinkline memberships reminder-summary` | manager | `--from`, `--to` | Reminder conversion over a window. |
+| `rinkline memberships reminders` | manager | `--channel`, `--status`, `--membership-id` | List renewal reminders (manager). |
+| `rinkline memberships reminders-due` | manager | `--at`, `--within-days` | Members due a reminder (manager). |
 | `rinkline memberships renew` | manager | `--id`, `--at`, `--plan` | Renew; early renewal is discounted. |
 | `rinkline memberships renewals` | manager | `--membership-id` | Renewal ledger rows (manager). |
 | `rinkline memberships show` | operator | `--id` | Show one membership. |
@@ -202,6 +253,14 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline sharpening list` | operator | `--skate-type`, `--service`, `--status` | List orders by promise (names sensitive). |
 | `rinkline sharpening order` | operator | `--customer-name`, `--skate-type`, `--hollow-radius-tenths-mm`, `--service`, `--deposit-cents`, `--received-at`, `--notes` | Place a sharpening order; price computed. |
 | `rinkline sharpening overdue` | operator | `--at` | Orders past their promise. |
+| `rinkline sharpening pass-buy` | operator | `--customer-name`, `--uses-total`, `--purchased-at` | Buy a prepaid sharpening pass. |
+| `rinkline sharpening pass-expire` | manager | `--at` | Expire passes past validity. |
+| `rinkline sharpening pass-list` | operator | `--status` | List passes by expiry (names sensitive). |
+| `rinkline sharpening pass-quote` | viewer | `--uses-total` | Pass bundle price and validity. |
+| `rinkline sharpening pass-redeem` | operator | `--id`, `--redeemed-at` | Spend one pass use. |
+| `rinkline sharpening pass-refund` | manager | `--id`, `--at` | Refund unused uses (manager). |
+| `rinkline sharpening pass-show` | operator | `--id` | Show one sharpening pass. |
+| `rinkline sharpening pass-summary` | manager | `--from`, `--to` | Pass sales over a window (manager). |
 | `rinkline sharpening queue` | operator | `--at` | Bench queue counts and oldest wait. |
 | `rinkline sharpening quote` | viewer | `--skate-type`, `--service`, `--received-at` | Price and promise for a service. |
 | `rinkline sharpening ready` | operator | `--id`, `--at` | Mark ready; balance due computed. |
@@ -227,9 +286,19 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline staff hours` | manager | `--from`, `--to` | Paid minutes and pay over a window (manager). |
 | `rinkline staff list` | manager | `--role-title`, `--status` | List staff with wages (manager). |
 | `rinkline staff show` | manager | `--id` | Show one staff member (manager). |
+| `rinkline staff timeoff-approve` | manager | `--id`, `--at` | Approve within the allowance. |
+| `rinkline staff timeoff-balance` | manager | `--staff-id`, `--year` | Leave balance for a year (manager). |
+| `rinkline staff timeoff-cancel` | operator | `--id`, `--at` | Cancel leave before it starts. |
+| `rinkline staff timeoff-deny` | manager | `--id`, `--at` | Deny a time-off request. |
+| `rinkline staff timeoff-list` | manager | `--kind`, `--status`, `--staff-id` | List time-off requests (manager). |
+| `rinkline staff timeoff-request` | operator | `--staff-id`, `--starts-at`, `--ends-at`, `--kind`, `--reason` | Request time off in whole days. |
 | `rinkline system health` | viewer | — | Database and schema health. |
 | `rinkline system metrics` | manager | — | Prometheus metrics text. |
 | `rinkline teams add` | manager | `--league-id`, `--name`, `--captain-name`, `--roster-size` | Register a team in a league. |
 | `rinkline teams list` | viewer | `--league-id` | List teams. |
 | `rinkline teams roster` | operator | `--team-id` | Roster health and goalie cover. |
 | `rinkline teams withdraw` | manager | `--id` | Withdraw a team with no fixtures left. |
+| `rinkline tournaments create` | manager | `--league-id`, `--name`, `--starts-at`, `--team-count` | Seed a bracket from the final table. |
+| `rinkline tournaments list` | viewer | `--status`, `--league-id` | List tournaments. |
+| `rinkline tournaments record` | operator | `--id`, `--home-goals`, `--away-goals` | Record a bracket result; winner advances. |
+| `rinkline tournaments show` | viewer | `--id` | Show a bracket with team names. |
