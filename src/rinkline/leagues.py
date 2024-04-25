@@ -34,15 +34,32 @@ from rinkline.leagues_standings import (
     playoff_pairings,
 )
 from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.tournaments import (
+    current_players,
+    forfeit_game,
+    playoffs,
+    record_result,
+    reschedule_game,
+    roster,
+    standings,
+    withdraw_team,
+)
 
 __all__ = [
     "COMMANDS",
     "SPECS",
     "compute_standings",
+    "current_players",
+    "forfeit_game",
     "playoff_pairings",
+    "playoffs",
+    "record_result",
+    "reschedule_game",
+    "roster",
+    "standings",
+    "withdraw_team",
 ]
 
-FORFEIT_GOALS = 3
 MIN_ROSTER = 6
 MAX_ROSTER = 25
 DIVISIONS = ("youth", "adult", "veteran", "mixed")
@@ -95,15 +112,6 @@ TEAM_SPEC = Spec(
     transitions={"active": ("withdrawn",)},
     validate=_validate_team,
 )
-
-
-def current_players(store: Store, team_id: int) -> list[Record]:
-    """Players still on the roster: active or injured, never released."""
-    return [
-        row
-        for row in store.list("team_players", where={"team_id": team_id})
-        if row["status"] in ("active", "injured")
-    ]
 
 
 def _validate_player(store: Store, values: Record) -> None:
@@ -201,140 +209,11 @@ return_player = commands.transitioner("team_players", "active")
 cancel_game = commands.transitioner("games", "cancelled")
 
 
-def _scheduled_game(ctx: commands.Context, args: commands.Args) -> Record:
-    game = ctx.store.get("games", commands.require_int(args, "id"))
-    if game["status"] != "scheduled":
-        raise ConflictError(f"game #{game['id']} is already {game['status']}")
-    return game
-
-
-@commands.options("id", "home_goals", "away_goals")
-def record_result(ctx: commands.Context, args: commands.Args) -> Record:
-    game = _scheduled_game(ctx, args)
-    return ctx.store.transition(
-        "games",
-        int(game["id"]),
-        "played",
-        {
-            "home_goals": commands.require_int(args, "home_goals"),
-            "away_goals": commands.require_int(args, "away_goals"),
-        },
-    )
-
-
-@commands.options("id", "forfeited_by")
-def forfeit_game(ctx: commands.Context, args: commands.Args) -> Record:
-    game = _scheduled_game(ctx, args)
-    side = commands.require(args, "forfeited_by")
-    if side not in ("home", "away"):
-        raise ValidationError(f"forfeited_by must be home or away: {side!r}")
-    goals = (
-        {"home_goals": 0, "away_goals": FORFEIT_GOALS}
-        if side == "home"
-        else {"home_goals": FORFEIT_GOALS, "away_goals": 0}
-    )
-    return ctx.store.transition(
-        "games", int(game["id"]), "forfeited", {**goals, "forfeited_by": side}
-    )
-
-
-def _league_table(ctx: commands.Context, league_id: int) -> list[Record]:
-    ctx.store.get("leagues", league_id)  # must exist
-    teams = ctx.store.list("teams", where={"league_id": league_id})
-    games = ctx.store.list("games", where={"league_id": league_id})
-    return compute_standings(teams, games)
-
-
-@commands.options("league_id")
-def standings(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    return _league_table(ctx, commands.require_int(args, "league_id"))
-
-
-@commands.options("league_id")
-def playoffs(ctx: commands.Context, args: commands.Args) -> Record:
-    """Seed the semifinals, but only from a table that cannot move."""
-    league_id = commands.require_int(args, "league_id")
-    league = ctx.store.get("leagues", league_id)
-    remaining = ctx.store.count("games", {"league_id": league_id, "status": "scheduled"})
-    if remaining:
-        raise ConflictError(f"{remaining} scheduled game(s) remain; table is not final")
-    table = _league_table(ctx, league_id)
-    return {
-        "league_id": league_id,
-        "league": league["name"],
-        "semifinals": playoff_pairings(table),
-        "champion_seed": table[0]["team"] if table else None,
-    }
-
-
-@commands.options("team_id")
-def roster(ctx: commands.Context, args: commands.Args) -> Record:
-    """Roster health: counts by state, goalie cover, and places left."""
-    team = ctx.store.get("teams", commands.require_int(args, "team_id"))
-    players = ctx.store.list("team_players", where={"team_id": team["id"]})
-    active = [p for p in players if p["status"] == "active"]
-    goalies = [p for p in active if p["position"] == "goalie"]
-    current = len(current_players(ctx.store, int(team["id"])))
-    return {
-        "team_id": team["id"],
-        "team": team["name"],
-        "roster_size": team["roster_size"],
-        "registered": current,
-        "places_left": int(team["roster_size"]) - current,
-        "active": len(active),
-        "injured": sum(1 for p in players if p["status"] == "injured"),
-        "released": sum(1 for p in players if p["status"] == "released"),
-        "active_goalies": len(goalies),
-        "needs_goalie": len(goalies) == 0,
-        "players": sorted(players, key=lambda p: int(p["jersey_number"])),
-    }
-
-
-@commands.options("id", "starts_at")
-def reschedule_game(ctx: commands.Context, args: commands.Args) -> Record:
-    """Move a scheduled game inside its season, one game per team-day."""
-    game = _scheduled_game(ctx, args)
-    league = ctx.store.get("leagues", int(game["league_id"]))
-    starts = commands.require_date(args, "starts_at")
-    season_start = parse_ts(str(league["season_starts_at"]))
-    season_end = parse_ts(str(league["season_ends_at"]))
-    if not season_start <= starts <= season_end:
-        raise ValidationError("game starts outside the league season window")
-    day = starts.date()
-    for other in ctx.store.list("games", where={"league_id": league["id"]}):
-        if other["id"] == game["id"] or other["status"] != "scheduled":
-            continue
-        teams = {int(other["home_team_id"]), int(other["away_team_id"])}
-        mine = {int(game["home_team_id"]), int(game["away_team_id"])}
-        if teams & mine and parse_ts(str(other["starts_at"])).date() == day:
-            raise ConflictError(f"a team already plays game #{other['id']} that day")
-    return ctx.store.update("games", int(game["id"]), {"starts_at": args["starts_at"]})
-
-
-@commands.options("id")
-def withdraw_team(ctx: commands.Context, args: commands.Args) -> Record:
-    """Withdraw a team only once its fixture list is empty."""
-    team = commands.get_guarded(ctx, "teams", args, ("active",), "team #{id} is {status}")
-    pending = [
-        game
-        for game in ctx.store.list("games", where={"league_id": team["league_id"]})
-        if game["status"] == "scheduled"
-        and int(team["id"]) in (int(game["home_team_id"]), int(game["away_team_id"]))
-    ]
-    if pending:
-        raise ConflictError(f"team {team['name']!r} still has {len(pending)} scheduled game(s)")
-    return ctx.store.transition("teams", int(team["id"]), "withdrawn")
-
-
 COMMANDS = (
     commands.cmd("leagues add", "Create a league season.", add_league),
     commands.cmd("leagues list", "List leagues.", list_leagues),
-    commands.cmd("leagues standings", "Computed league table with form.", standings),
-    commands.cmd("leagues playoffs", "Seed semifinals from the final table.", playoffs),
     commands.cmd("teams add", "Register a team in a league.", add_team),
     commands.cmd("teams list", "List teams.", list_teams),
-    commands.cmd("teams roster", "Roster health and goalie cover.", roster),
-    commands.cmd("teams withdraw", "Withdraw a team with no fixtures left.", withdraw_team),
     commands.cmd("players register", "Register a player to a team.", register_player),
     commands.cmd("players list", "List players (names are sensitive).", list_players),
     commands.cmd("players release", "Release a player from the roster.", release_player),
@@ -342,8 +221,5 @@ COMMANDS = (
     commands.cmd("players return", "Return an injured player to active.", return_player),
     commands.cmd("games schedule", "Schedule a league game.", schedule_game),
     commands.cmd("games list", "List games.", list_games),
-    commands.cmd("games record", "Record a final score.", record_result),
-    commands.cmd("games forfeit", "Record a 3-0 forfeit.", forfeit_game),
-    commands.cmd("games reschedule", "Move a game inside the season.", reschedule_game),
     commands.cmd("games cancel", "Cancel a scheduled game.", cancel_game),
 )
