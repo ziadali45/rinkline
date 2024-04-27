@@ -27,10 +27,7 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.lockers_reports import (
     MAX_RENT_DAYS,
@@ -42,17 +39,22 @@ from rinkline.lockers_reports import (
     renewal_terms,
     rent_cents,
 )
+from rinkline.lockers_waitlist import assign, release, renew, transfer
 from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
 
 __all__ = [
     "COMMANDS",
     "SPECS",
+    "assign",
     "deposit_cents",
     "occupancy",
     "overdue",
     "overdue_fee_cents",
+    "release",
+    "renew",
     "renewal_terms",
     "rent_cents",
+    "transfer",
 ]
 
 CONDITIONS = ("good", "damaged", "unclean", "lock_fault")
@@ -153,109 +155,6 @@ list_transfers = commands.lister(
 )
 
 
-@commands.options("id", "holder_name", "assigned_at", "days")
-def assign(ctx: commands.Context, args: commands.Args) -> Record:
-    locker = ctx.store.get("lockers", commands.require_int(args, "id"))
-    commands.guard_status(locker, ("available",), f"locker {locker['label']!r} is {{status}}")
-    days = commands.require_int(args, "days")
-    assigned_at = parse_ts(commands.require(args, "assigned_at"), "assigned_at")
-    size = str(locker["size"])
-    return ctx.store.transition(
-        "lockers",
-        int(locker["id"]),
-        "occupied",
-        {
-            "holder_name": commands.require(args, "holder_name"),
-            "assigned_at": format_ts(assigned_at),
-            "rented_until": format_ts(assigned_at + timedelta(days=days)),
-            "deposit_cents": deposit_cents(size),
-            "rent_cents": rent_cents(size, days),
-        },
-    )
-
-
-@commands.options("id", "released_at")
-def release(ctx: commands.Context, args: commands.Args) -> Record:
-    locker = ctx.store.get("lockers", commands.require_int(args, "id"))
-    commands.guard_status(locker, ("occupied",), f"locker {locker['label']!r} is not occupied")
-    released_at = commands.require(args, "released_at")
-    fee = overdue_fee_cents(str(locker["rented_until"]), released_at, int(locker["deposit_cents"]))
-    updated = ctx.store.transition(
-        "lockers",
-        int(locker["id"]),
-        "available",
-        {
-            "holder_name": None,
-            "assigned_at": None,
-            "rented_until": None,
-            "deposit_cents": 0,
-            "rent_cents": 0,
-        },
-    )
-    updated["overdue_fee_cents"] = fee
-    updated["deposit_refund_cents"] = int(locker["deposit_cents"]) - fee
-    return updated
-
-
-@commands.options("id", "renewed_at", "days")
-def renew(ctx: commands.Context, args: commands.Args) -> Record:
-    """Extend an occupied locker; terms computed before anything writes."""
-    locker = ctx.store.get("lockers", commands.require_int(args, "id"))
-    commands.guard_status(locker, ("occupied",), f"locker {locker['label']!r} is {{status}}")
-    days = commands.require_int(args, "days")
-    renewed_at = commands.require(args, "renewed_at")
-    rent, fee, new_until = renewal_terms(
-        str(locker["size"]),
-        str(locker["rented_until"]),
-        renewed_at,
-        days,
-        int(locker["deposit_cents"]),
-    )
-    with ctx.store.transaction():
-        entry = ctx.store.create(
-            "locker_renewals",
-            {
-                "locker_id": locker["id"],
-                "renewed_at": renewed_at,
-                "days": days,
-                "rent_cents": rent,
-                "overdue_fee_cents": fee,
-                "previous_until": locker["rented_until"],
-                "new_until": new_until,
-            },
-        )
-        ctx.store.update(
-            "lockers",
-            int(locker["id"]),
-            {
-                "rented_until": new_until,
-                "rent_cents": int(locker["rent_cents"]) + rent,
-            },
-        )
-    entry["total_due_cents"] = rent + fee
-    entry["holder_name"] = locker["holder_name"]
-    return entry
-
-
-@commands.options("id", "to_holder", "transferred_at")
-def transfer(ctx: commands.Context, args: commands.Args) -> Record:
-    locker = ctx.store.get("lockers", commands.require_int(args, "id"))
-    with ctx.store.transaction():
-        moved = ctx.store.create(
-            "locker_transfers",
-            {
-                "locker_id": locker["id"],
-                "from_holder": locker["holder_name"],
-                "to_holder": commands.require(args, "to_holder"),
-                "transferred_at": commands.require(args, "transferred_at"),
-            },
-        )
-        ctx.store.update("lockers", int(locker["id"]), {"holder_name": moved["to_holder"]})
-    moved["rented_until"] = locker["rented_until"]
-    moved["deposit_cents"] = locker["deposit_cents"]
-    return moved
-
-
 @commands.options("id", "inspected_at", "condition", "notes")
 def inspect(ctx: commands.Context, args: commands.Args) -> Record:
     """Record an inspection; serious findings pull the locker from use."""
@@ -327,10 +226,6 @@ COMMANDS = (
     commands.cmd("lockers add", "Add a locker to a zone.", add_locker),
     commands.cmd("lockers list", "List lockers (holder names are sensitive).", list_lockers),
     commands.cmd("lockers quote", "Rent and deposit for a size and term.", quote),
-    commands.cmd("lockers assign", "Assign a locker to a holder.", assign),
-    commands.cmd("lockers release", "Release; overdue fee capped at deposit.", release),
-    commands.cmd("lockers renew", "Renew an occupied locker within grace.", renew),
-    commands.cmd("lockers transfer", "Transfer a locker to a new holder.", transfer),
     commands.cmd("lockers transfers", "Transfer history (manager).", list_transfers),
     commands.cmd("lockers inspect", "Inspect a locker; faults pull it from use.", inspect),
     commands.cmd("lockers inspections", "List locker inspections.", list_inspections),
