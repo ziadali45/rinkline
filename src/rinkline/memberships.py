@@ -23,53 +23,29 @@ from datetime import timedelta
 
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
-from rinkline.errors import ConflictError, ValidationError
+from rinkline.membership_reminders import (
+    MAX_FREEZE_DAYS,
+    PLANS,
+    check,
+    expiry_for,
+    freeze,
+    membership_state,
+    plan_terms,
+    renew,
+    renewal_price_cents,
+)
 from rinkline.store import Record, Spec, Store, count, money, stamp, status, text
 
-# plan -> (days, price_cents)
-PLANS: dict[str, tuple[int, int]] = {
-    "monthly": (30, 4_500),
-    "quarterly": (90, 12_000),
-    "annual": (365, 39_000),
-    "family_annual": (365, 69_000),
-}
-MAX_FREEZE_DAYS = 30
-MIN_FREEZE_DAYS = 7
-GRACE_DAYS = 7
-LOYALTY_DISCOUNT = 0.10
-
-
-def plan_terms(plan: str) -> tuple[int, int]:
-    try:
-        return PLANS[plan]
-    except KeyError:
-        raise ValidationError(f"unknown membership plan {plan!r}") from None
-
-
-def expiry_for(plan: str, starts_at: str) -> str:
-    days, _price = plan_terms(plan)
-    return format_ts(parse_ts(starts_at, "starts_at") + timedelta(days=days))
-
-
-def renewal_price_cents(plan: str, loyal: bool) -> int:
-    _days, price = plan_terms(plan)
-    return round(price * (1 - LOYALTY_DISCOUNT)) if loyal else price
-
-
-def membership_state(membership: Record, at: str) -> str:
-    """State at an explicit date: active, frozen, grace, expired, cancelled."""
-    if membership["status"] == "cancelled":
-        return "cancelled"
-    moment = parse_ts(at, "at")
-    frozen_until = membership.get("frozen_until")
-    if frozen_until and moment < parse_ts(str(frozen_until)):
-        return "frozen"
-    expires = parse_ts(str(membership["expires_at"]))
-    if moment < expires:
-        return "active"
-    if moment < expires + timedelta(days=GRACE_DAYS):
-        return "grace"
-    return "expired"
+__all__ = [
+    "PLANS",
+    "check",
+    "expiry_for",
+    "freeze",
+    "membership_state",
+    "plan_terms",
+    "renew",
+    "renewal_price_cents",
+]
 
 
 def _validate_membership(_store: Store, values: Record) -> None:
@@ -121,101 +97,10 @@ def plans(_ctx: commands.Context, _args: commands.Args) -> list[Record]:
     ]
 
 
-@commands.options("id", "at")
-def check(ctx: commands.Context, args: commands.Args) -> Record:
-    membership = ctx.store.get("memberships", commands.require_int(args, "id"))
-    at = args.get("at") or str(membership["starts_at"])
-    state = membership_state(membership, at)
-    return {
-        "id": membership["id"],
-        "member_name": membership["member_name"],
-        "plan": membership["plan"],
-        "state": state,
-        "entry_allowed": state in ("active", "grace"),
-        "expires_at": membership["expires_at"],
-        "checked_at": format_ts(parse_ts(at, "at")),
-    }
-
-
-@commands.options("id", "days", "at")
-def freeze(ctx: commands.Context, args: commands.Args) -> Record:
-    membership = ctx.store.get("memberships", commands.require_int(args, "id"))
-    days = commands.require_int(args, "days")
-    at = parse_ts(args.get("at") or str(membership["starts_at"]), "at")
-    if membership_state(membership, format_ts(at)) != "active":
-        raise ConflictError("only an active membership can be frozen")
-    if days < MIN_FREEZE_DAYS:
-        raise ValidationError(f"a freeze runs at least {MIN_FREEZE_DAYS} days")
-    used = int(membership["freeze_days_used"])
-    if used + days > MAX_FREEZE_DAYS:
-        raise ValidationError(f"freeze allowance is {MAX_FREEZE_DAYS} days; {used} already used")
-    return ctx.store.update(
-        "memberships",
-        int(membership["id"]),
-        {
-            "freeze_days_used": used + days,
-            "frozen_until": format_ts(at + timedelta(days=days)),
-            "expires_at": format_ts(parse_ts(str(membership["expires_at"])) + timedelta(days=days)),
-        },
-    )
-
-
-@commands.options("id", "at", "plan")
-def renew(ctx: commands.Context, args: commands.Args) -> Record:
-    """Renew and write the ledger row in the same transaction.
-
-    The ledger (``membership_renewals``, owned by the history
-    slice) records old and new expiry, plan, exact price, and
-    whether the loyalty price applied, so renewal revenue can be
-    reconciled without trusting the membership row's current state.
-    """
-    membership = ctx.store.get("memberships", commands.require_int(args, "id"))
-    if membership["status"] == "cancelled":
-        raise ConflictError("a cancelled membership cannot be renewed")
-    at = parse_ts(args.get("at") or str(membership["expires_at"]), "at")
-    plan = args.get("plan") or str(membership["plan"])
-    days, _price = plan_terms(plan)
-    state = membership_state(membership, format_ts(at))
-    loyal = state in ("active", "grace", "frozen")
-    base = parse_ts(str(membership["expires_at"])) if loyal else at
-    new_expiry = format_ts(base + timedelta(days=days))
-    price = renewal_price_cents(plan, loyal)
-    with ctx.store.transaction():
-        renewed = ctx.store.update(
-            "memberships",
-            int(membership["id"]),
-            {
-                "plan": plan,
-                "expires_at": new_expiry,
-                "price_cents": price,
-                "frozen_until": None,
-            },
-        )
-        ledger = ctx.store.create(
-            "membership_renewals",
-            {
-                "membership_id": membership["id"],
-                "renewed_at": format_ts(at),
-                "previous_expires_at": membership["expires_at"],
-                "new_expires_at": new_expiry,
-                "plan": plan,
-                "price_cents": price,
-                "loyal": loyal,
-                "recorded_by": ctx.actor.name,
-            },
-        )
-    renewed["renewal_id"] = ledger["id"]
-    renewed["loyal"] = loyal
-    return renewed
-
-
 COMMANDS = (
     commands.cmd("memberships plans", "Plan lengths and prices in cents.", plans),
     commands.cmd("memberships add", "Start a membership (expiry computed).", add_membership),
     commands.cmd("memberships list", "List memberships by expiry.", list_memberships),
     commands.cmd("memberships show", "Show one membership.", show_membership),
-    commands.cmd("memberships check", "Entry state at an explicit date.", check),
-    commands.cmd("memberships freeze", "Freeze and push expiry out.", freeze),
-    commands.cmd("memberships renew", "Renew; early renewal is discounted.", renew),
     commands.cmd("memberships cancel", "Cancel a membership.", cancel_membership),
 )
