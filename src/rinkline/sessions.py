@@ -13,56 +13,24 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order, utcnow
-from rinkline.errors import ConflictError, ValidationError
-from rinkline.sheets import sheet_area_m2
-from rinkline.store import Record, Spec, Store, clash_in, count, money, ref, stamp, status, text
+from rinkline.group_bookings import (
+    CATEGORY_FACTOR,
+    _enrich_session,
+    _enrich_show,
+    _validate_admission,
+    _validate_session,
+    admission_price_cents,
+    capacity_for_area,
+    refund,
+)
+from rinkline.store import Spec, count, money, ref, stamp, status, text
 
-M2_PER_SKATER = 8.0
-MIN_SESSION_MINUTES = 30.0
-MAX_SESSION_MINUTES = 240.0
-CATEGORY_FACTOR = {"adult": 1.0, "child": 0.6, "concession": 0.75}
-
-
-def capacity_for_area(area_m2: float) -> int:
-    return max(1, int(area_m2 // M2_PER_SKATER))
-
-
-def admission_price_cents(base_price_cents: int, category: str) -> int:
-    try:
-        factor = CATEGORY_FACTOR[category]
-    except KeyError:
-        raise ValidationError(f"unknown admission category {category!r}") from None
-    return round(base_price_cents * factor)
-
-
-def _validate_session(store: Store, values: Record) -> None:
-    sheet = store.get("ice_sheets", int(values["sheet_id"]))
-    if sheet["status"] == "closed":
-        raise ConflictError(f"sheet {sheet['name']!r} is closed")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "session")
-    length = minutes_between(starts, ends)
-    if not MIN_SESSION_MINUTES <= length <= MAX_SESSION_MINUTES:
-        raise ValidationError(
-            f"session must last {MIN_SESSION_MINUTES:g}-{MAX_SESSION_MINUTES:g} minutes"
-        )
-    ceiling = capacity_for_area(sheet_area_m2(sheet))
-    if int(values.get("capacity") or 0) == 0:
-        values["capacity"] = ceiling
-    elif int(values["capacity"]) > ceiling:
-        raise ValidationError(
-            f"capacity {values['capacity']} exceeds safe capacity {ceiling} for this sheet"
-        )
-    clash = clash_in(
-        store.list("sessions", where={"sheet_id": values["sheet_id"]}),
-        starts,
-        ends,
-        exclude_id=values.get("id"),
-    )
-    if clash is not None:
-        raise ConflictError(f"overlaps session #{clash['id']} {clash['title']!r}")
+__all__ = [
+    "CATEGORY_FACTOR",
+    "admission_price_cents",
+    "capacity_for_area",
+    "refund",
+]
 
 
 SESSION_SPEC = Spec(
@@ -81,21 +49,6 @@ SESSION_SPEC = Spec(
 )
 
 
-def admitted_count(store: Store, session_id: int) -> int:
-    return store.count("admissions", {"session_id": session_id, "status": "admitted"})
-
-
-def _validate_admission(store: Store, values: Record) -> None:
-    session = store.get("sessions", int(values["session_id"]))
-    if session["status"] != "scheduled":
-        raise ConflictError(f"session #{session['id']} is {session['status']}")
-    if admitted_count(store, int(session["id"])) >= int(session["capacity"]):
-        raise ConflictError(f"session #{session['id']} is full ({session['capacity']} skaters)")
-    values["price_cents"] = admission_price_cents(
-        int(session["base_price_cents"]), str(values["category"])
-    )
-
-
 ADMISSION_SPEC = Spec(
     table="admissions",
     fields=(
@@ -112,17 +65,6 @@ ADMISSION_SPEC = Spec(
 SPECS = {SESSION_SPEC.table: SESSION_SPEC, ADMISSION_SPEC.table: ADMISSION_SPEC}
 
 
-def _enrich_session(ctx: commands.Context, session: Record) -> None:
-    taken = admitted_count(ctx.store, int(session["id"]))
-    session["admitted"] = taken
-    session["places_left"] = int(session["capacity"]) - taken
-
-
-def _enrich_show(ctx: commands.Context, session: Record) -> None:
-    _enrich_session(ctx, session)
-    session["admissions"] = ctx.store.list("admissions", where={"session_id": session["id"]})
-
-
 add_session = commands.creator(
     "sessions", ("sheet_id", "title", "starts_at", "ends_at", "capacity", "base_price_cents")
 )
@@ -134,20 +76,10 @@ cancel_session = commands.transitioner("sessions", "cancelled")
 admit = commands.creator("admissions", ("session_id", "skater_name", "category"))
 
 
-@commands.options("id")
-def refund(ctx: commands.Context, args: commands.Args) -> Record:
-    admission = ctx.store.get("admissions", commands.require_int(args, "id"))
-    session = ctx.store.get("sessions", int(admission["session_id"]))
-    if parse_ts(str(session["starts_at"])) <= utcnow():
-        raise ConflictError("cannot refund after the session has started")
-    return ctx.store.transition("admissions", int(admission["id"]), "refunded")
-
-
 COMMANDS = (
     commands.cmd("sessions add", "Schedule a session on a sheet.", add_session),
     commands.cmd("sessions list", "List sessions with places left.", list_sessions),
     commands.cmd("sessions show", "Show a session and its admissions.", show_session),
     commands.cmd("sessions cancel", "Cancel a scheduled session.", cancel_session),
     commands.cmd("sessions admit", "Admit a skater (capacity-checked).", admit),
-    commands.cmd("sessions refund", "Refund an admission before start.", refund),
 )
