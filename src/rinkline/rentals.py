@@ -11,34 +11,27 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-import math
-
 from rinkline import commands
-from rinkline.dates import add_minutes, format_ts, minutes_between, now_text, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.skate_fitting import (
+    check_size_eu,
+    late_fee_cents,
+    recommend_size_eu,
+    rent,
+    return_pair,
+)
 from rinkline.store import Field, Record, Spec, Store, money, ref, stamp, status, text
 
-MIN_SIZE_EU = 25.0
-MAX_SIZE_EU = 48.0
-LATE_FEE_CENTS_PER_HOUR = 150
+__all__ = [
+    "check_size_eu",
+    "late_fee_cents",
+    "recommend_size_eu",
+    "rent",
+    "return_pair",
+]
+
 DEPOSIT_BY_CONDITION = {"excellent": 2000, "good": 1500, "worn": 2500, "damaged": 0}
-RENTAL_HOURS = 3.0
-
-
-def check_size_eu(size: float) -> float:
-    if not MIN_SIZE_EU <= size <= MAX_SIZE_EU:
-        raise ValidationError(f"size_eu must be {MIN_SIZE_EU:g}-{MAX_SIZE_EU:g}: {size:g}")
-    if abs(size * 2 - round(size * 2)) > 1e-9:
-        raise ValidationError(f"size_eu comes in half steps: {size:g}")
-    return size
-
-
-def recommend_size_eu(foot_mm: float) -> float:
-    """Smallest half size that leaves 10 mm of toe room."""
-    if not 150 <= foot_mm <= 320:
-        raise ValidationError(f"foot_mm looks wrong for a skater: {foot_mm:g}")
-    raw = (foot_mm + 10.0) / 6.67
-    return check_size_eu(math.ceil(raw * 2) / 2)
 
 
 def deposit_for(condition: str) -> int:
@@ -46,13 +39,6 @@ def deposit_for(condition: str) -> int:
         return DEPOSIT_BY_CONDITION[condition]
     except KeyError:
         raise ValidationError(f"unknown condition {condition!r}") from None
-
-
-def late_fee_cents(due_at: str, returned_at: str) -> int:
-    overdue_minutes = minutes_between(parse_ts(due_at), parse_ts(returned_at))
-    if overdue_minutes <= 0:
-        return 0
-    return math.ceil(overdue_minutes / 60.0) * LATE_FEE_CENTS_PER_HOUR
 
 
 def _validate_pair(_store: Store, values: Record) -> None:
@@ -130,60 +116,9 @@ def recommend(ctx: commands.Context, args: commands.Args) -> Record:
     return {"recommended_size_eu": size, "available": available}
 
 
-@commands.options("pair_id", "customer_name", "rented_at", "due_at")
-def rent(ctx: commands.Context, args: commands.Args) -> Record:
-    rented_at = args.get("rented_at") or now_text()
-    due = args.get("due_at") or format_ts(
-        add_minutes(parse_ts(rented_at, "rented_at"), RENTAL_HOURS * 60)
-    )
-    with ctx.store.transaction():
-        rental = ctx.store.create(
-            "rentals",
-            {
-                "pair_id": commands.require(args, "pair_id"),
-                "customer_name": commands.require(args, "customer_name"),
-                "rented_at": rented_at,
-                "due_at": due,
-            },
-        )
-        ctx.store.transition("skate_pairs", int(rental["pair_id"]), "rented")
-    return rental
-
-
-@commands.options("id", "returned_at", "damage_fee_cents")
-def return_pair(ctx: commands.Context, args: commands.Args) -> Record:
-    rental = ctx.store.get("rentals", commands.require_int(args, "id"))
-    if rental["status"] != "out":
-        raise ConflictError(f"rental #{rental['id']} was already returned")
-    returned_at = args.get("returned_at") or now_text()
-    damage_fee = commands.optional_int(args, "damage_fee_cents", 0)
-    if damage_fee < 0:
-        raise ValidationError("damage_fee_cents must be >= 0")
-    with ctx.store.transaction():
-        updated = ctx.store.transition(
-            "rentals",
-            int(rental["id"]),
-            "returned",
-            {
-                "returned_at": returned_at,
-                "late_fee_cents": late_fee_cents(str(rental["due_at"]), returned_at),
-                "damage_fee_cents": damage_fee,
-            },
-        )
-        pair_changes: dict[str, object] = {
-            "status": "maintenance" if damage_fee > 0 else "available"
-        }
-        if damage_fee > 0:
-            pair_changes["condition"] = "damaged"
-        ctx.store.update("skate_pairs", int(rental["pair_id"]), pair_changes)
-    return updated
-
-
 COMMANDS = (
     commands.cmd("rentals add-pair", "Add a skate pair to stock.", add_pair),
     commands.cmd("rentals list", "List skate pairs.", list_pairs),
     commands.cmd("rentals recommend", "Recommend a size from foot length.", recommend),
-    commands.cmd("rentals rent", "Rent a pair out.", rent),
-    commands.cmd("rentals return", "Return a pair; late/damage fees apply.", return_pair),
     commands.cmd("rentals retire", "Retire a pair permanently.", retire_pair),
 )
