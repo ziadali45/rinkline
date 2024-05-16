@@ -163,16 +163,18 @@ def latest_checks(ctx: commands.Context, _args: commands.Args) -> list[Record]:
         latest[int(row["sheet_id"])] = row
     rows: list[Record] = []
     for sheet in ctx.store.list("ice_sheets", order="name"):
-        row: Record | None = latest.get(int(sheet["id"]))
+        latest_row: Record | None = latest.get(int(sheet["id"]))
         rows.append(
             {
                 "sheet_id": sheet["id"],
                 "sheet_name": sheet["name"],
-                "result": row["result"] if row else None,
-                "smoothness_score": row["smoothness_score"] if row else None,
-                "crack_count": row["crack_count"] if row else None,
-                "surface_temp_tenths_c": row["surface_temp_tenths_c"] if row else None,
-                "checked_at": row["checked_at"] if row else None,
+                "result": latest_row["result"] if latest_row else None,
+                "smoothness_score": latest_row["smoothness_score"] if latest_row else None,
+                "crack_count": latest_row["crack_count"] if latest_row else None,
+                "surface_temp_tenths_c": latest_row["surface_temp_tenths_c"]
+                if latest_row
+                else None,
+                "checked_at": latest_row["checked_at"] if latest_row else None,
             }
         )
     return rows
