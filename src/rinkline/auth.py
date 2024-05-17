@@ -85,15 +85,15 @@ def hash_token(token: str, salt: bytes | None = None) -> str:
 
 
 def verify_token(token: str, stored: str) -> bool:
-    try:
-        scheme, salt_hex, _ = stored.split("$", 2)
-        if scheme != "scrypt":
-            return False
-        candidate = hash_token(token, salt=bytes.fromhex(salt_hex))
-    except (ValueError, ConfigError):
-        raise
-    except Exception:
+    parts = stored.split("$", 2)
+    if len(parts) != 3 or parts[0] != "scrypt":
         return False
+    try:
+        salt = bytes.fromhex(parts[1])
+    except ValueError:
+        return False  # a malformed stored hash never verifies
+    # ConfigError (missing secret) propagates: fail closed, loudly.
+    candidate = hash_token(token, salt=salt)
     return hmac.compare_digest(candidate, stored)
 
 
