@@ -41,7 +41,7 @@ from rinkline.concessions_reports import (
 )
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, email, money, ref, stamp, status, text
 
 __all__ = [
     "COMMANDS",
@@ -60,7 +60,6 @@ __all__ = [
 CATEGORIES = ("hot_food", "cold_food", "snack", "drink")
 PAYMENTS = ("cash", "card", "gift_card")
 MAX_SALE_QUANTITY = 100
-EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
 
 
 def _validate_item(_store: Store, values: Record) -> None:
@@ -123,7 +122,7 @@ SUPPLIER_SPEC = Spec(
     table="concession_suppliers",
     fields=(
         text("name", 120),
-        text("contact_email", 120, pattern=EMAIL_PATTERN),
+        email(),
         count("lead_days", minimum=1, maximum=30),
         money("minimum_order_cents", default=0),
         status("active", ("active", "inactive")),
