@@ -11,16 +11,24 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
 from typing import Any
 
 from rinkline import (
+    air_quality,
+    ammonia,
+    camps,
+    catering,
     certifications,
     coach_education,
     concessions,
     concessions_ops,
+    dropin,
     equipment,
     equipment_inspections,
+    first_aid,
+    gear_hire,
     giftcards,
     group_bookings,
     ice_quality,
@@ -35,7 +43,10 @@ from rinkline import (
     membership_reminders,
     memberships,
     parties,
+    party_addons,
+    payroll,
     progression,
+    proshop,
     refrigeration,
     rentals,
     resurfacing,
@@ -44,8 +55,10 @@ from rinkline import (
     sharpening_passes,
     sheets,
     skate_fitting,
+    sponsor_boards,
     staff,
     staff_timeoff,
+    ticketing,
     tournaments,
 )
 from rinkline.auth import (
@@ -59,7 +72,7 @@ from rinkline.auth import (
 )
 from rinkline.commands import Args, Command, Context, require
 from rinkline.db import connect
-from rinkline.errors import AuthError, RinklineError, ValidationError
+from rinkline.errors import AuthError, RinklineError, StorageError, ValidationError
 from rinkline.observability import (
     configure_logging,
     health,
@@ -73,6 +86,7 @@ from rinkline.store import Spec, Store
 # Adding a slice means adding it here and to the permission map —
 # assert_permission_map() below refuses to start if either is missed.
 _MODULES = (
+    catering,
     sheets,
     sessions,
     rentals,
@@ -92,6 +106,7 @@ _MODULES = (
     refrigeration,
     lostproperty,
     parties,
+    party_addons,
     staff,
     staff_timeoff,
     tournaments,
@@ -105,6 +120,16 @@ _MODULES = (
     equipment,
     equipment_inspections,
     membership_history,
+    proshop,
+    first_aid,
+    camps,
+    ticketing,
+    payroll,
+    sponsor_boards,
+    gear_hire,
+    dropin,
+    ammonia,
+    air_quality,
 )
 
 SPECS: dict[str, Spec] = {}
@@ -218,6 +243,11 @@ def run(argv: list[str]) -> Any:
         except RinklineError as exc:
             record_audit(conn, actor.name, command_name, "error", exc.code)
             raise
+        except sqlite3.Error as exc:
+            # A storage failure is still an audited, typed failure:
+            # it must not escape as a bare traceback with no audit row.
+            record_audit(conn, actor.name, command_name, "error", "storage")
+            raise StorageError(f"database error during {command_name}: {exc}") from exc
         record_audit(conn, actor.name, command_name, "ok")
         configure_logging().info(
             "command_ok", command=command_name, actor=actor.name, role=actor.role
