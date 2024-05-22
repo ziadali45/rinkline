@@ -66,6 +66,13 @@ class ConfigError(RinklineError):
     exit_code = 6
 
 
+class StorageError(RinklineError):
+    """The database itself failed; the command was audited as an error."""
+
+    code = "storage"
+    exit_code = 6
+
+
 class MigrationError(RinklineError):
     """Applied migration history no longer matches the shipped migrations."""
 
