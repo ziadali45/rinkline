@@ -30,8 +30,21 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, minutes_between, parse_ts, require_order, utcnow
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.refunds import notice_refund_cents
 from rinkline.sheets import sheet_area_m2
-from rinkline.store import Record, Spec, Store, clash_in, count, money, ref, stamp, status, text
+from rinkline.store import (
+    Record,
+    Spec,
+    Store,
+    clash_in,
+    count,
+    email,
+    money,
+    ref,
+    stamp,
+    status,
+    text,
+)
 
 M2_PER_SKATER = 8.0
 MIN_SESSION_MINUTES = 30.0
@@ -45,7 +58,6 @@ MIN_GROUP_MINUTES = 60.0
 MAX_GROUP_MINUTES = 240.0
 GROUP_DEPOSIT_FRACTION = 0.25
 CHECK_IN_EARLY_MINUTES = 30
-EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
 
 
 def capacity_for_area(area_m2: float) -> int:
@@ -72,12 +84,10 @@ def group_quote_cents(skaters: int) -> tuple[int, int, int]:
 
 
 def group_refund_cents(paid_cents: int, starts_at: str, cancelled_at: str) -> int:
-    notice = parse_ts(starts_at) - parse_ts(cancelled_at, "cancelled_at")
-    if notice >= timedelta(days=14):
-        return paid_cents
-    if notice >= timedelta(days=7):
-        return paid_cents // 2
-    return 0
+    """Groups refund in full at 14+ days notice, half at 7-13 days."""
+    return notice_refund_cents(
+        paid_cents, starts_at, cancelled_at, full_notice_days=14, half_notice_days=7
+    )
 
 
 def _validate_group(store: Store, values: Record) -> None:
@@ -117,7 +127,7 @@ GROUP_SPEC = Spec(
     table="group_bookings",
     fields=(
         text("organiser_name"),
-        text("contact_email", 120, pattern=EMAIL_PATTERN),
+        email(),
         ref("sheet_id"),
         stamp("starts_at"),
         stamp("ends_at"),
