@@ -1,9 +1,8 @@
-"""Party booking lifecycle and birthday party add-ons.
+"""Birthday party add-ons: the extras hosts attach to a booking.
 
-Confirm, cancel, amend, RSVP, and complete moved here from
-``parties`` so that module keeps booking intake and guests; this
-module owns a booking's life after it is taken, plus the extras
-hosts add to it.
+Booking intake, guests, and lifecycle live in ``parties``; this
+module owns only the add-on catalogue and its orders. Package
+pricing and deposit refunds are not reimplemented here.
 
 Add-on rules unique to this slice:
 - Add-ons price from a fixed catalogue in exact cents (cake 4500,
@@ -25,23 +24,13 @@ Add-on rules unique to this slice:
 
 from __future__ import annotations
 
-import math
 from datetime import timedelta
 
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.group_bookings import capacity_for_area
 from rinkline.parties_payments import paid_cents
-from rinkline.sheets import sheet_area_m2
 from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
-
-PACKAGE_CENTS_PER_GUEST = {"basic": 1_500, "premium": 2_400, "deluxe": 3_600}
-MIN_CHARGED_GUESTS = 10
-MAX_GUESTS = 40
-MIN_PARTY_MINUTES = 60.0
-MAX_PARTY_MINUTES = 180.0
-DEPOSIT_FRACTION = 0.25
 
 # kind -> (unit_price_cents, lead_days, max_quantity or None for guests)
 ADDONS: dict[str, tuple[int, int, int | None]] = {
@@ -52,33 +41,6 @@ ADDONS: dict[str, tuple[int, int, int | None]] = {
     "extra_host": (5_500, 1, 3),
     "skate_aid": (500, 1, None),
 }
-
-
-def quote_cents(package: str, guests: int) -> tuple[int, int]:
-    """Return (price_cents, deposit_cents) for a package and headcount."""
-    try:
-        per_guest = PACKAGE_CENTS_PER_GUEST[package]
-    except KeyError:
-        raise ValidationError(f"unknown party package {package!r}") from None
-    if not 1 <= guests <= MAX_GUESTS:
-        raise ValidationError(f"guests must be 1-{MAX_GUESTS}: {guests}")
-    price = per_guest * max(guests, MIN_CHARGED_GUESTS)
-    return price, math.ceil(price * DEPOSIT_FRACTION)
-
-
-def refund_cents(deposit_cents: int, starts_at: str, cancelled_at: str) -> int:
-    notice = parse_ts(starts_at) - parse_ts(cancelled_at, "cancelled_at")
-    if notice >= timedelta(days=7):
-        return deposit_cents
-    if notice >= timedelta(days=3):
-        return deposit_cents // 2
-    return 0
-
-
-def guest_ceiling(store: Store, sheet_id: int) -> int:
-    """The smaller of the package cap and the sheet's safe capacity."""
-    sheet = store.get("ice_sheets", sheet_id)
-    return min(MAX_GUESTS, capacity_for_area(sheet_area_m2(sheet)))
 
 
 def addon_terms(kind: str) -> tuple[int, int, int | None]:
@@ -225,3 +187,14 @@ def addon_summary(ctx: commands.Context, args: commands.Args) -> Record:
         "by_kind": by_kind,
         "sales_cents": commands.total_cents(live, "total_cents"),
     }
+
+
+COMMANDS = (
+    commands.cmd("addons catalogue", "Add-on kinds, prices, and lead times.", addon_catalogue),
+    commands.cmd("addons order", "Order an add-on for a live booking.", order_addon),
+    commands.cmd("addons list", "List add-on orders (manager).", list_addons),
+    commands.cmd("addons cancel", "Cancel an add-on; refund by lead time.", cancel_addon),
+    commands.cmd("addons fulfil", "Fulfil an add-on at the party.", fulfil_addon),
+    commands.cmd("addons total", "Add-on total beside package price (manager).", addon_total),
+    commands.cmd("addons summary", "Add-on sales over a window (manager).", addon_summary),
+)
