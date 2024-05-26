@@ -26,12 +26,12 @@ Rules unique to this slice:
 from __future__ import annotations
 
 import math
-from datetime import timedelta
 
 from rinkline import commands
 from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.parties_payments import PAYMENT_SPEC, balance, paid_cents, pay, recorded_payments
+from rinkline.refunds import notice_refund_cents
 from rinkline.sessions import capacity_for_area
 from rinkline.sheets import sheet_area_m2
 from rinkline.store import (
@@ -40,6 +40,7 @@ from rinkline.store import (
     Store,
     clash_in,
     count,
+    email,
     flag,
     money,
     ref,
@@ -54,7 +55,6 @@ MAX_GUESTS = 40
 MIN_PARTY_MINUTES = 60.0
 MAX_PARTY_MINUTES = 180.0
 DEPOSIT_FRACTION = 0.25
-EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
 
 
 def quote_cents(package: str, guests: int) -> tuple[int, int]:
@@ -70,12 +70,9 @@ def quote_cents(package: str, guests: int) -> tuple[int, int]:
 
 
 def refund_cents(deposit_cents: int, starts_at: str, cancelled_at: str) -> int:
-    notice = parse_ts(starts_at) - parse_ts(cancelled_at, "cancelled_at")
-    if notice >= timedelta(days=7):
-        return deposit_cents
-    if notice >= timedelta(days=3):
-        return deposit_cents // 2
-    return 0
+    return notice_refund_cents(
+        deposit_cents, starts_at, cancelled_at, full_notice_days=7, half_notice_days=3
+    )
 
 
 def guest_ceiling(store: Store, sheet_id: int) -> int:
@@ -117,7 +114,7 @@ BOOKING_SPEC = Spec(
     table="party_bookings",
     fields=(
         text("host_name"),
-        text("contact_email", 120, pattern=EMAIL_PATTERN),
+        email(),
         ref("sheet_id"),
         stamp("starts_at"),
         stamp("ends_at"),
