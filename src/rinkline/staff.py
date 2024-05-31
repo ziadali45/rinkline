@@ -36,7 +36,7 @@ from rinkline.staff_timeoff import (
     pay_cents,
     swap_shift,
 )
-from rinkline.store import Field, Record, Spec, Store, count, money, stamp, status, text
+from rinkline.store import Field, Record, Spec, Store, count, email, money, stamp, status, text
 
 __all__ = [
     "AREAS",
@@ -59,7 +59,6 @@ ROLE_TITLES = (
 )
 MIN_SHIFT_MINUTES = 60.0
 MAX_SHIFT_MINUTES = 720.0
-EMAIL_PATTERN = r"[^@\s]+@[^@\s]+[.][^@\s]+"
 
 
 def shift_minutes(shift: Record) -> float:
@@ -90,7 +89,7 @@ MEMBER_SPEC = Spec(
         count("max_weekly_minutes", minimum=60, maximum=3_600, default=2_400),
         status("active", ("active", "on_leave", "inactive")),
         stamp("hired_at"),
-        text("contact_email", 120, required=False, pattern=EMAIL_PATTERN),
+        email(required=False),
     ),
     unique=("name",),
     transitions={
