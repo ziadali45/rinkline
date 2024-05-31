@@ -22,9 +22,6 @@ MAX_THICKNESS_MM = 60.0
 THIN_ICE_MM = 25.0
 MAX_SHAVE_MM = 3.0
 FLOOD_LITRES_PER_M2 = 0.35
-_THICKNESS = Field(
-    "current_thickness_mm", "float", minimum=MIN_THICKNESS_MM, maximum=MAX_THICKNESS_MM
-)
 
 
 def _thickness(name: str) -> Field:
@@ -37,7 +34,7 @@ SHEET_SPEC = Spec(
         text("name"),
         Field("length_m", "float", minimum=10, maximum=120),
         Field("width_m", "float", minimum=8, maximum=60),
-        _THICKNESS,
+        _thickness("current_thickness_mm"),
         status("active", ("active", "resurfacing", "closed")),
         stamp("last_resurfaced_at", required=False),
     ),
