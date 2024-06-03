@@ -152,6 +152,14 @@ def status(default: str, choices: tuple[str, ...]) -> Field:
     return Field("status", default=default, choices=choices)
 
 
+EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
+
+
+def email(name: str = "contact_email", *, required: bool = True) -> Field:
+    """A contact email: one pattern, declared once for every slice."""
+    return Field(name, required=required, max_length=120, pattern=EMAIL_PATTERN)
+
+
 def flag(name: str) -> Field:
     return Field(name, "bool", default=0)
 
