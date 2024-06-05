@@ -198,14 +198,11 @@ def _advance(ctx: commands.Context, tournament: Record, match: Record) -> Record
     slot = int(match["slot"])
     next_slot = (slot + 1) // 2
     sibling_slot = slot + 1 if slot % 2 == 1 else slot - 1
-    siblings = ctx.store.list("bracket_matches", where={"tournament_id": tournament["id"]})
-    sibling = next(
-        (
-            row
-            for row in siblings
-            if row["round_name"] == match["round_name"] and int(row["slot"]) == sibling_slot
-        ),
-        None,
+    sibling = ctx.store.find(
+        "bracket_matches",
+        tournament_id=tournament["id"],
+        round_name=match["round_name"],
+        slot=sibling_slot,
     )
     if sibling is None or sibling["status"] != "played":
         return None
