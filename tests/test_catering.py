@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 import pytest
 
-from rinkline import concessions_ops
+from rinkline import catering as concessions_ops
 from rinkline.auth import Actor
 from rinkline.commands import Context
 from rinkline.errors import ConflictError, ValidationError
