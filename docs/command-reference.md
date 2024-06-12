@@ -78,6 +78,16 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline certifications show` | manager | `--id` | Show one certificate (manager). |
 | `rinkline certifications suspend` | manager | `--id` | Suspend a verified certificate. |
 | `rinkline certifications verify` | manager | `--id`, `--at` | Verify a recorded certificate. |
+| `rinkline cleaning actions` | viewer | — | Open corrective actions. |
+| `rinkline cleaning audit` | operator | `--zone-id`, `--audited-at`, `--floors-score`, `--toilets-score`, `--lockers-score`, `--glass-score` | Score an audit; result derived. |
+| `rinkline cleaning audits` | viewer | `--result`, `--status`, `--zone-id` | List hygiene audits. |
+| `rinkline cleaning correct` | operator | `--id`, `--at` | Close corrective action. |
+| `rinkline cleaning due` | viewer | `--at` | Zones past their cleaning frequency. |
+| `rinkline cleaning latest` | viewer | — | Latest audit per zone. |
+| `rinkline cleaning summary` | manager | `--from`, `--to` | Audit outcomes over a window (manager). |
+| `rinkline cleaning zone-add` | manager | `--name`, `--area-m2`, `--frequency-hours` | Add a cleaning zone (manager). |
+| `rinkline cleaning zone-retire` | manager | `--id` | Retire a zone (manager). |
+| `rinkline cleaning zones` | viewer | `--status` | List cleaning zones. |
 | `rinkline coaches add` | manager | `--name`, `--certified-level`, `--hourly-rate-cents`, `--max-students` | Register a coach (rate is sensitive). |
 | `rinkline coaches availability-add` | manager | `--coach-id`, `--starts-at`, `--ends-at`, `--note` | Publish a coach availability window. |
 | `rinkline coaches availability-list` | operator | `--coach-id` | List availability windows. |
@@ -125,6 +135,17 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline equipment service-history` | operator | `--equipment-id` | Service rows for an asset. |
 | `rinkline equipment show` | operator | `--id` | Show an asset and its service due date. |
 | `rinkline equipment summary` | manager | `--at` | Register book value at a date (manager). |
+| `rinkline fire add` | manager | `--code`, `--kind`, `--location`, `--installed-at`, `--service-interval-days` | Add a fire safety asset (manager). |
+| `rinkline fire alerts` | viewer | — | Uncleared failing checks. |
+| `rinkline fire check` | operator | `--asset-id`, `--checked-at`, `--reading-value` | Record a check; failure quarantines. |
+| `rinkline fire checks` | viewer | `--result`, `--status`, `--asset-id` | List fire checks. |
+| `rinkline fire clear` | manager | `--id`, `--at` | Clear a finding after a pass (manager). |
+| `rinkline fire due` | viewer | `--at`, `--days` | Assets due service within N days. |
+| `rinkline fire list` | viewer | `--kind`, `--status` | List fire assets with due dates. |
+| `rinkline fire retire` | manager | `--id` | Retire an asset (manager). |
+| `rinkline fire service` | operator | `--id`, `--at` | Record a service visit. |
+| `rinkline fire show` | viewer | `--id` | Show one fire asset. |
+| `rinkline fire summary` | manager | `--from`, `--to` | Check outcomes over a window (manager). |
 | `rinkline firstaid due` | operator | `--at` | Follow-ups due at a date (no names). |
 | `rinkline firstaid expiring` | operator | `--at`, `--days` | Supplies expiring within N days. |
 | `rinkline firstaid follow-up` | operator | `--id`, `--at`, `--outcome` | Record a follow-up outcome. |
@@ -275,6 +296,16 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline memberships usage` | manager | `--from`, `--to` | Visits and renewal revenue (manager). |
 | `rinkline memberships visits` | operator | `--entry-type`, `--status`, `--membership-id` | List member visits. |
 | `rinkline memberships void-visit` | manager | `--id` | Void a recorded visit. |
+| `rinkline parking enter` | operator | `--plate`, `--zone`, `--entered-at` | Record a vehicle entering. |
+| `rinkline parking exit` | operator | `--id`, `--exited-at` | Exit and charge, or permit-cover. |
+| `rinkline parking occupancy` | viewer | — | Parked counts per zone, no plates. |
+| `rinkline parking permit` | operator | `--plate`, `--holder-name`, `--holder-email`, `--zone`, `--starts-at`, `--ends-at` | Issue a priced parking permit. |
+| `rinkline parking permit-cancel` | manager | `--id`, `--at` | Cancel; unused share refunded. |
+| `rinkline parking permit-pay` | operator | `--id`, `--amount-cents`, `--at` | Pay toward a permit. |
+| `rinkline parking permits` | manager | `--zone`, `--status` | List permits (holders, manager). |
+| `rinkline parking quote` | viewer | `--zone`, `--entered-at`, `--exited-at` | Stay charge with grace, cap, EV overstay. |
+| `rinkline parking stays` | operator | `--zone`, `--status` | List stays (plates, operator). |
+| `rinkline parking summary` | manager | `--from`, `--to` | Parking revenue over a window (manager). |
 | `rinkline parties amend-guests` | manager | `--id`, `--guests` | Reprice for a new headcount. |
 | `rinkline parties balance` | manager | `--id` | Balance owed on a booking (manager). |
 | `rinkline parties book` | operator | `--host-name`, `--contact-email`, `--sheet-id`, `--starts-at`, `--ends-at`, `--guests`, `--package` | Reserve a party booking. |
@@ -413,3 +444,16 @@ Every command needs `--actor`/`--token` (or the `RINKLINE_ACTOR` /
 | `rinkline tournaments list` | viewer | `--status`, `--league-id` | List tournaments. |
 | `rinkline tournaments record` | operator | `--id`, `--home-goals`, `--away-goals` | Record a bracket result; winner advances. |
 | `rinkline tournaments show` | viewer | `--id` | Show a bracket with team names. |
+| `rinkline volunteers add` | manager | `--name`, `--email`, `--duty`, `--background-check-expires-at`, `--induction-at` | Register a volunteer (manager). |
+| `rinkline volunteers assign` | operator | `--volunteer-id`, `--duty`, `--starts-at`, `--ends-at` | Assign a duty within caps. |
+| `rinkline volunteers assignments` | manager | `--duty`, `--status` | List assignments (manager). |
+| `rinkline volunteers cancel` | operator | `--id`, `--at` | Cancel before it starts. |
+| `rinkline volunteers complete` | operator | `--id`, `--actual-minutes`, `--at` | Complete with actual minutes. |
+| `rinkline volunteers duties` | viewer | — | Duty catalogue and caps, no names. |
+| `rinkline volunteers expiring` | manager | `--at`, `--days` | Checks expiring within N days (manager). |
+| `rinkline volunteers hours` | manager | `--from`, `--to` | Completed minutes by person (manager). |
+| `rinkline volunteers list` | manager | `--duty`, `--status` | List volunteers (names, manager). |
+| `rinkline volunteers no-show` | operator | `--id`, `--at` | Mark a missed assignment. |
+| `rinkline volunteers show` | manager | `--id` | Show one volunteer (manager). |
+| `rinkline volunteers status` | manager | `--id`, `--status`, `--at` | Suspend, reinstate, or retire (manager). |
+| `rinkline volunteers summary` | manager | `--from`, `--to` | Assignment totals over a window (manager). |
