@@ -26,8 +26,6 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
@@ -183,11 +181,7 @@ def alerts(ctx: commands.Context, _args: commands.Args) -> list[Record]:
 @commands.options("at", "days")
 def calibration_due(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Zones whose detector calibration expires within N days."""
-    at = commands.require_date(args, "at")
-    days = commands.optional_int(args, "days", 14)
-    if not 0 <= days <= 365:
-        raise ValidationError(f"days must be 0-365: {days}")
-    horizon = at + timedelta(days=days)
+    at, _days, horizon = commands.horizon(args, 14)
     rows: list[Record] = []
     for zone, row in sorted(_latest_by_zone(ctx).items()):
         due = parse_ts(str(row["calibration_due_at"]))
@@ -206,12 +200,7 @@ def calibration_due(ctx: commands.Context, args: commands.Args) -> list[Record]:
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Reading levels and peaks over an explicit window."""
-    start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list("ammonia_checks", order="checked_at")
-        if start <= parse_ts(str(row["checked_at"])) < end
-    ]
+    rows = commands.window_rows(ctx.store, "ammonia_checks", "checked_at", args)
     by_level: dict[str, int] = {}
     peak_by_zone: dict[str, float] = {}
     for row in rows:
