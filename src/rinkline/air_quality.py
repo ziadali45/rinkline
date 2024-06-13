@@ -200,12 +200,7 @@ def exposure(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Levels across all sheets over an explicit window."""
-    start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list("air_readings", order="measured_at")
-        if start <= parse_ts(str(row["measured_at"])) < end
-    ]
+    rows = commands.window_rows(ctx.store, "air_readings", "measured_at", args)
     by_level: dict[str, int] = {}
     for row in rows:
         by_level[str(row["level"])] = by_level.get(str(row["level"]), 0) + 1
