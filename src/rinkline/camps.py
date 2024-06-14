@@ -23,11 +23,13 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from rinkline import commands
-from rinkline.dates import parse_ts, require_order
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.refunds import notice_refund_cents
+from rinkline.sheets import open_sheet_window
 from rinkline.store import Record, Spec, Store, count, email, money, ref, stamp, status, text
 
 MIN_CAPACITY = 4
@@ -59,13 +61,8 @@ def sibling_price_cents(price_cents: int, ordinal: int) -> int:
 
 
 def _validate_camp(store: Store, values: Record) -> None:
-    sheet = store.get("ice_sheets", int(values["sheet_id"]))
-    if sheet["status"] == "closed":
-        raise ConflictError(f"sheet {sheet['name']!r} is closed")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "camp")
-    days = (ends - starts).total_seconds() / 86_400
+    _sheet, _starts, _ends, minutes = open_sheet_window(store, values, "camp")
+    days = minutes / 1_440
     if not MIN_CAMP_DAYS <= days <= MAX_CAMP_DAYS:
         raise ValidationError(f"camp must run {MIN_CAMP_DAYS:g}-{MAX_CAMP_DAYS:g} days: {days:g}")
     if int(values["min_age"]) > int(values["max_age"]):
@@ -209,15 +206,8 @@ def pay(ctx: commands.Context, args: commands.Args) -> Record:
     entry = commands.get_guarded(
         ctx, "camp_enrolments", args, LIVE_STATUSES, "enrolment #{id} is {status}"
     )
-    amount = commands.require_int(args, "amount_cents")
-    if amount < 1:
-        raise ValidationError("amount_cents must be at least 1")
-    commands.require_date(args, "at")
-    paid = int(entry["paid_cents"]) + amount
-    if paid > int(entry["price_cents"]):
-        raise ValidationError(
-            f"payment takes paid to {paid}, over the {entry['price_cents']} price"
-        )
+    amount = commands.require_payment_cents(args)
+    paid = commands.paid_total_cents(entry, amount, "price_cents", "price")
     updated = ctx.store.update("camp_enrolments", int(entry["id"]), {"paid_cents": paid})
     updated["balance_cents"] = int(entry["price_cents"]) - paid
     return updated
@@ -261,53 +251,6 @@ def cancel(ctx: commands.Context, args: commands.Args) -> Record:
     return done
 
 
-@commands.options("id", "at")
-def complete_camp(ctx: commands.Context, args: commands.Args) -> Record:
-    camp = commands.get_guarded(ctx, "camp_weeks", args, ("open", "full"), "camp #{id} is {status}")
-    at = commands.require_date(args, "at")
-    if at < parse_ts(str(camp["ends_at"])):
-        raise ConflictError(f"camp ends at {camp['ends_at']}; not finished yet")
-    with ctx.store.transaction():
-        done = ctx.store.transition("camp_weeks", int(camp["id"]), "completed")
-        finished = 0
-        for row in ctx.store.list("camp_enrolments", where={"camp_id": camp["id"]}):
-            if row["status"] == "enrolled":
-                ctx.store.transition("camp_enrolments", int(row["id"]), "completed")
-                finished += 1
-    done["completed_enrolments"] = finished
-    return done
-
-
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Camp revenue and occupancy over a start window (manager)."""
-    start, end = commands.date_window(args)
-    camps = [
-        row
-        for row in ctx.store.list("camp_weeks", order="starts_at")
-        if start <= parse_ts(str(row["starts_at"])) < end
-    ]
-    revenue = 0
-    collected = 0
-    enrolled = 0
-    for camp in camps:
-        for row in ctx.store.list("camp_enrolments", where={"camp_id": camp["id"]}):
-            if row["status"] in ("enrolled", "completed"):
-                revenue += int(row["price_cents"])
-                collected += int(row["paid_cents"])
-                enrolled += 1
-    capacity = sum(int(row["capacity"]) for row in camps)
-    return {
-        "camps": len(camps),
-        "capacity": capacity,
-        "enrolled": enrolled,
-        "occupancy_rate": round(enrolled / capacity, 4) if capacity else None,
-        "booked_cents": revenue,
-        "collected_cents": collected,
-        "outstanding_cents": revenue - collected,
-    }
-
-
 COMMANDS = (
     commands.cmd("camps add", "Add a camp week (manager).", add_camp),
     commands.cmd("camps list", "List camp weeks.", list_camps),
@@ -317,6 +260,19 @@ COMMANDS = (
     commands.cmd("camps enrolments", "List enrolments (emails, manager).", list_enrolments),
     commands.cmd("camps pay", "Pay toward an enrolment.", pay),
     commands.cmd("camps cancel", "Cancel; refund and promote waitlist.", cancel),
-    commands.cmd("camps complete", "Complete a finished camp.", complete_camp),
-    commands.cmd("camps summary", "Camp revenue and occupancy (manager).", summary),
 )
+
+
+_MOVED = (
+    "complete_camp",
+    "summary",
+)
+
+
+def __getattr__(name: str) -> Any:
+    """Re-export handlers moved to camps_ops without a cycle."""
+    if name in _MOVED:
+        from rinkline import camps_ops
+
+        return getattr(camps_ops, name)
+    raise AttributeError(name)
