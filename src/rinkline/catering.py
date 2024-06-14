@@ -134,15 +134,8 @@ def pay_catering(ctx: commands.Context, args: commands.Args) -> Record:
     order = commands.get_guarded(
         ctx, "catering_orders", args, ("booked", "confirmed"), "catering order #{id} is {status}"
     )
-    amount = commands.require_int(args, "amount_cents")
-    if amount < 1:
-        raise ValidationError("amount_cents must be at least 1")
-    commands.require_date(args, "at")
-    paid = int(order["paid_cents"]) + amount
-    if paid > int(order["total_cents"]):
-        raise ValidationError(
-            f"payment takes paid to {paid}, over the {order['total_cents']} total"
-        )
+    amount = commands.require_payment_cents(args)
+    paid = commands.paid_total_cents(order, amount, "total_cents", "total")
     changes: dict[str, object] = {"paid_cents": paid}
     if order["status"] == "booked" and paid >= int(order["deposit_cents"]):
         changes["status"] = "confirmed"
@@ -181,12 +174,7 @@ def fulfil_catering(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def catering_summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Catering totals over an explicit event window, by package."""
-    start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list("catering_orders", order="event_at")
-        if start <= parse_ts(str(row["event_at"])) < end
-    ]
+    rows = commands.window_rows(ctx.store, "catering_orders", "event_at", args)
     by_package: dict[str, Record] = {}
     for row in rows:
         bucket = by_package.setdefault(
