@@ -8,12 +8,12 @@ validation error, never a silent default.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record
+from rinkline.store import Record, Store
 
 if TYPE_CHECKING:
     from rinkline.commands import Context
@@ -99,6 +99,58 @@ def flag_value(args: Args, key: str, default: bool = False) -> bool:
     if lowered in ("false", "no", "0"):
         return False
     raise ValidationError(f"--{key} must be true or false: {raw!r}")
+
+
+def horizon(args: Args, default_days: int = 30) -> tuple[datetime, int, datetime]:
+    """Explicit --at plus a bounded --days horizon, one boundary rule."""
+    at = require_date(args, "at")
+    days = optional_int(args, "days", default_days)
+    if not 0 <= days <= 365:
+        raise ValidationError(f"days must be 0-365: {days}")
+    return at, days, at + timedelta(days=days)
+
+
+def window_rows(
+    store: Store,
+    table: str,
+    field: str,
+    args: Args,
+    where: dict[str, object] | None = None,
+) -> list[Record]:
+    """Rows whose explicit timestamp falls in the --from/--to window.
+
+    Half-open [from, to) on the named field, ordered by it, so every
+    summary slice draws the same window boundary.
+    """
+    start, end = date_window(args)
+    return [
+        row
+        for row in store.list(table, where=where, order=field)
+        if start <= parse_ts(str(row[field])) < end
+    ]
+
+
+def require_payment_cents(args: Args) -> int:
+    """A positive payment amount with its explicit payment date.
+
+    The date is validated even though slices only accumulate the
+    amount: a payment with no honest date is not recorded.
+    """
+    amount = require_int(args, "amount_cents")
+    if amount < 1:
+        raise ValidationError("amount_cents must be at least 1")
+    require_date(args, "at")
+    return amount
+
+
+def paid_total_cents(entry: Record, amount_cents: int, total_field: str, label: str) -> int:
+    """Accumulated paid amount, refusing to pass the exact total."""
+    paid = int(entry["paid_cents"]) + amount_cents
+    if paid > int(entry[total_field]):
+        raise ValidationError(
+            f"payment takes paid to {paid}, over the {entry[total_field]} {label}"
+        )
+    return paid
 
 
 def total_cents(rows: list[Record], field: str) -> int:
