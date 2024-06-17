@@ -29,14 +29,18 @@ from rinkline.command_args import (
     flag_value,
     get_guarded,
     guard_status,
+    horizon,
     optional,
     optional_int,
+    paid_total_cents,
     pick,
     require,
     require_date,
     require_float,
     require_int,
+    require_payment_cents,
     total_cents,
+    window_rows,
 )
 from rinkline.store import Record, Store
 
@@ -53,18 +57,22 @@ __all__ = [
     "flag_value",
     "get_guarded",
     "guard_status",
+    "horizon",
     "lister",
     "optional",
     "optional_int",
     "options",
+    "paid_total_cents",
     "pick",
     "require",
     "require_date",
     "require_float",
     "require_int",
+    "require_payment_cents",
     "shower",
     "total_cents",
     "transitioner",
+    "window_rows",
 ]
 Handler = Callable[["Context", Args], Any]
 Enrich = Callable[["Context", Record], None]
