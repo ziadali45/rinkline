@@ -23,10 +23,12 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.sheets import open_sheet_window
 from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
 
 POSITIONS = ("skater", "goalie")
@@ -69,13 +71,7 @@ def snake_draft(players: list[Record]) -> tuple[list[Record], list[Record]]:
 
 
 def _validate_session(store: Store, values: Record) -> None:
-    sheet = store.get("ice_sheets", int(values["sheet_id"]))
-    if sheet["status"] == "closed":
-        raise ConflictError(f"sheet {sheet['name']!r} is closed")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "drop-in session")
-    minutes = minutes_between(starts, ends)
+    _sheet, _starts, _ends, minutes = open_sheet_window(store, values, "drop-in session")
     if not MIN_SESSION_MINUTES <= minutes <= MAX_SESSION_MINUTES:
         raise ValidationError(
             f"drop-in session must run {MIN_SESSION_MINUTES:g}-{MAX_SESSION_MINUTES:g} minutes"
@@ -199,15 +195,8 @@ def pay(ctx: commands.Context, args: commands.Args) -> Record:
         ("registered", "waitlisted"),
         "player #{id} is {status}",
     )
-    amount = commands.require_int(args, "amount_cents")
-    if amount < 1:
-        raise ValidationError("amount_cents must be at least 1")
-    commands.require_date(args, "at")
-    paid = int(player["paid_cents"]) + amount
-    if paid > int(player["price_cents"]):
-        raise ValidationError(
-            f"payment takes paid to {paid}, over the {player['price_cents']} price"
-        )
+    amount = commands.require_payment_cents(args)
+    paid = commands.paid_total_cents(player, amount, "price_cents", "price")
     updated = ctx.store.update("dropin_players", int(player["id"]), {"paid_cents": paid})
     updated["balance_cents"] = int(player["price_cents"]) - paid
     return updated
@@ -267,75 +256,6 @@ def check_in(ctx: commands.Context, args: commands.Args) -> Record:
     return ctx.store.transition("dropin_players", int(player["id"]), "checked_in")
 
 
-@commands.options("session_id")
-def teams(ctx: commands.Context, args: commands.Args) -> Record:
-    """Snake-draft teams from registered skaters, goalies split."""
-    session = ctx.store.get("dropin_sessions", commands.require_int(args, "session_id"))
-    live = [
-        row
-        for row in ctx.store.list("dropin_players", where={"session_id": session["id"]})
-        if row["status"] in LIVE_STATUSES
-    ]
-    skaters = [row for row in live if row["position"] == "skater"]
-    goalies = [row for row in live if row["position"] == "goalie"]
-    team_a, team_b = snake_draft(skaters)
-    total_a = sum(int(row["rating"]) for row in team_a)
-    total_b = sum(int(row["rating"]) for row in team_b)
-    return {
-        "session_id": session["id"],
-        "team_a": [row["player_name"] for row in team_a],
-        "team_b": [row["player_name"] for row in team_b],
-        "team_a_rating": total_a,
-        "team_b_rating": total_b,
-        "rating_gap": abs(total_a - total_b),
-        "goalies": [row["player_name"] for row in goalies],
-    }
-
-
-@commands.options("id", "at")
-def complete_session(ctx: commands.Context, args: commands.Args) -> Record:
-    session = commands.get_guarded(
-        ctx, "dropin_sessions", args, ("open",), "session #{id} is {status}"
-    )
-    at = commands.require_date(args, "at")
-    if at < parse_ts(str(session["ends_at"])):
-        raise ConflictError(f"session ends at {session['ends_at']}; not finished yet")
-    done = ctx.store.transition("dropin_sessions", int(session["id"]), "completed")
-    done["checked_in"] = ctx.store.count(
-        "dropin_players", {"session_id": session["id"], "status": "checked_in"}
-    )
-    return done
-
-
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Drop-in revenue and fill over a window (manager)."""
-    start, end = commands.date_window(args)
-    sessions = [
-        row
-        for row in ctx.store.list("dropin_sessions", order="starts_at")
-        if start <= parse_ts(str(row["starts_at"])) < end
-    ]
-    booked = 0
-    collected = 0
-    players = 0
-    for session in sessions:
-        for row in ctx.store.list("dropin_players", where={"session_id": session["id"]}):
-            if row["status"] in LIVE_STATUSES:
-                booked += int(row["price_cents"])
-                collected += int(row["paid_cents"])
-                players += 1
-    capacity = sum(int(row["capacity"]) for row in sessions)
-    return {
-        "sessions": len(sessions),
-        "skater_capacity": capacity,
-        "players": players,
-        "booked_cents": booked,
-        "collected_cents": collected,
-        "outstanding_cents": booked - collected,
-    }
-
-
 COMMANDS = (
     commands.cmd("dropin add", "Add a drop-in session (manager).", add_session),
     commands.cmd("dropin list", "List drop-in sessions.", list_sessions),
@@ -345,7 +265,20 @@ COMMANDS = (
     commands.cmd("dropin pay", "Pay a registration fee.", pay),
     commands.cmd("dropin cancel", "Cancel; refund and promote waitlist.", cancel),
     commands.cmd("dropin check-in", "Check a paid player in.", check_in),
-    commands.cmd("dropin teams", "Balanced teams by snake draft.", teams),
-    commands.cmd("dropin complete", "Complete a finished session.", complete_session),
-    commands.cmd("dropin summary", "Drop-in revenue over a window (manager).", summary),
 )
+
+
+_MOVED = (
+    "teams",
+    "complete_session",
+    "summary",
+)
+
+
+def __getattr__(name: str) -> Any:
+    """Re-export handlers moved to dropin_ops without a cycle."""
+    if name in _MOVED:
+        from rinkline import dropin_ops
+
+        return getattr(dropin_ops, name)
+    raise AttributeError(name)
