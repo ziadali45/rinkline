@@ -26,12 +26,13 @@ from __future__ import annotations
 
 import math
 from datetime import timedelta
+from typing import Any
 
 from rinkline import commands
-from rinkline.dates import format_ts, minutes_between, parse_ts, require_order, utcnow
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.refunds import notice_refund_cents
-from rinkline.sheets import sheet_area_m2
+from rinkline.sheets import open_sheet_window, sheet_area_m2
 from rinkline.store import (
     Record,
     Spec,
@@ -91,13 +92,7 @@ def group_refund_cents(paid_cents: int, starts_at: str, cancelled_at: str) -> in
 
 
 def _validate_group(store: Store, values: Record) -> None:
-    sheet = store.get("ice_sheets", int(values["sheet_id"]))
-    if sheet["status"] == "closed":
-        raise ConflictError(f"sheet {sheet['name']!r} is closed")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "group booking")
-    minutes = minutes_between(starts, ends)
+    sheet, starts, ends, minutes = open_sheet_window(store, values, "group booking")
     if not MIN_GROUP_MINUTES <= minutes <= MAX_GROUP_MINUTES:
         raise ValidationError(
             f"group booking must last {MIN_GROUP_MINUTES:g}-{MAX_GROUP_MINUTES:g} minutes"
@@ -176,15 +171,8 @@ def pay_group(ctx: commands.Context, args: commands.Args) -> Record:
     booking = commands.get_guarded(
         ctx, "group_bookings", args, ("booked", "confirmed"), "group booking #{id} is {status}"
     )
-    amount = commands.require_int(args, "amount_cents")
-    if amount < 1:
-        raise ValidationError("amount_cents must be at least 1")
-    commands.require_date(args, "at")
-    paid = int(booking["paid_cents"]) + amount
-    if paid > int(booking["price_cents"]):
-        raise ValidationError(
-            f"payment takes paid to {paid}, over the {booking['price_cents']} price"
-        )
+    amount = commands.require_payment_cents(args)
+    paid = commands.paid_total_cents(booking, amount, "price_cents", "price")
     changes: dict[str, object] = {"paid_cents": paid}
     if booking["status"] == "booked" and paid >= int(booking["deposit_cents"]):
         changes["status"] = "confirmed"
@@ -248,12 +236,7 @@ def complete_group(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def group_summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Group totals over an explicit start window (manager)."""
-    start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list("group_bookings", order="starts_at")
-        if start <= parse_ts(str(row["starts_at"])) < end
-    ]
+    rows = commands.window_rows(ctx.store, "group_bookings", "starts_at", args)
     live = [row for row in rows if row["status"] != "cancelled"]
     return {
         "bookings": len(rows),
@@ -266,72 +249,7 @@ def group_summary(ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-def _validate_session(store: Store, values: Record) -> None:
-    sheet = store.get("ice_sheets", int(values["sheet_id"]))
-    if sheet["status"] == "closed":
-        raise ConflictError(f"sheet {sheet['name']!r} is closed")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "session")
-    length = minutes_between(starts, ends)
-    if not MIN_SESSION_MINUTES <= length <= MAX_SESSION_MINUTES:
-        raise ValidationError(
-            f"session must last {MIN_SESSION_MINUTES:g}-{MAX_SESSION_MINUTES:g} minutes"
-        )
-    ceiling = capacity_for_area(sheet_area_m2(sheet))
-    if int(values.get("capacity") or 0) == 0:
-        values["capacity"] = ceiling
-    elif int(values["capacity"]) > ceiling:
-        raise ValidationError(
-            f"capacity {values['capacity']} exceeds safe capacity {ceiling} for this sheet"
-        )
-    clash = clash_in(
-        store.list("sessions", where={"sheet_id": values["sheet_id"]}),
-        starts,
-        ends,
-        exclude_id=values.get("id"),
-    )
-    if clash is not None:
-        raise ConflictError(f"overlaps session #{clash['id']} {clash['title']!r}")
-
-
-def admitted_count(store: Store, session_id: int) -> int:
-    return store.count("admissions", {"session_id": session_id, "status": "admitted"})
-
-
-def _validate_admission(store: Store, values: Record) -> None:
-    session = store.get("sessions", int(values["session_id"]))
-    if session["status"] != "scheduled":
-        raise ConflictError(f"session #{session['id']} is {session['status']}")
-    if admitted_count(store, int(session["id"])) >= int(session["capacity"]):
-        raise ConflictError(f"session #{session['id']} is full ({session['capacity']} skaters)")
-    values["price_cents"] = admission_price_cents(
-        int(session["base_price_cents"]), str(values["category"])
-    )
-
-
-def _enrich_session(ctx: commands.Context, session: Record) -> None:
-    taken = admitted_count(ctx.store, int(session["id"]))
-    session["admitted"] = taken
-    session["places_left"] = int(session["capacity"]) - taken
-
-
-def _enrich_show(ctx: commands.Context, session: Record) -> None:
-    _enrich_session(ctx, session)
-    session["admissions"] = ctx.store.list("admissions", where={"session_id": session["id"]})
-
-
-@commands.options("id")
-def refund(ctx: commands.Context, args: commands.Args) -> Record:
-    admission = ctx.store.get("admissions", commands.require_int(args, "id"))
-    session = ctx.store.get("sessions", int(admission["session_id"]))
-    if parse_ts(str(session["starts_at"])) <= utcnow():
-        raise ConflictError("cannot refund after the session has started")
-    return ctx.store.transition("admissions", int(admission["id"]), "refunded")
-
-
 COMMANDS = (
-    commands.cmd("sessions refund", "Refund an admission before start.", refund),
     commands.cmd("groups quote", "Group price, discount, and deposit.", group_quote),
     commands.cmd("groups book", "Book organised group ice time.", book_group),
     commands.cmd("groups list", "List group bookings (emails sensitive).", list_groups),
@@ -342,3 +260,22 @@ COMMANDS = (
     commands.cmd("groups complete", "Complete a finished, settled group booking.", complete_group),
     commands.cmd("groups summary", "Group totals over a window (manager).", group_summary),
 )
+
+
+_MOVED = (
+    "_validate_session",
+    "admitted_count",
+    "_validate_admission",
+    "_enrich_session",
+    "_enrich_show",
+    "refund",
+)
+
+
+def __getattr__(name: str) -> Any:
+    """Re-export handlers moved to sessions_ops without a cycle."""
+    if name in _MOVED:
+        from rinkline import sessions_ops
+
+        return getattr(sessions_ops, name)
+    raise AttributeError(name)
