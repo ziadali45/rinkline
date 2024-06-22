@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from rinkline.migrations_extras import EXTRA_ROWS
 from rinkline.migrations_foundation import FOUNDATION_ROWS
 from rinkline.migrations_more import MORE_ROWS
+from rinkline.migrations_next import NEXT_ROWS
 from rinkline.migrations_operations import OPERATIONS_ROWS
 from rinkline.migrations_slices import SLICE_ROWS
 
@@ -32,6 +33,6 @@ class Migration:
         return hashlib.sha256(self.sql.encode("utf-8")).hexdigest()
 
 
-_ROWS = FOUNDATION_ROWS + OPERATIONS_ROWS + SLICE_ROWS + EXTRA_ROWS + MORE_ROWS
+_ROWS = FOUNDATION_ROWS + OPERATIONS_ROWS + SLICE_ROWS + EXTRA_ROWS + MORE_ROWS + NEXT_ROWS
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
