@@ -28,12 +28,12 @@ from __future__ import annotations
 import math
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.parties_payments import PAYMENT_SPEC, balance, paid_cents, pay, recorded_payments
 from rinkline.refunds import notice_refund_cents
 from rinkline.sessions import capacity_for_area
-from rinkline.sheets import sheet_area_m2
+from rinkline.sheets import open_sheet_window, sheet_area_m2
 from rinkline.store import (
     Record,
     Spec,
@@ -82,13 +82,7 @@ def guest_ceiling(store: Store, sheet_id: int) -> int:
 
 
 def _validate_booking(store: Store, values: Record) -> None:
-    sheet = store.get("ice_sheets", int(values["sheet_id"]))
-    if sheet["status"] == "closed":
-        raise ConflictError(f"sheet {sheet['name']!r} is closed")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "party")
-    minutes = minutes_between(starts, ends)
+    _sheet, starts, ends, minutes = open_sheet_window(store, values, "party")
     if not MIN_PARTY_MINUTES <= minutes <= MAX_PARTY_MINUTES:
         raise ValidationError(
             f"party must last {MIN_PARTY_MINUTES:g}-{MAX_PARTY_MINUTES:g} minutes"
