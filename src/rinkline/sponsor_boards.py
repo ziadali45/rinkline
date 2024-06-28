@@ -240,11 +240,7 @@ def occupancy(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("at", "days")
 def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    at = commands.require_date(args, "at")
-    days = commands.optional_int(args, "days", 30)
-    if not 0 <= days <= 365:
-        raise ValidationError(f"days must be 0-365: {days}")
-    horizon = at + timedelta(days=days)
+    at, _days, horizon = commands.horizon(args)
     rows: list[Record] = []
     for row in ctx.store.list("board_ads", order="ends_at"):
         if row["status"] not in LIVE_STATUSES:
