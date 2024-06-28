@@ -12,8 +12,10 @@ Ice rules that belong to this slice alone:
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from rinkline import commands
-from rinkline.dates import now_text
+from rinkline.dates import minutes_between, now_text, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Spec, Store, flag, ref, stamp, status, text
 
@@ -45,6 +47,25 @@ SHEET_SPEC = Spec(
         "closed": ("active",),
     },
 )
+
+
+def open_sheet_window(
+    store: Store, values: Record, what: str
+) -> tuple[Record, datetime, datetime, float]:
+    """The open sheet and window length for a sheet booking record.
+
+    One place refuses a closed sheet and a backwards window, so
+    camps, drop-ins, groups, parties, and sessions cannot drift
+    apart on what booking closed ice means. Returns the sheet row
+    and the exact window length in minutes.
+    """
+    sheet = store.get("ice_sheets", int(values["sheet_id"]))
+    if sheet["status"] == "closed":
+        raise ConflictError(f"sheet {sheet['name']!r} is closed")
+    starts = parse_ts(str(values["starts_at"]), "starts_at")
+    ends = parse_ts(str(values["ends_at"]), "ends_at")
+    require_order(starts, ends, what)
+    return sheet, starts, ends, minutes_between(starts, ends)
 
 
 def sheet_area_m2(sheet: Record) -> float:
