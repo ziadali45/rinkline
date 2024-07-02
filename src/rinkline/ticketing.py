@@ -187,15 +187,8 @@ def pay(ctx: commands.Context, args: commands.Args) -> Record:
     entry = commands.get_guarded(
         ctx, "ticket_orders", args, LIVE_STATUSES, "order #{id} is {status}"
     )
-    amount = commands.require_int(args, "amount_cents")
-    if amount < 1:
-        raise ValidationError("amount_cents must be at least 1")
-    commands.require_date(args, "at")
-    paid = int(entry["paid_cents"]) + amount
-    if paid > int(entry["total_cents"]):
-        raise ValidationError(
-            f"payment takes paid to {paid}, over the {entry['total_cents']} total"
-        )
+    amount = commands.require_payment_cents(args)
+    paid = commands.paid_total_cents(entry, amount, "total_cents", "total")
     changes: dict[str, object] = {"paid_cents": paid}
     if entry["status"] == "reserved" and paid >= int(entry["total_cents"]):
         changes["status"] = "confirmed"
