@@ -24,7 +24,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order
+from rinkline.dates import minutes_between, overlaps, parse_ts, record_window, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, email, ref, stamp, status, text
 
@@ -67,9 +67,8 @@ def _validate_permit(store: Store, values: Record) -> None:
             continue
         if str(values["kind"]) not in EXCLUSIVE_KINDS and str(other["kind"]) not in EXCLUSIVE_KINDS:
             continue
-        other_start = parse_ts(str(other["starts_at"]))
-        other_end = parse_ts(str(other["ends_at"]))
-        if starts < other_end and other_start < ends:
+        other_start, other_end = record_window(other)
+        if overlaps(starts, ends, other_start, other_end):
             raise ConflictError(
                 f"zone {values['zone']} already has exclusive permit #{other['id']}"
             )
