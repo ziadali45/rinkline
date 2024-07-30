@@ -116,6 +116,8 @@ def window_rows(
     field: str,
     args: Args,
     where: dict[str, object] | None = None,
+    status: str | None = None,
+    not_status: str | None = None,
 ) -> list[Record]:
     """Rows whose explicit timestamp falls in the --from/--to window.
 
@@ -127,6 +129,8 @@ def window_rows(
         row
         for row in store.list(table, where=where, order=field)
         if start <= parse_ts(str(row[field])) < end
+        and (status is None or row["status"] == status)
+        and (not_status is None or row["status"] != not_status)
     ]
 
 
