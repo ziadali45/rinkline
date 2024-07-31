@@ -7,6 +7,7 @@ comparisons in SQLite. Naive datetimes are rejected rather than guessed.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
 from rinkline.errors import ValidationError
@@ -67,3 +68,8 @@ def require_order(start: datetime, end: datetime, what: str) -> None:
 def overlaps(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datetime) -> bool:
     """Half-open overlap: back-to-back intervals do not clash."""
     return a_start < b_end and b_start < a_end
+
+
+def record_window(record: Mapping[str, object]) -> tuple[datetime, datetime]:
+    """Parsed (starts_at, ends_at) window of a stored record."""
+    return parse_ts(str(record["starts_at"])), parse_ts(str(record["ends_at"]))
