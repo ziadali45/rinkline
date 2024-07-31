@@ -243,11 +243,7 @@ def vehicle_status(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = [
-        row
-        for row in commands.window_rows(ctx.store, "fuel_fills", "filled_at", args)
-        if row["status"] == "recorded"
-    ]
+    rows = commands.window_rows(ctx.store, "fuel_fills", "filled_at", args, status="recorded")
     vehicles = {int(row["id"]): row for row in ctx.store.list("vehicles")}
     by_vehicle: dict[str, Record] = {}
     for row in rows:
