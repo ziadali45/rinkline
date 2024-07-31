@@ -243,11 +243,7 @@ def retire(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = [
-        row
-        for row in commands.window_rows(ctx.store, "light_tests", "tested_at", args)
-        if row["status"] != "void"
-    ]
+    rows = commands.window_rows(ctx.store, "light_tests", "tested_at", args, not_status="void")
     return {
         "tests": len(rows),
         "passed": sum(1 for row in rows if row["status"] == "passed"),
