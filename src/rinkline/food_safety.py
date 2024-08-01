@@ -260,11 +260,9 @@ def breaches(ctx: commands.Context, args: commands.Args) -> list[Record]:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = [
-        row
-        for row in commands.window_rows(ctx.store, "temperature_readings", "read_at", args)
-        if row["status"] == "recorded"
-    ]
+    rows = commands.window_rows(
+        ctx.store, "temperature_readings", "read_at", args, status="recorded"
+    )
     return {
         "readings": len(rows),
         "breaches": sum(int(row["breach"]) for row in rows),
