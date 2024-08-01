@@ -229,11 +229,7 @@ def sentinels(ctx: commands.Context, args: commands.Args) -> list[Record]:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = [
-        row
-        for row in commands.window_rows(ctx.store, "outlet_flushes", "flushed_at", args)
-        if row["status"] != "void"
-    ]
+    rows = commands.window_rows(ctx.store, "outlet_flushes", "flushed_at", args, not_status="void")
     return {
         "flushes": len(rows),
         "passed": sum(1 for row in rows if row["status"] == "passed"),
