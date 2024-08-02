@@ -24,7 +24,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order
+from rinkline.dates import minutes_between, overlaps, parse_ts, record_window, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.staff_timeoff import (
     AREAS,
@@ -126,9 +126,8 @@ def _validate_shift(store: Store, values: Record) -> None:
     for other in store.list("staff_shifts", where={"staff_id": values["staff_id"]}):
         if other["id"] == own_id or other["status"] in ("cancelled", "no_show"):
             continue
-        other_start = parse_ts(str(other["starts_at"]))
-        other_end = parse_ts(str(other["ends_at"]))
-        if starts < other_end and other_start < ends:
+        other_start, other_end = record_window(other)
+        if overlaps(starts, ends, other_start, other_end):
             raise ConflictError(f"staff member already works shift #{other['id']} then")
     if values.get("status", "scheduled") not in ("cancelled", "no_show"):
         already = _scheduled_minutes(store, int(values["staff_id"]), starts)
