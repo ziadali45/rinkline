@@ -28,7 +28,14 @@ import math
 from typing import Any
 
 from rinkline import commands
-from rinkline.dates import format_ts, minutes_between, parse_ts, require_order
+from rinkline.dates import (
+    format_ts,
+    minutes_between,
+    overlaps,
+    parse_ts,
+    record_window,
+    require_order,
+)
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
 
@@ -94,9 +101,8 @@ def _validate_time_off(store: Store, values: Record) -> None:
     for other in store.list("staff_time_off", where={"staff_id": values["staff_id"]}):
         if other["status"] not in LIVE_LEAVE_STATUSES or other["id"] == values.get("id"):
             continue
-        other_start = parse_ts(str(other["starts_at"]))
-        other_end = parse_ts(str(other["ends_at"]))
-        if starts < other_end and other_start < ends:
+        other_start, other_end = record_window(other)
+        if overlaps(starts, ends, other_start, other_end):
             raise ConflictError(f"overlaps time-off request #{other['id']} ({other['kind']})")
 
 
