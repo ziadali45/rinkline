@@ -24,7 +24,7 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order
+from rinkline.dates import minutes_between, overlaps, parse_ts, record_window, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
 
@@ -80,9 +80,8 @@ def _validate_slot(store: Store, values: Record) -> None:
     for other in store.list("content_slots", where={"display_id": display["id"]}):
         if other["status"] != "scheduled" or values.get("id") == other["id"]:
             continue
-        other_start = parse_ts(str(other["starts_at"]))
-        other_end = parse_ts(str(other["ends_at"]))
-        if starts < other_end and other_start < ends:
+        other_start, other_end = record_window(other)
+        if overlaps(starts, ends, other_start, other_end):
             if str(values["kind"]) == "safety" and str(other["kind"]) != "safety":
                 continue  # safety pre-empts ordinary content
             raise ConflictError(f"overlaps slot #{other['id']} ({other['kind']})")
