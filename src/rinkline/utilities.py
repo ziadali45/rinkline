@@ -250,11 +250,7 @@ def latest(ctx: commands.Context, args: commands.Args) -> list[Record]:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = [
-        row
-        for row in commands.window_rows(ctx.store, "meter_readings", "read_at", args)
-        if row["status"] == "recorded"
-    ]
+    rows = commands.window_rows(ctx.store, "meter_readings", "read_at", args, status="recorded")
     meters = {int(row["id"]): row for row in ctx.store.list("utility_meters")}
     by_kind: dict[str, Record] = {}
     for row in rows:
