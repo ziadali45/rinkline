@@ -11,8 +11,8 @@ pip install -e .
 export RINKLINE_TOKEN_SECRET="$(openssl rand -hex 24)"   # >= 16 chars, keep secret
 export RINKLINE_DB="$PWD/rinkline.db"
 
-# Bootstrap the first actor (only works while the registry is empty).
-uv run rinkline actors add --name ada --role admin
+# Bootstrap the first actor (empty registry + explicit opt-in only).
+RINKLINE_ALLOW_BOOTSTRAP=1 uv run rinkline actors add --name ada --role admin
 # -> prints a token once; store it somewhere safe.
 
 export RINKLINE_ACTOR=ada
