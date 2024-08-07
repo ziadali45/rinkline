@@ -23,7 +23,7 @@ def official(ctx: Ctx, grade: str = "senior_referee", name: str = "Rae Ref") -> 
             "email": f"{name.split()[0].lower()}@example.org",
             "grade": grade,
             "certified_at": "2027-01-01T00:00:00Z",
-            "certification_expires_at": "2027-12-31T00:00:00Z",
+            "certification_expires_at": "2028-01-01T00:00:00Z",
         },
     )
 
