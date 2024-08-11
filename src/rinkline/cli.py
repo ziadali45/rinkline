@@ -1,97 +1,27 @@
 """CLI dispatch: authenticate, authorise, run, audit — in that order.
 
-Usage: ``rinkline <noun> <verb> [--db PATH] [--actor NAME] [--token T]
-[--option value ...]``. ``--db``/``--actor``/``--token`` fall back to
-``RINKLINE_DB``/``RINKLINE_ACTOR``/``RINKLINE_TOKEN``. The very first
-actor is bootstrapped with ``rinkline actors add`` on an empty registry
-(still requires the token secret); after that, admin only.
+Usage: ``rinkline <noun> <verb> [--db PATH] [--actor NAME]
+[--option value ...]``. ``--db``/``--actor`` fall back to
+``RINKLINE_DB``/``RINKLINE_ACTOR``. The authentication token comes
+only from ``RINKLINE_TOKEN``: a token on the command line is visible
+in process listings and shell history, so ``--token`` is refused
+rather than honoured. The very first actor is bootstrapped with
+``rinkline actors add`` on an empty registry, and only while
+``RINKLINE_ALLOW_BOOTSTRAP=1`` is set in the environment (still
+requires the token secret); after that, admin only. An empty
+registry alone never grants an unauthenticated admin.
 """
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import sqlite3
 import sys
+from types import ModuleType
 from typing import Any
 
-from rinkline import (
-    access_keys,
-    aed,
-    air_quality,
-    ammonia,
-    broadcast,
-    camps,
-    camps_ops,
-    catering,
-    certifications,
-    cleaning,
-    coach_education,
-    concessions,
-    concessions_ops,
-    contractors,
-    dasher_boards,
-    dressing_rooms,
-    dropin,
-    dropin_ops,
-    emergency_lighting,
-    equipment,
-    equipment_inspections,
-    equipment_loans,
-    fire_safety,
-    first_aid,
-    first_aid_logs,
-    fleet,
-    food_safety,
-    gear_hire,
-    giftcards,
-    group_bookings,
-    ice_quality,
-    incidents,
-    leagues,
-    leagues_ops,
-    legionella,
-    lessons,
-    lockers,
-    lockers_waitlist,
-    lostproperty,
-    maintenance,
-    membership_history,
-    membership_lifecycle,
-    membership_reminders,
-    memberships,
-    officials,
-    parking,
-    parties,
-    party_addons,
-    payroll,
-    progression,
-    proshop,
-    refrigeration,
-    rentals,
-    resurfacing,
-    resurfacing_ops,
-    roof,
-    scoreboard,
-    seating,
-    security,
-    sessions,
-    sessions_ops,
-    sharpening,
-    sharpening_ops,
-    sharpening_passes,
-    sheets,
-    skate_fitting,
-    sponsor_boards,
-    staff,
-    staff_clocking,
-    staff_timeoff,
-    ticketing,
-    tournaments,
-    utilities,
-    volunteers,
-    waste,
-)
 from rinkline.auth import (
     Actor,
     assert_permission_map,
@@ -103,7 +33,7 @@ from rinkline.auth import (
 )
 from rinkline.commands import Args, Command, Context, require
 from rinkline.db import connect
-from rinkline.errors import AuthError, RinklineError, StorageError, ValidationError
+from rinkline.errors import ConfigError, RinklineError, StorageError, ValidationError
 from rinkline.observability import (
     configure_logging,
     health,
@@ -114,89 +44,111 @@ from rinkline.observability import (
 from rinkline.store import Spec, Store
 
 # One module per domain slice; each declares SPECS and COMMANDS.
-# Adding a slice means adding it here and to the permission map —
-# assert_permission_map() below refuses to start if either is missed.
-_MODULES = (
-    access_keys,
-    aed,
-    broadcast,
-    contractors,
-    dasher_boards,
-    dressing_rooms,
-    emergency_lighting,
-    fleet,
-    food_safety,
-    legionella,
-    officials,
-    roof,
-    scoreboard,
-    seating,
-    security,
-    utilities,
-    waste,
-    catering,
-    cleaning,
-    sheets,
-    sessions,
-    rentals,
-    incidents,
-    lessons,
-    progression,
-    leagues,
-    membership_reminders,
-    membership_lifecycle,
-    memberships,
-    parking,
-    lockers,
-    lockers_waitlist,
-    concessions,
-    concessions_ops,
-    giftcards,
-    group_bookings,
-    sessions_ops,
-    maintenance,
-    refrigeration,
-    lostproperty,
-    parties,
-    party_addons,
-    staff,
-    staff_timeoff,
-    staff_clocking,
-    tournaments,
-    volunteers,
-    leagues_ops,
-    sharpening,
-    sharpening_passes,
-    sharpening_ops,
-    skate_fitting,
-    certifications,
-    coach_education,
-    ice_quality,
-    resurfacing_ops,
-    resurfacing,
-    equipment,
-    equipment_inspections,
-    equipment_loans,
-    membership_history,
-    proshop,
-    first_aid,
-    first_aid_logs,
-    fire_safety,
-    camps,
-    camps_ops,
-    ticketing,
-    payroll,
-    sponsor_boards,
-    gear_hire,
-    dropin,
-    dropin_ops,
-    ammonia,
-    air_quality,
+# Adding a slice means adding its name here and its commands to the
+# permission groups — assert_permission_map() below refuses to start
+# if either is missed, and _load_slices refuses a module that does
+# not declare both halves of the contract. Names are grouped by
+# area so the registry reads as a map of the rink, not a flat dump.
+_SLICE_NAMES = (
+    # Ice, plant, and building safety.
+    "sheets",
+    "sessions",
+    "resurfacing",
+    "resurfacing_ops",
+    "ice_quality",
+    "refrigeration",
+    "ammonia",
+    "air_quality",
+    "utilities",
+    "maintenance",
+    "dasher_boards",
+    "roof",
+    "fire_safety",
+    "emergency_lighting",
+    "legionella",
+    "food_safety",
+    "waste",
+    "cleaning",
+    "security",
+    "access_keys",
+    "aed",
+    "first_aid",
+    # Skating programme and competition.
+    "lessons",
+    "progression",
+    "camps",
+    "leagues",
+    "leagues_ops",
+    "tournaments",
+    "officials",
+    "dropin",
+    "memberships",
+    "membership_reminders",
+    "membership_lifecycle",
+    "membership_history",
+    "group_bookings",
+    "parties",
+    "party_addons",
+    "incidents",
+    # Desk, money, and retail.
+    "rentals",
+    "lockers",
+    "lockers_waitlist",
+    "concessions",
+    "catering",
+    "giftcards",
+    "ticketing",
+    "parking",
+    "proshop",
+    "gear_hire",
+    "skate_fitting",
+    "sharpening",
+    "sharpening_passes",
+    "sharpening_ops",
+    "sponsor_boards",
+    "broadcast",
+    "scoreboard",
+    "seating",
+    "dressing_rooms",
+    "lostproperty",
+    # People and kit.
+    "staff",
+    "staff_timeoff",
+    "staff_clocking",
+    "payroll",
+    "volunteers",
+    "certifications",
+    "coach_education",
+    "contractors",
+    "equipment",
+    "equipment_inspections",
+    "fleet",
 )
+
+
+def _load_slices(names: tuple[str, ...]) -> tuple[ModuleType, ...]:
+    """Import slice modules, refusing duplicates or broken contracts."""
+    if len(names) != len(set(names)):
+        raise ConfigError("slice registry lists a module twice")
+    modules: list[ModuleType] = []
+    for name in names:
+        module = importlib.import_module(f"rinkline.{name}")
+        specs = getattr(module, "SPECS", None)
+        commands = getattr(module, "COMMANDS", None)
+        if not isinstance(specs, dict) or not isinstance(commands, tuple):
+            raise ConfigError(f"slice {name!r} must declare SPECS dict and COMMANDS tuple")
+        modules.append(module)
+    return tuple(modules)
+
+
+_MODULES = _load_slices(_SLICE_NAMES)
 
 SPECS: dict[str, Spec] = {}
 for _module in _MODULES:
-    SPECS.update(_module.SPECS)
+    for _table, _spec in _module.SPECS.items():
+        if _table in SPECS:
+            raise ConfigError(f"table {_table!r} is claimed by two slices")
+        SPECS[_table] = _spec
 
 
 def _system_health(ctx: Context, _args: Args) -> dict[str, Any]:
@@ -237,18 +189,19 @@ _SYSTEM_COMMANDS = (
     Command("actors deactivate", "Deactivate an actor.", _actors_deactivate, ("name",)),
 )
 
-COMMANDS: dict[str, Command] = {
-    command.name: command
-    for command in (
-        *_SYSTEM_COMMANDS,
-        *(command for module in _MODULES for command in module.COMMANDS),
-    )
-}
+COMMANDS: dict[str, Command] = {}
+for _command in (
+    *_SYSTEM_COMMANDS,
+    *(command for module in _MODULES for command in module.COMMANDS),
+):
+    if _command.name in COMMANDS:
+        raise ConfigError(f"command {_command.name!r} is registered twice")
+    COMMANDS[_command.name] = _command
 
 # The permission map must cover exactly these commands, both directions.
 assert_permission_map(set(COMMANDS))
 
-_GLOBALS = ("db", "actor", "token")
+_GLOBALS = ("db", "actor")
 
 
 def parse_argv(argv: list[str]) -> tuple[str, dict[str, str]]:
@@ -271,11 +224,19 @@ def parse_argv(argv: list[str]) -> tuple[str, dict[str, str]]:
             index += 1
     if len(positionals) != 2:
         raise ValidationError("usage: rinkline <noun> <verb> [--option value ...]")
+    if "token" in options:
+        raise ValidationError(
+            "--token is refused: tokens on the command line leak into process "
+            "listings and shell history; set RINKLINE_TOKEN in the environment"
+        )
     return f"{positionals[0]} {positionals[1]}", options
 
 
-def _bootstrap_allowed(conn: Any, command_name: str) -> bool:
+def _bootstrap_allowed(conn: sqlite3.Connection, command_name: str) -> bool:
+    """First-actor bootstrap: explicit opt-in plus an empty registry."""
     if command_name != "actors add":
+        return False
+    if os.environ.get("RINKLINE_ALLOW_BOOTSTRAP") != "1":
         return False
     count = int(conn.execute("SELECT COUNT(*) FROM actors").fetchone()[0])
     return count == 0
@@ -290,7 +251,7 @@ def run(argv: list[str]) -> Any:
         raise ValidationError(f"unknown command {command_name!r}; known: {known}")
     db_path = options.pop("db", "") or os.environ.get("RINKLINE_DB", "rinkline.db")
     actor_name = options.pop("actor", "") or os.environ.get("RINKLINE_ACTOR")
-    token = options.pop("token", "") or os.environ.get("RINKLINE_TOKEN")
+    token = os.environ.get("RINKLINE_TOKEN")
     conn = connect(db_path)
     try:
         store = Store(conn, SPECS)
@@ -324,9 +285,6 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = run(list(sys.argv[1:] if argv is None else argv))
     except RinklineError as exc:
-        print(exc.render(), file=sys.stderr)
-        return exc.exit_code
-    except AuthError as exc:  # pragma: no cover - AuthError is a RinklineError
         print(exc.render(), file=sys.stderr)
         return exc.exit_code
     if isinstance(result, str):
