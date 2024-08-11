@@ -11,6 +11,7 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from rinkline.dates import format_ts as _format
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
@@ -122,16 +123,18 @@ def window_rows(
     """Rows whose explicit timestamp falls in the --from/--to window.
 
     Half-open [from, to) on the named field, ordered by it, so every
-    summary slice draws the same window boundary.
+    summary slice draws the same window boundary. The range and the
+    status filters are bound SQL parameters (``Store.list_between``),
+    not a whole-table load filtered in Python.
     """
     start, end = date_window(args)
-    return [
-        row
-        for row in store.list(table, where=where, order=field)
-        if start <= parse_ts(str(row[field])) < end
-        and (status is None or row["status"] == status)
-        and (not_status is None or row["status"] != not_status)
-    ]
+    filters: dict[str, object] = dict(where or {})
+    if status is not None:
+        filters["status"] = status
+    exclude = {"status": not_status} if not_status is not None else None
+    return store.list_between(
+        table, field, _format(start), _format(end), where=filters, exclude=exclude
+    )
 
 
 def require_payment_cents(args: Args) -> int:
