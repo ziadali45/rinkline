@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import sqlite3
 from pathlib import Path
 
@@ -20,11 +21,25 @@ from rinkline.migrations import MIGRATIONS, Migration
 __all__ = [
     "MIGRATIONS",
     "Migration",
+    "all_table_columns",
     "apply_migrations",
     "connect",
+    "quote_identifier",
     "schema_version",
     "table_columns",
 ]
+
+# SQL identifiers cannot be bound parameters, so they are never taken
+# from input: every table/column name the store interpolates must
+# match this shape and is then double-quoted. Anything else refuses.
+_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def quote_identifier(name: str) -> str:
+    """Double-quote a whitelisted SQL identifier, refusing the rest."""
+    if not _IDENTIFIER.fullmatch(name):
+        raise MigrationError(f"unsafe SQL identifier {name!r}")
+    return f'"{name}"'
 
 
 def _restrict_permissions(path: Path) -> None:
@@ -88,4 +103,24 @@ def schema_version(conn: sqlite3.Connection) -> int:
 
 
 def table_columns(conn: sqlite3.Connection, table: str) -> list[str]:
-    return [str(row["name"]) for row in conn.execute(f"PRAGMA table_info({table})")]
+    quoted = quote_identifier(table)
+    return [str(row["name"]) for row in conn.execute(f"PRAGMA table_info({quoted})")]
+
+
+def all_table_columns(conn: sqlite3.Connection) -> dict[str, list[str]]:
+    """Every table's columns in one query, for schema verification.
+
+    ``Store`` checks each spec against the live schema on every
+    command; doing that with one ``pragma_table_info`` join instead
+    of a PRAGMA per table keeps startup flat as slices are added,
+    with no cache that could go stale under a swapped file.
+    """
+    columns: dict[str, list[str]] = {}
+    rows = conn.execute(
+        "SELECT m.name AS tbl, p.name AS col FROM sqlite_master AS m"
+        " JOIN pragma_table_info(m.name) AS p"
+        " WHERE m.type = 'table' ORDER BY m.name, p.cid"
+    )
+    for row in rows:
+        columns.setdefault(str(row["tbl"]), []).append(str(row["col"]))
+    return columns
