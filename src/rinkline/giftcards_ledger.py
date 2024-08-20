@@ -121,11 +121,18 @@ def expire_cards(ctx: commands.Context, args: commands.Args) -> list[Record]:
     at = parse_ts(commands.require(args, "at"), "at")
     expired = []
     with ctx.store.transaction():
-        for card in ctx.store.list("gift_cards", where={"status": "active"}):
-            if parse_ts(str(card["expires_at"])) < at:
-                updated = ctx.store.transition("gift_cards", int(card["id"]), "expired")
-                updated["forfeited_cents"] = int(card["balance_cents"])
-                expired.append(updated)
+        # Bound range scan: active cards expiring before the date.
+        due = ctx.store.list_between(
+            "gift_cards",
+            "expires_at",
+            "0001-01-01T00:00:00Z",
+            format_ts(at),
+            where={"status": "active"},
+        )
+        for card in due:
+            updated = ctx.store.transition("gift_cards", int(card["id"]), "expired")
+            updated["forfeited_cents"] = int(card["balance_cents"])
+            expired.append(updated)
     return expired
 
 
@@ -137,11 +144,17 @@ def expiring(ctx: commands.Context, args: commands.Args) -> Record:
     if not 1 <= within <= 365:
         raise ValidationError(f"within_days must be 1-365: {within}")
     horizon = at + timedelta(days=within)
+    # Half-open range in SQL; the horizon day itself is included by
+    # ending the range one second past it, matching the old <= rule.
     cards = [
         card
-        for card in ctx.store.list("gift_cards", order="expires_at")
+        for card in ctx.store.list_between(
+            "gift_cards",
+            "expires_at",
+            format_ts(at),
+            format_ts(horizon + timedelta(seconds=1)),
+        )
         if card["status"] in ("active", "frozen")
-        and at <= parse_ts(str(card["expires_at"])) <= horizon
     ]
     return {
         "at": args["at"],
@@ -154,12 +167,12 @@ def expiring(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options()
 def liability(ctx: commands.Context, _args: commands.Args) -> Record:
     """Outstanding gift-card liability: money owed to card holders."""
-    active = ctx.store.list("gift_cards", where={"status": "active"})
-    frozen = ctx.store.list("gift_cards", where={"status": "frozen"})
     return {
-        "active_cards": len(active),
-        "outstanding_cents": commands.total_cents(active, "balance_cents"),
-        "issued_cents": commands.total_cents(active, "initial_cents"),
-        "frozen_cards": len(frozen),
-        "frozen_cents": commands.total_cents(frozen, "balance_cents"),
+        "active_cards": ctx.store.count("gift_cards", {"status": "active"}),
+        "outstanding_cents": ctx.store.sum_field(
+            "gift_cards", "balance_cents", {"status": "active"}
+        ),
+        "issued_cents": ctx.store.sum_field("gift_cards", "initial_cents", {"status": "active"}),
+        "frozen_cards": ctx.store.count("gift_cards", {"status": "frozen"}),
+        "frozen_cents": ctx.store.sum_field("gift_cards", "balance_cents", {"status": "frozen"}),
     }
