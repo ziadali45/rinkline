@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import math
 from datetime import timedelta
-from typing import Any
 
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
@@ -260,22 +259,3 @@ COMMANDS = (
     commands.cmd("groups complete", "Complete a finished, settled group booking.", complete_group),
     commands.cmd("groups summary", "Group totals over a window (manager).", group_summary),
 )
-
-
-_MOVED = (
-    "_validate_session",
-    "admitted_count",
-    "_validate_admission",
-    "_enrich_session",
-    "_enrich_show",
-    "refund",
-)
-
-
-def __getattr__(name: str) -> Any:
-    """Re-export handlers moved to sessions_ops without a cycle."""
-    if name in _MOVED:
-        from rinkline import sessions_ops
-
-        return getattr(sessions_ops, name)
-    raise AttributeError(name)
