@@ -16,7 +16,7 @@ from typing import Any
 import structlog
 
 from rinkline import __version__
-from rinkline.db import MIGRATIONS, schema_version
+from rinkline.db import MIGRATIONS, quote_identifier, schema_version
 
 _SENSITIVE = ("token", "password", "secret", "authorization", "dsn", "cookie")
 _configured = False
@@ -139,7 +139,7 @@ def render_metrics(conn: sqlite3.Connection) -> str:
     for table in _tables(conn):
         if table in ("schema_migrations", "audit_log"):
             continue
-        count = int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+        count = int(conn.execute(f"SELECT COUNT(*) FROM {quote_identifier(table)}").fetchone()[0])
         lines.append(f'rinkline_records{{table="{table}"}} {count}')
     lines += [
         "# HELP rinkline_commands_total CLI commands by outcome.",
