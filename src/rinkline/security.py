@@ -255,12 +255,8 @@ def restore(ctx: commands.Context, args: commands.Args) -> Record:
             "camera_faults", int(fault["id"]), "restored", {"restored_at": args["at"]}
         )
         camera = ctx.store.get("cameras", int(fault["camera_id"]))
-        still_open = [
-            row
-            for row in ctx.store.list("camera_faults", where={"camera_id": camera["id"]})
-            if row["status"] == "open"
-        ]
-        if camera["status"] == "offline" and not still_open:
+        still_open = ctx.store.count("camera_faults", {"camera_id": camera["id"], "status": "open"})
+        if camera["status"] == "offline" and still_open == 0:
             ctx.store.transition("cameras", int(camera["id"]), "online")
         return done
 
@@ -270,9 +266,7 @@ def purge_due(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Cameras whose oldest retained footage passes retention (manager)."""
     at = commands.require_date(args, "at")
     rows: list[Record] = []
-    for row in ctx.store.list("cameras", order="code"):
-        if row["status"] == "retired":
-            continue
+    for row in ctx.store.list("cameras", order="code", exclude={"status": "retired"}):
         installed = parse_ts(str(row["installed_at"]))
         age_days = (at - installed).days
         if age_days > int(row["retention_days"]):
