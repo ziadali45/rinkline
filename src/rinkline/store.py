@@ -14,7 +14,8 @@ from contextlib import contextmanager
 from typing import Any
 
 from rinkline.dates import now_text, overlaps, parse_ts
-from rinkline.db import table_columns
+from rinkline.db import all_table_columns
+from rinkline.db import quote_identifier as _q
 from rinkline.errors import ConflictError, NotFoundError, TransitionError, ValidationError
 from rinkline.store_spec import (
     Field,
@@ -59,8 +60,10 @@ class Store:
         self.conn = conn
         self.specs = dict(specs)
         self._depth = 0
+        # One schema query for every spec, not a PRAGMA per table.
+        live = all_table_columns(conn)
         for spec in self.specs.values():
-            actual = table_columns(conn, spec.table)
+            actual = live.get(spec.table, [])
             if actual != spec.columns:
                 raise ValidationError(
                     f"table {spec.table} columns {actual} do not match spec {spec.columns}"
@@ -74,7 +77,8 @@ class Store:
 
     # -- reads ---------------------------------------------------------
     def get(self, table: str, record_id: int) -> Record:
-        row = self.conn.execute(f"SELECT * FROM {table} WHERE id = ?", (record_id,)).fetchone()
+        self.spec(table)  # refuse unknown tables before any SQL is built
+        row = self.conn.execute(f"SELECT * FROM {_q(table)} WHERE id = ?", (record_id,)).fetchone()
         if row is None:
             raise NotFoundError(f"{table} #{record_id} does not exist")
         return dict(row)
@@ -83,15 +87,30 @@ class Store:
         rows = self.list(table, where=where, limit=1)
         return rows[0] if rows else None
 
-    def _where(self, table: str, where: Mapping[str, Any] | None) -> tuple[list[str], list[Any]]:
-        """Bound-parameter equality clauses; column names are whitelisted."""
+    def _where(
+        self,
+        table: str,
+        where: Mapping[str, Any] | None,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> tuple[list[str], list[Any]]:
+        """Bound-parameter clauses; column names are whitelisted+quoted.
+
+        Values are always bound parameters. Identifiers cannot be
+        bound, so they are checked against the spec's column list
+        and double-quoted — input never reaches SQL as an identifier.
+        """
         spec = self.spec(table)
         clauses: list[str] = []
         params: list[Any] = []
         for key, value in (where or {}).items():
             if key not in spec.columns:
                 raise ValidationError(f"cannot filter {table} by {key!r}")
-            clauses.append(f"{key} = ?")
+            clauses.append(f"{_q(key)} = ?")
+            params.append(value)
+        for key, value in (exclude or {}).items():
+            if key not in spec.columns:
+                raise ValidationError(f"cannot filter {table} by {key!r}")
+            clauses.append(f"{_q(key)} != ?")
             params.append(value)
         return clauses, params
 
@@ -101,23 +120,92 @@ class Store:
         where: Mapping[str, Any] | None = None,
         order: str = "id",
         limit: int | None = None,
+        *,
+        exclude: Mapping[str, Any] | None = None,
+        descending: bool = False,
     ) -> list[Record]:
         spec = self.spec(table)
-        clauses, params = self._where(table, where)
+        clauses, params = self._where(table, where, exclude)
         if order not in spec.columns:
             raise ValidationError(f"cannot order {table} by {order!r}")
-        sql = f"SELECT * FROM {table}"
+        if limit is not None and limit < 0:
+            raise ValidationError(f"limit must be >= 0: {limit}")
+        sql = f"SELECT * FROM {_q(table)}"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
-        sql += f" ORDER BY {order}"
+        sql += f" ORDER BY {_q(order)} {'DESC' if descending else 'ASC'}"
         if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
         return [dict(row) for row in self.conn.execute(sql, params)]
 
-    def count(self, table: str, where: Mapping[str, Any] | None = None) -> int:
-        clauses, params = self._where(table, where)
-        sql = f"SELECT COUNT(*) FROM {table}"
+    def list_between(
+        self,
+        table: str,
+        field: str,
+        start: str,
+        end: str,
+        *,
+        where: Mapping[str, Any] | None = None,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> list[Record]:
+        """Rows with ``start <= field < end``, filtered in SQL.
+
+        Timestamps are stored as UTC ISO-8601 text, so the half-open
+        window is a bound-parameter range scan ordered by the field,
+        not a whole-table load filtered in Python. Callers pass
+        explicit operator dates; nothing here reads the clock.
+        """
+        spec = self.spec(table)
+        if field not in spec.columns:
+            raise ValidationError(f"cannot window {table} by {field!r}")
+        clauses, params = self._where(table, where, exclude)
+        clauses.append(f"{_q(field)} >= ?")
+        params.append(start)
+        clauses.append(f"{_q(field)} < ?")
+        params.append(end)
+        sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses) + f" ORDER BY {_q(field)}"
+        return [dict(row) for row in self.conn.execute(sql, params)]
+
+    def latest(
+        self,
+        table: str,
+        *,
+        where: Mapping[str, Any] | None = None,
+        order: str = "id",
+        exclude: Mapping[str, Any] | None = None,
+    ) -> Record | None:
+        """The last row by ``order`` matching the filters, or None."""
+        rows = self.list(table, where=where, order=order, limit=1, exclude=exclude, descending=True)
+        return rows[0] if rows else None
+
+    def count(
+        self,
+        table: str,
+        where: Mapping[str, Any] | None = None,
+        *,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> int:
+        clauses, params = self._where(table, where, exclude)
+        sql = f"SELECT COUNT(*) FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        return int(self.conn.execute(sql, params).fetchone()[0])
+
+    def sum_field(
+        self,
+        table: str,
+        field: str,
+        where: Mapping[str, Any] | None = None,
+        *,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Exact integer sum of one column, aggregated in SQL."""
+        spec = self.spec(table)
+        if field not in spec.columns:
+            raise ValidationError(f"cannot sum {table} by {field!r}")
+        clauses, params = self._where(table, where, exclude)
+        sql = f"SELECT COALESCE(SUM({_q(field)}), 0) FROM {_q(table)}"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         return int(self.conn.execute(sql, params).fetchone()[0])
@@ -185,8 +273,9 @@ class Store:
         stamp = now_text()
         columns = [item.name for item in spec.fields]
         placeholders = ", ".join("?" for _ in columns)
+        quoted = ", ".join(_q(name) for name in columns)
         cursor = self.conn.execute(
-            f"INSERT INTO {table} ({', '.join(columns)}, created_at, updated_at)"
+            f"INSERT INTO {_q(table)} ({quoted}, created_at, updated_at)"
             f" VALUES ({placeholders}, ?, ?)",
             [prepared[name] for name in columns] + [stamp, stamp],
         )
@@ -212,9 +301,9 @@ class Store:
             merged.pop("id", None)
             merged = self._prepare(spec, merged, partial=False)
         self._check_unique(spec, merged, exclude_id=record_id)
-        assignments = ", ".join(f"{name} = ?" for name in merged)
+        assignments = ", ".join(f"{_q(name)} = ?" for name in merged)
         self.conn.execute(
-            f"UPDATE {table} SET {assignments}, updated_at = ? WHERE id = ?",
+            f"UPDATE {_q(table)} SET {assignments}, updated_at = ? WHERE id = ?",
             [*merged.values(), now_text(), record_id],
         )
         return self.get(table, record_id)
