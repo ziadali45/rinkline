@@ -23,6 +23,12 @@ Hook = Callable[["Store", Record], None]
 TransitionHook = Callable[["Store", Record, str], None]
 
 _KINDS = ("text", "int", "float", "bool", "ts")
+_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def _check_identifier(name: str, what: str) -> None:
+    if not _IDENTIFIER.fullmatch(name):
+        raise ValueError(f"{what} name {name!r} is not a safe SQL identifier")
 
 
 @dataclass(frozen=True)
@@ -39,6 +45,7 @@ class Field:
     immutable: bool = False
 
     def __post_init__(self) -> None:
+        _check_identifier(self.name, "field")
         if self.kind not in _KINDS:
             raise ValueError(f"unknown field kind {self.kind!r}")
 
@@ -62,7 +69,13 @@ class Spec:
     before_transition: TransitionHook | None = None
 
     def __post_init__(self) -> None:
+        _check_identifier(self.table, "table")
         names = [item.name for item in self.fields]
+        if len(names) != len(set(names)):
+            raise ValueError(f"table {self.table} declares a field twice")
+        for column in self.unique:
+            if column not in names:
+                raise ValueError(f"table {self.table} unique column {column!r} is not a field")
         if self.status_field is None and "status" in names:
             object.__setattr__(self, "status_field", "status")
         if self.status_field is not None:
