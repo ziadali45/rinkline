@@ -49,12 +49,11 @@ def _validate_meter(_store: Store, values: Record) -> None:
 
 
 def _previous_reading(store: Store, meter_id: int, exclude_id: object = None) -> Record | None:
-    rows = [
-        row
-        for row in store.list("meter_readings", where={"meter_id": meter_id}, order="read_at")
-        if row["id"] != exclude_id
-    ]
-    return rows[-1] if rows else None
+    """The meter's last reading by explicit read date, fetched in SQL."""
+    exclude = {"id": exclude_id} if exclude_id is not None else None
+    return store.latest(
+        "meter_readings", where={"meter_id": meter_id}, order="read_at", exclude=exclude
+    )
 
 
 def _validate_reading(store: Store, values: Record) -> None:
@@ -91,14 +90,14 @@ def _price_reading(store: Store, values: Record) -> None:
 def _is_anomaly(store: Store, meter: Record, values: Record, consumed: int) -> bool:
     if int(values["estimated"]):
         return False
-    actuals = [
-        row
-        for row in store.list("meter_readings", where={"meter_id": meter["id"]}, order="read_at")
-        if not int(row["estimated"])
-    ]
-    if not actuals:
+    latest_actual = store.latest(
+        "meter_readings",
+        where={"meter_id": meter["id"], "estimated": 0},
+        order="read_at",
+    )
+    if latest_actual is None:
         return False
-    previous_consumed = int(actuals[-1]["consumed_units"])
+    previous_consumed = int(latest_actual["consumed_units"])
     if previous_consumed <= 0:
         return consumed > 0
     return consumed * 100 > previous_consumed * ANOMALY_PCT
