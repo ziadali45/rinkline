@@ -123,6 +123,17 @@ _SLICE_NAMES = (
     "equipment",
     "equipment_inspections",
     "fleet",
+    # Season commerce and building depth.
+    "season_passes",
+    "ice_contracts",
+    "loyalty",
+    "cash_handling",
+    "permits",
+    "jerseys",
+    "vending",
+    "dehumidification",
+    "corporate_accounts",
+    "referrals",
 )
 
 
