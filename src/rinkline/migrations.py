@@ -21,6 +21,7 @@ from rinkline.migrations_foundation import FOUNDATION_ROWS
 from rinkline.migrations_more import MORE_ROWS
 from rinkline.migrations_next import NEXT_ROWS
 from rinkline.migrations_operations import OPERATIONS_ROWS
+from rinkline.migrations_season import SEASON_ROWS
 from rinkline.migrations_slices import SLICE_ROWS
 
 
@@ -44,6 +45,7 @@ _ROWS = (
     + NEXT_ROWS
     + DEPTH_ROWS
     + DEPTH_LATE_ROWS
+    + SEASON_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
