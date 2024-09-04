@@ -83,6 +83,16 @@ MANAGER_GROUPS: dict[str, str] = {
     "volunteers": "add assignments expiring hours list show status summary",
     "waste": "collections stream-add stream-status summary void",
     "water": "outlet-add release retire summary",
+    "cash": "bank counts deposit deposits position reconcile summary till-add tills",
+    "corporate": "account-add accounts ageing invoice invoices position summary void",
+    "dehumidifiers": "summary unit-add unit-status",
+    "ice-contracts": "activate add balance bookings cancel-booking list show summary",
+    "jerseys": "add issues laundry-return laundry-send overdue summary",
+    "loyalty": "balance expire list summary",
+    "permits": "add lapsed list renew summary surrender",
+    "referrals": "codes expire list qualify redeem reject summary",
+    "season-passes": "expire freeze list product-add scans summary unfreeze",
+    "vending": "clear-fault machine-add refill slot-add summary",
 }
 
 
