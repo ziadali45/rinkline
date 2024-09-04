@@ -69,6 +69,16 @@ VIEWER_GROUPS: dict[str, str] = {
     "volunteers": "duties",
     "waste": "catalogue diversion overdue streams",
     "water": "outlets overdue policy sentinels",
+    "cash": "catalogue",
+    "corporate": "catalogue",
+    "dehumidifiers": "alerts catalogue dew-point latest units",
+    "ice-contracts": "catalogue quote",
+    "jerseys": "availability catalogue list",
+    "loyalty": "catalogue quote",
+    "permits": "catalogue expiring",
+    "referrals": "catalogue",
+    "season-passes": "catalogue products quote",
+    "vending": "catalogue low-stock machines slots",
 }
 
 
@@ -145,4 +155,14 @@ OPERATOR_GROUPS: dict[str, str] = {
     "volunteers": "assign cancel complete no-show",
     "waste": "collect",
     "water": "flush",
+    "cash": "count",
+    "corporate": "pay",
+    "dehumidifiers": "record regen-complete regen-start",
+    "ice-contracts": "book outcome pay",
+    "jerseys": "issue return",
+    "loyalty": "earn join redeem",
+    "permits": "audit",
+    "referrals": "code-create register",
+    "season-passes": "scan sell",
+    "vending": "fault sell",
 }
