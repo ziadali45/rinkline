@@ -8,6 +8,7 @@ or transition legality — that logic exists exactly once, in this module.
 
 from __future__ import annotations
 
+import builtins
 import sqlite3
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -139,6 +140,8 @@ class Store:
             params.append(limit)
         return [dict(row) for row in self.conn.execute(sql, params)]
 
+    # ``list`` above shadows the builtin in this class body, so the
+    # return annotation below must spell it ``builtins.list``.
     def list_between(
         self,
         table: str,
@@ -148,7 +151,7 @@ class Store:
         *,
         where: Mapping[str, Any] | None = None,
         exclude: Mapping[str, Any] | None = None,
-    ) -> list[Record]:
+    ) -> builtins.list[Record]:
         """Rows with ``start <= field < end``, filtered in SQL.
 
         Timestamps are stored as UTC ISO-8601 text, so the half-open
