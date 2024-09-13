@@ -6,6 +6,13 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 
 | Command | Minimum role | Options | Summary |
 | --- | --- | --- | --- |
+| `rinkline accessibility audit` | manager | `--audited-at`, `--report-at`, `--auditor`, `--standard`, `--results` | Record an audit (manager). |
+| `rinkline accessibility catalogue` | viewer | — | Features and remedy clocks. |
+| `rinkline accessibility check` | operator | `--feature`, `--checked-at`, `--result` | Weekly duty check. |
+| `rinkline accessibility close` | manager | `--id`, `--fix`, `--retest`, `--at` | Close a defect (manager). |
+| `rinkline accessibility defects` | manager | `--status`, `--severity` | Defect register (manager). |
+| `rinkline accessibility overdue` | manager | `--at` | Defects past deadline (manager). |
+| `rinkline accessibility summary` | manager | `--from`, `--to` | Accessibility summary (manager). |
 | `rinkline actors add` | admin | `--name`, `--role`, `--new-token` | Register an actor; prints its token once. |
 | `rinkline actors deactivate` | admin | `--name` | Deactivate an actor. |
 | `rinkline actors list` | manager | — | List registered actors. |
@@ -43,6 +50,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline ammonia list` | viewer | `--plant-zone`, `--level`, `--status` | List detector checks. |
 | `rinkline ammonia record` | operator | `--plant-zone`, `--checked-at`, `--detector-ppm`, `--calibration-due-at` | Record a detector check; level derived. |
 | `rinkline ammonia summary` | viewer | `--from`, `--to` | Levels and peaks over a window. |
+| `rinkline asbestos add` | manager | `--location`, `--material-type`, `--extent-m2-tenths`, `--condition`, `--accessibility`, `--identified-at` | Register a material (manager). |
+| `rinkline asbestos catalogue` | viewer | — | Material types and conditions. |
+| `rinkline asbestos due` | manager | `--at` | Past reinspection (manager). |
+| `rinkline asbestos encapsulate` | manager | `--id`, `--at` | Encapsulate (manager). |
+| `rinkline asbestos inspect` | manager | `--material-id`, `--inspected-at`, `--inspector`, `--condition`, `--notes` | Reinspect a material (manager). |
+| `rinkline asbestos materials` | manager | `--status`, `--condition` | The register (manager). |
+| `rinkline asbestos remove` | manager | `--material-id`, `--removed-at`, `--contractor-ref`, `--waste-note-ref`, `--cost-cents` | Licensed removal (manager). |
+| `rinkline asbestos summary` | manager | `--from`, `--to` | Board counts (manager). |
+| `rinkline battery catalogue` | viewer | — | Chemistries and floors. |
+| `rinkline battery cycle` | operator | `--unit-id`, `--started-at`, `--ended-at`, `--energy-in-tenths`, `--energy-out-tenths`, `--saving-cents` | Record a full cycle. |
+| `rinkline battery deliver` | operator | `--id`, `--delivered-tenths`, `--at` | Close a dispatch. |
+| `rinkline battery dispatch` | manager | `--unit-id`, `--starts-at`, `--ends-at`, `--promised-tenths` | Book a dispatch (manager). |
+| `rinkline battery move` | operator | `--unit-id`, `--at`, `--energy-tenths`, `--direction` | Charge or discharge a unit. |
+| `rinkline battery summary` | manager | `--from`, `--to` | Storage savings summary (manager). |
+| `rinkline battery unit-add` | manager | `--code`, `--chemistry`, `--capacity-tenths`, `--charge-tenths`, `--health-pct` | Add a unit (manager). |
+| `rinkline battery units` | viewer | `--status` | List battery units. |
 | `rinkline boards book` | manager | `--board-number`, `--sponsor-name`, `--contact-email`, `--position`, `--starts-at`, `--ends-at` | Book a sponsor board (manager). |
 | `rinkline boards cancel` | operator | `--id`, `--cancelled-at` | Cancel a contract; pro-rata refund. |
 | `rinkline boards expiring` | viewer | `--at`, `--days` | Contracts expiring within N days. |
@@ -53,6 +76,14 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline boards renew` | manager | `--id`, `--days` | Renew back-to-back (manager). |
 | `rinkline boards show` | viewer | `--id` | Show one contract; email hidden below manager. |
 | `rinkline boards summary` | manager | `--from`, `--to` | Contract value by position (manager). |
+| `rinkline brine alerts` | viewer | — | Circuits too weak for duty. |
+| `rinkline brine catalogue` | viewer | — | Freeze table and safety margin. |
+| `rinkline brine circuit-add` | manager | `--code`, `--serves`, `--capacity-litres`, `--volume-litres`, `--strength-tenths-pct`, `--duty-temp-tenths-c` | Add a circuit (manager). |
+| `rinkline brine circuits` | viewer | `--status` | List brine circuits. |
+| `rinkline brine leak-close` | manager | `--id`, `--closed-at`, `--resolution` | Close a leak case (manager). |
+| `rinkline brine record` | operator | `--circuit-id`, `--recorded-at`, `--strength-tenths-pct`, `--volume-litres`, `--temp-tenths-c` | Record a strength reading. |
+| `rinkline brine summary` | manager | `--from`, `--to` | Brine cost and losses (manager). |
+| `rinkline brine topup` | operator | `--circuit-id`, `--topped-at`, `--glycol-litres`, `--water-litres`, `--cost-cents` | Top up glycol or water. |
 | `rinkline broadcast cancel` | operator | `--id`, `--at` | Cancel a future stream. |
 | `rinkline broadcast catalogue` | viewer | — | Competitions and mounts. |
 | `rinkline broadcast deal-add` | manager | `--holder-name`, `--competition`, `--territory`, `--starts-at`, `--ends-at`, `--share-basis-points`, `--minimum-guarantee-cents` | Add a rights deal (manager). |
@@ -76,6 +107,17 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline camps quote` | viewer | `--price-cents`, `--ordinal` | Sibling price for a camp fee. |
 | `rinkline camps show` | viewer | `--id` | Show a camp with places left. |
 | `rinkline camps summary` | manager | `--from`, `--to` | Camp revenue and occupancy (manager). |
+| `rinkline cash bank` | manager | `--id`, `--at` | Mark a bag banked (manager). |
+| `rinkline cash catalogue` | viewer | — | Denominations and thresholds. |
+| `rinkline cash count` | operator | `--till-id`, `--counted-at`, `--expected-cents`, `--notes-100`, `--notes-50`, `--notes-20`, `--notes-10`, `--notes-5`, `--coins-100`, `--coins-50`, `--coins-20`, `--coins-10`, `--coins-5`, `--coins-1` | Count a till by denomination. |
+| `rinkline cash counts` | manager | `--flag`, `--status` | List counts (manager). |
+| `rinkline cash deposit` | manager | `--till-id`, `--prepared-at`, `--amount-cents`, `--bag-reference` | Prepare a deposit bag (manager). |
+| `rinkline cash deposits` | manager | `--status` | List deposits (manager). |
+| `rinkline cash position` | manager | `--till-id` | Till cash position (manager). |
+| `rinkline cash reconcile` | manager | `--id`, `--statement-cents` | Reconcile to statement (manager). |
+| `rinkline cash summary` | manager | `--from`, `--to` | Variance summary (manager). |
+| `rinkline cash till-add` | manager | `--name`, `--location`, `--float-cents` | Add a till (manager). |
+| `rinkline cash tills` | manager | `--status` | List tills (manager). |
 | `rinkline catering amend` | operator | `--id`, `--guests`, `--at` | Reprice an order for a new guest count. |
 | `rinkline catering book` | operator | `--customer-name`, `--contact-email`, `--event-at`, `--guests`, `--package`, `--booked-at`, `--dietary-notes` | Book group catering with 48h lead time. |
 | `rinkline catering cancel` | manager | `--id`, `--cancelled-at` | Cancel catering; refund by notice. |
@@ -103,6 +145,15 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline certifications show` | manager | `--id` | Show one certificate (manager). |
 | `rinkline certifications suspend` | manager | `--id` | Suspend a verified certificate. |
 | `rinkline certifications verify` | manager | `--id`, `--at` | Verify a recorded certificate. |
+| `rinkline chemicals add` | manager | `--name`, `--hazard-class`, `--zone`, `--litres-tenths`, `--concentration-pct-tenths`, `--sds-ref`, `--sds-review-at`, `--received-at`, `--expires-at` | Add chemical stock (manager). |
+| `rinkline chemicals catalogue` | viewer | — | Hazard classes and segregation. |
+| `rinkline chemicals close-spill` | manager | `--id`, `--closed-at`, `--cleanup` | Close a spill (manager). |
+| `rinkline chemicals dilute` | operator | `--chemical-id`, `--batch-litres-tenths`, `--working-pct-tenths` | Dilution calculation. |
+| `rinkline chemicals issue` | operator | `--chemical-id`, `--issued-at`, `--issued-to`, `--purpose`, `--litres-tenths` | Issue chemical to a job. |
+| `rinkline chemicals reviews-due` | manager | `--at` | Overdue sheet reviews (manager). |
+| `rinkline chemicals spill` | operator | `--chemical-id`, `--spilled-at`, `--litres-tenths` | Report a spill. |
+| `rinkline chemicals stock` | manager | `--zone`, `--hazard-class`, `--status` | Chemical stock (manager). |
+| `rinkline chemicals summary` | manager | `--from`, `--to` | Chemical summary (manager). |
 | `rinkline cleaning actions` | viewer | — | Open corrective actions. |
 | `rinkline cleaning audit` | operator | `--zone-id`, `--audited-at`, `--floors-score`, `--toilets-score`, `--lockers-score`, `--glass-score` | Score an audit; result derived. |
 | `rinkline cleaning audits` | viewer | `--result`, `--status`, `--zone-id` | List hygiene audits. |
@@ -144,6 +195,27 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline contractors revoke` | manager | `--id`, `--at` | Revoke an open permit (manager). |
 | `rinkline contractors status` | manager | `--id`, `--status`, `--at` | Suspend or remove (manager). |
 | `rinkline contractors summary` | manager | `--from`, `--to` | Permit totals (manager). |
+| `rinkline corporate account-add` | manager | `--company-name`, `--contact-email`, `--credit-limit-cents`, `--terms-days` | Add a company account (manager). |
+| `rinkline corporate accounts` | manager | `--status` | List accounts (manager). |
+| `rinkline corporate ageing` | manager | `--at` | Ageing buckets (manager). |
+| `rinkline corporate catalogue` | viewer | — | Terms and ageing buckets. |
+| `rinkline corporate invoice` | manager | `--account-id`, `--issued-at`, `--amount-cents`, `--description` | Issue an invoice (manager). |
+| `rinkline corporate invoices` | manager | `--status` | List invoices (manager). |
+| `rinkline corporate pay` | operator | `--invoice-id`, `--paid-at`, `--amount-cents`, `--method`, `--reference` | Pay one invoice. |
+| `rinkline corporate position` | manager | `--account-id`, `--at` | Account position (manager). |
+| `rinkline corporate summary` | manager | `--from`, `--to` | Corporate summary (manager). |
+| `rinkline corporate void` | manager | `--id`, `--at` | Void an unpaid invoice (manager). |
+| `rinkline dehumidifiers alerts` | viewer | `--at` | Humid and fog-risk units. |
+| `rinkline dehumidifiers catalogue` | viewer | — | Humidity bands and targets. |
+| `rinkline dehumidifiers dew-point` | viewer | `--temp-tenths-c`, `--rh-pct` | Dew point arithmetic. |
+| `rinkline dehumidifiers latest` | viewer | — | Latest reading per unit. |
+| `rinkline dehumidifiers record` | operator | `--unit-id`, `--recorded-at`, `--temp-tenths-c`, `--rh-pct` | Record a humidity reading. |
+| `rinkline dehumidifiers regen-complete` | operator | `--id`, `--ended-at`, `--water-removed-litres`, `--energy-kwh-tenths` | Complete regeneration. |
+| `rinkline dehumidifiers regen-start` | operator | `--unit-id`, `--started-at` | Start regeneration. |
+| `rinkline dehumidifiers summary` | manager | `--from`, `--to` | Humidity summary (manager). |
+| `rinkline dehumidifiers unit-add` | manager | `--code`, `--sheet-id`, `--capacity-litres-per-day`, `--desiccant` | Add a unit (manager). |
+| `rinkline dehumidifiers unit-status` | manager | `--id`, `--status` | Change unit status (manager). |
+| `rinkline dehumidifiers units` | viewer | `--status` | List units. |
 | `rinkline dropin add` | manager | `--sheet-id`, `--starts-at`, `--ends-at`, `--capacity`, `--goalie-spots`, `--price-cents` | Add a drop-in session (manager). |
 | `rinkline dropin cancel` | operator | `--id`, `--cancelled-at` | Cancel; refund and promote waitlist. |
 | `rinkline dropin check-in` | operator | `--id`, `--at` | Check a paid player in. |
@@ -171,6 +243,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline equipment service-history` | operator | `--equipment-id` | Service rows for an asset. |
 | `rinkline equipment show` | operator | `--id` | Show an asset and its service due date. |
 | `rinkline equipment summary` | manager | `--at` | Register book value at a date (manager). |
+| `rinkline ev catalogue` | viewer | — | Connectors and tariffs. |
+| `rinkline ev charger-add` | manager | `--code`, `--bay`, `--connector`, `--power-kw-tenths` | Add a charger (manager). |
+| `rinkline ev chargers` | viewer | `--status`, `--connector` | List chargers and bays. |
+| `rinkline ev clear-fault` | manager | `--id`, `--cleared-at` | Clear a fault (manager). |
+| `rinkline ev end` | operator | `--id`, `--ended-at`, `--meter-end-tenths`, `--charge-complete-at` | End a session and price it. |
+| `rinkline ev fault` | operator | `--charger-id`, `--reported-at`, `--fault` | Report a charger fault. |
+| `rinkline ev pay` | operator | `--id`, `--amount-cents`, `--at` | Pay a completed session. |
+| `rinkline ev refund` | manager | `--id`, `--at` | Refund a session (manager). |
+| `rinkline ev start` | operator | `--charger-id`, `--vehicle-ref`, `--started-at`, `--meter-start-tenths`, `--tariff` | Start a charging session. |
+| `rinkline ev summary` | manager | `--from`, `--to` | Charging revenue summary (manager). |
 | `rinkline fire add` | manager | `--code`, `--kind`, `--location`, `--installed-at`, `--service-interval-days` | Add a fire safety asset (manager). |
 | `rinkline fire alerts` | viewer | — | Uncleared failing checks. |
 | `rinkline fire check` | operator | `--asset-id`, `--checked-at`, `--reading-value` | Record a check; failure quarantines. |
@@ -251,6 +333,13 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline giftcards transfer` | operator | `--code`, `--to-recipient`, `--transferred-at` | Transfer a card to a new recipient. |
 | `rinkline giftcards unfreeze` | manager | `--id` | Unfreeze a card (manager only). |
 | `rinkline giftcards void` | manager | `--id` | Void a card (manager only). |
+| `rinkline gritting barn-add` | manager | `--name`, `--capacity-kg`, `--stock-kg` | Add a salt barn (manager). |
+| `rinkline gritting barns` | manager | `--status` | Salt barns (manager). |
+| `rinkline gritting catalogue` | viewer | — | Routes and trigger. |
+| `rinkline gritting deliver` | manager | `--barn-id`, `--delivered-at`, `--kg`, `--cost-cents`, `--supplier-ref` | Salt delivery (manager). |
+| `rinkline gritting quote` | viewer | `--area-m2`, `--residual` | Salt needed for an area. |
+| `rinkline gritting run` | operator | `--barn-id`, `--ran-at`, `--route`, `--area-m2`, `--forecast-surface-tenths-c`, `--reason`, `--rained-since` | Record a gritting run. |
+| `rinkline gritting summary` | manager | `--from`, `--to` | Season summary (manager). |
 | `rinkline groups book` | operator | `--organiser-name`, `--contact-email`, `--sheet-id`, `--starts-at`, `--ends-at`, `--skaters` | Book organised group ice time. |
 | `rinkline groups cancel` | manager | `--id`, `--cancelled-at` | Cancel a group booking; refund by notice. |
 | `rinkline groups check-in` | operator | `--id`, `--count`, `--at` | Check group skaters in at the door. |
@@ -265,6 +354,29 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline guests list` | operator | `--status`, `--membership-id` | List guest passes (names sensitive). |
 | `rinkline guests redeem` | operator | `--id`, `--at` | Redeem a guest pass. |
 | `rinkline guests void` | manager | `--id` | Void an issued guest pass. |
+| `rinkline ice-contracts activate` | manager | `--id` | Activate a contract (manager). |
+| `rinkline ice-contracts add` | manager | `--club-name`, `--contact-email`, `--sheet-id`, `--starts-at`, `--ends-at`, `--rate-cents-per-hour`, `--deposit-cents` | Add a club contract (manager). |
+| `rinkline ice-contracts balance` | manager | `--contract-id` | Contract balance (manager). |
+| `rinkline ice-contracts book` | operator | `--contract-id`, `--starts-at`, `--ends-at` | Book contract ice. |
+| `rinkline ice-contracts bookings` | manager | `--status` | List bookings (manager). |
+| `rinkline ice-contracts cancel-booking` | manager | `--id`, `--at` | Cancel with refund (manager). |
+| `rinkline ice-contracts catalogue` | viewer | — | Refund tiers and methods. |
+| `rinkline ice-contracts list` | manager | `--status` | List contracts (manager). |
+| `rinkline ice-contracts outcome` | operator | `--id`, `--outcome` | Mark used or no-show. |
+| `rinkline ice-contracts pay` | operator | `--contract-id`, `--paid-at`, `--amount-cents`, `--method`, `--reference` | Take a contract payment. |
+| `rinkline ice-contracts quote` | viewer | `--minutes`, `--rate-cents-per-hour` | Exact booking price. |
+| `rinkline ice-contracts show` | manager | `--id` | Show one contract (manager). |
+| `rinkline ice-contracts summary` | manager | `--from`, `--to` | Contract ice summary (manager). |
+| `rinkline ice-paint catalogue` | viewer | — | Palette, layers, line widths. |
+| `rinkline ice-paint job-add` | manager | `--sheet-id`, `--planned-at`, `--coats`, `--paint-ordered-litres`, `--budget-cents` | Plan a paint job (manager). |
+| `rinkline ice-paint jobs` | viewer | `--status` | List paint jobs. |
+| `rinkline ice-paint layer` | operator | `--job-id`, `--layer`, `--started-at`, `--finished-at`, `--litres-used`, `--colour` | Record one paint layer. |
+| `rinkline ice-paint marking` | operator | `--job-id`, `--marking`, `--colour`, `--width-mm`, `--count-painted` | Record a painted marking. |
+| `rinkline ice-paint quote` | viewer | `--sheet-id`, `--coats` | Litres needed for a sheet. |
+| `rinkline ice-paint return` | operator | `--colour`, `--litres`, `--at` | Return leftover paint. |
+| `rinkline ice-paint stock` | manager | `--status` | Paint stock (manager). |
+| `rinkline ice-paint stock-add` | manager | `--colour`, `--litres-on-hand`, `--cost-per-litre-cents`, `--expires-at` | Add paint stock (manager). |
+| `rinkline ice-paint summary` | manager | `--from`, `--to` | Paint usage summary (manager). |
 | `rinkline ice-quality check` | operator | `--sheet-id`, `--plan-id`, `--checked-at`, `--smoothness-score`, `--crack-count`, `--surface-temp-tenths-c`, `--notes` | Check ice; failure books rework. |
 | `rinkline ice-quality latest` | viewer | — | Latest result per sheet, no names. |
 | `rinkline ice-quality list` | operator | `--result`, `--sheet-id` | List quality checks by date. |
@@ -274,6 +386,17 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline incidents report` | operator | `--sheet-id`, `--category`, `--severity`, `--description` | Report a safety incident. |
 | `rinkline incidents resolve` | operator | `--id`, `--resolution-note` | Resolve with a resolution note. |
 | `rinkline incidents triage` | operator | `--id` | Pick an incident up for triage. |
+| `rinkline jerseys add` | manager | `--team-name`, `--garment`, `--size`, `--number` | Add a garment (manager). |
+| `rinkline jerseys availability` | viewer | `--team-name` | Available kit by kind. |
+| `rinkline jerseys catalogue` | viewer | — | Garments and fee schedule. |
+| `rinkline jerseys issue` | operator | `--item-id`, `--player-name`, `--issued-at`, `--due-at`, `--deposit-cents` | Issue a garment. |
+| `rinkline jerseys issues` | manager | `--status` | List issues (manager). |
+| `rinkline jerseys laundry-return` | manager | `--id`, `--returned-at`, `--pieces-returned`, `--cost-cents` | Record laundry back (manager). |
+| `rinkline jerseys laundry-send` | manager | `--sent-at`, `--pieces-sent`, `--vendor` | Send laundry batch (manager). |
+| `rinkline jerseys list` | viewer | `--team-name`, `--garment`, `--status` | List garments. |
+| `rinkline jerseys overdue` | manager | `--at` | Overdue issues (manager). |
+| `rinkline jerseys return` | operator | `--id`, `--returned-at`, `--condition` | Return and settle deposit. |
+| `rinkline jerseys summary` | manager | `--from`, `--to` | Kit money summary (manager). |
 | `rinkline keys catalogue` | viewer | — | Zones, kinds, and caps. |
 | `rinkline keys deactivate` | manager | `--id`, `--at` | Deactivate a credential (manager). |
 | `rinkline keys expire` | operator | `--id`, `--at` | Close an expired credential. |
@@ -304,6 +427,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline lessons waitlist-list` | operator | `--lesson-id` | Waitlist in join order (names sensitive). |
 | `rinkline lessons waitlist-promote` | operator | `--lesson-id`, `--offered-at` | Offer a freed place for 48 hours. |
 | `rinkline lessons withdraw` | operator | `--id` | Withdraw an enrolment; report waitlist head. |
+| `rinkline lifts add` | manager | `--code`, `--location`, `--rated-load-kg`, `--floors` | Add a lift (manager). |
+| `rinkline lifts catalogue` | viewer | — | Exam interval and categories. |
+| `rinkline lifts defect` | manager | `--lift-id`, `--found-at`, `--category`, `--description`, `--remedy-by` | Record a defect (manager). |
+| `rinkline lifts entrapment` | operator | `--lift-id`, `--alarm-at`, `--released-at`, `--passengers` | Log an entrapment release. |
+| `rinkline lifts examine` | manager | `--lift-id`, `--examined-at`, `--examiner`, `--verdict` | Thorough examination (manager). |
+| `rinkline lifts list` | viewer | `--status` | List lifts. |
+| `rinkline lifts load-check` | viewer | `--lift-id`, `--load-kg` | Check a load against rating. |
+| `rinkline lifts overdue` | viewer | `--at` | Lifts past examination. |
+| `rinkline lifts remedy` | manager | `--id`, `--remedied-at` | Remedy a defect (manager). |
+| `rinkline lifts summary` | manager | `--from`, `--to` | Lift summary (manager). |
 | `rinkline lighting defects` | manager | `--at` | Open defects with due dates (manager). |
 | `rinkline lighting fitting-add` | manager | `--code`, `--zone`, `--rated-minutes`, `--installed-at` | Add a fitting (manager). |
 | `rinkline lighting fittings` | viewer | `--zone`, `--status` | List fittings. |
@@ -345,6 +478,15 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline lost sweep` | operator | `--at` | Items past deadline at a date. |
 | `rinkline lost transfer` | operator | `--id`, `--to-location`, `--transferred-at`, `--reason` | Move a stored item, with a trail. |
 | `rinkline lost transfers` | operator | `--item-id` | List item transfers. |
+| `rinkline loyalty balance` | manager | `--account-id`, `--at` | Member balance (manager). |
+| `rinkline loyalty catalogue` | viewer | — | Tiers and rewards. |
+| `rinkline loyalty earn` | operator | `--account-id`, `--spent-cents`, `--source`, `--earned-at` | Earn points from a receipt. |
+| `rinkline loyalty expire` | manager | `--at` | Expire old lots (manager). |
+| `rinkline loyalty join` | operator | `--member-name`, `--member-email`, `--joined-at` | Join the loyalty scheme. |
+| `rinkline loyalty list` | manager | `--status` | List members (manager). |
+| `rinkline loyalty quote` | viewer | `--spent-cents`, `--lifetime-points` | Points for a receipt. |
+| `rinkline loyalty redeem` | operator | `--account-id`, `--points`, `--reward`, `--redeemed-at` | Redeem points for a reward. |
+| `rinkline loyalty summary` | manager | `--from`, `--to` | Points summary (manager). |
 | `rinkline maintenance add` | operator | `--title`, `--area`, `--priority`, `--reported-at`, `--due-at`, `--estimated-minutes`, `--assigned-to`, `--recurrence-days` | Report a task; SLA sets the due date. |
 | `rinkline maintenance assign` | operator | `--id`, `--assigned-to` | Assign a task to a person. |
 | `rinkline maintenance cancel` | manager | `--id` | Cancel a non-critical task. |
@@ -372,6 +514,21 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline memberships usage` | manager | `--from`, `--to` | Visits and renewal revenue (manager). |
 | `rinkline memberships visits` | operator | `--entry-type`, `--status`, `--membership-id` | List member visits. |
 | `rinkline memberships void-visit` | manager | `--id` | Void a recorded visit. |
+| `rinkline music catalogue` | viewer | — | Licence kinds and volume cap. |
+| `rinkline music licence-add` | manager | `--kind`, `--capacity`, `--fee-cents`, `--starts-at`, `--expires-at`, `--reference` | Add a licence (manager). |
+| `rinkline music licences` | viewer | `--status` | List licences. |
+| `rinkline music log` | operator | `--licence-id`, `--played-at`, `--session-ref`, `--tracks`, `--minutes` | Log a session playlist. |
+| `rinkline music quote` | viewer | `--capacity` | Fee band for a capacity. |
+| `rinkline music reinstate` | manager | `--id`, `--at` | Reinstate music (manager). |
+| `rinkline music summary` | manager | `--from`, `--to`, `--sessions-with-music` | Licensing summary (manager). |
+| `rinkline music volume` | operator | `--licence-id`, `--recorded-at`, `--level-tenths-db` | Record a volume reading. |
+| `rinkline noise catalogue` | viewer | — | Licence limits by period. |
+| `rinkline noise close` | manager | `--id`, `--outcome`, `--at` | Close a complaint (manager). |
+| `rinkline noise complain` | operator | `--received-at`, `--area`, `--description` | Log a complaint. |
+| `rinkline noise record` | operator | `--recorded-at`, `--boundary-point`, `--level-tenths-db`, `--source-id` | Record a boundary reading. |
+| `rinkline noise source-add` | manager | `--name`, `--source`, `--rated-tenths-db`, `--location` | Add a source (manager). |
+| `rinkline noise sources` | viewer | `--status` | Noise sources. |
+| `rinkline noise summary` | manager | `--from`, `--to` | Noise summary (manager). |
 | `rinkline officials add` | manager | `--name`, `--email`, `--grade`, `--certified-at`, `--certification-expires-at` | Register an official (manager). |
 | `rinkline officials assign` | operator | `--official-id`, `--fixture`, `--role`, `--starts-at`, `--ends-at`, `--travel-km`, `--is-final` | Assign a game within caps. |
 | `rinkline officials assignments` | manager | `--role`, `--status` | List assignments (manager). |
@@ -418,6 +575,13 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline parties payments` | manager | `--booking-id` | List payments (manager). |
 | `rinkline parties quote` | viewer | `--package`, `--guests` | Price and deposit for a package. |
 | `rinkline parties show` | manager | `--id` | Show one booking. |
+| `rinkline pat appliance-add` | manager | `--asset-tag`, `--description`, `--location`, `--appliance-class`, `--risk-band` | Register an appliance (manager). |
+| `rinkline pat appliances` | manager | `--status`, `--risk-band` | Appliance register (manager). |
+| `rinkline pat catalogue` | viewer | — | Classes, limits, intervals. |
+| `rinkline pat overdue` | viewer | `--at` | Appliances past retest date. |
+| `rinkline pat retire` | manager | `--id`, `--at` | Retire an appliance (manager). |
+| `rinkline pat summary` | manager | `--from`, `--to` | Testing summary (manager). |
+| `rinkline pat test` | operator | `--appliance-id`, `--tested-at`, `--earth-milliohms`, `--insulation-megohms`, `--lead-length-m` | Test an appliance. |
 | `rinkline payroll add-line` | manager | `--run-id`, `--staff-id`, `--regular-minutes`, `--overtime-minutes` | Calculate a line (manager). |
 | `rinkline payroll create` | manager | `--period-starts-at`, `--period-ends-at` | Open a payroll run (manager). |
 | `rinkline payroll finalise` | manager | `--id` | Freeze run totals (manager). |
@@ -428,6 +592,24 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline payroll show` | manager | `--id` | Show a run with live totals (manager). |
 | `rinkline payroll summary` | manager | `--staff-id`, `--from`, `--to` | Staff paid totals (manager). |
 | `rinkline payroll void-line` | manager | `--id` | Void a draft line (manager). |
+| `rinkline permits add` | manager | `--name`, `--authority`, `--reference`, `--category`, `--issued-at`, `--expires-at`, `--validity-months`, `--fee-cents` | Add a permit (manager). |
+| `rinkline permits audit` | operator | `--permit-id`, `--audited-at`, `--auditor`, `--outcome`, `--findings-count`, `--findings-due-at` | Record an authority audit. |
+| `rinkline permits catalogue` | viewer | — | Categories and warning window. |
+| `rinkline permits expiring` | viewer | `--at`, `--within-days` | Permits expiring soon. |
+| `rinkline permits lapsed` | manager | `--at` | Permits past expiry (manager). |
+| `rinkline permits list` | manager | `--category`, `--status` | List permits (manager). |
+| `rinkline permits renew` | manager | `--id`, `--renewed-at`, `--fee-cents`, `--reference` | Renew a permit (manager). |
+| `rinkline permits summary` | manager | `--from`, `--to` | Fees and audits summary (manager). |
+| `rinkline permits surrender` | manager | `--id` | Surrender a permit (manager). |
+| `rinkline pests catalogue` | viewer | — | Pests, areas, threshold. |
+| `rinkline pests close-proofing` | manager | `--id`, `--fix`, `--at` | Close proofing (manager). |
+| `rinkline pests overdue` | viewer | `--at` | Stations past check interval. |
+| `rinkline pests proofing` | operator | `--area`, `--defect`, `--found-at` | Open a proofing defect. |
+| `rinkline pests station-add` | manager | `--code`, `--area`, `--location`, `--target-pest` | Add a station (manager). |
+| `rinkline pests stations` | manager | `--area`, `--status` | Station map (manager). |
+| `rinkline pests summary` | manager | `--from`, `--to` | Pest summary (manager). |
+| `rinkline pests treat` | manager | `--visit-id`, `--treated-at`, `--method`, `--justification`, `--cost-cents` | Record a treatment (manager). |
+| `rinkline pests visit` | operator | `--visited-at`, `--technician`, `--stations-checked`, `--stations-with-take`, `--take-grams`, `--station-codes` | Record a technician visit. |
 | `rinkline players injure` | operator | `--id` | Mark a player injured. |
 | `rinkline players list` | operator | `--status`, `--team-id` | List players (names are sensitive). |
 | `rinkline players register` | operator | `--team-id`, `--player-name`, `--position`, `--jersey-number`, `--registered-at` | Register a player to a team. |
@@ -445,6 +627,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline proshop show` | viewer | `--id` | Show one item; cost hidden below manager. |
 | `rinkline proshop summary` | manager | `--from`, `--to` | Revenue by category (manager). |
 | `rinkline proshop warranty` | operator | `--id`, `--at` | Check a sale's warranty at a date. |
+| `rinkline referrals catalogue` | viewer | — | Scheme rules. |
+| `rinkline referrals code-create` | operator | `--owner-name`, `--owner-email`, `--code`, `--issued-at`, `--reward-cents`, `--max-referrals` | Create a referral code. |
+| `rinkline referrals codes` | manager | `--status` | List codes (manager). |
+| `rinkline referrals expire` | manager | `--at` | Expire old rewards (manager). |
+| `rinkline referrals list` | manager | `--status` | List referrals (manager). |
+| `rinkline referrals qualify` | manager | `--id`, `--qualified-at`, `--first-spend-cents` | Qualify and issue rewards (manager). |
+| `rinkline referrals redeem` | manager | `--id`, `--redeemed-at` | Redeem a reward (manager). |
+| `rinkline referrals register` | operator | `--code`, `--referred-name`, `--referred-email`, `--signed-up-at` | Register a referred newcomer. |
+| `rinkline referrals reject` | manager | `--id`, `--at` | Reject a referral (manager). |
+| `rinkline referrals summary` | manager | `--from`, `--to` | Referral summary (manager). |
 | `rinkline refrigeration ack-list` | operator | `--status`, `--sheet-id` | List alert acknowledgements. |
 | `rinkline refrigeration acknowledge` | operator | `--reading-id`, `--acknowledged-at`, `--note` | Acknowledge a warning/critical reading. |
 | `rinkline refrigeration alerts` | viewer | `--sheet-id` | Latest non-ok reading per sheet. |
@@ -495,6 +687,18 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline rooms occupancy` | viewer | `--at` | Rooms in use at an instant. |
 | `rinkline rooms status` | manager | `--id`, `--status`, `--at` | Take a room out of service (manager). |
 | `rinkline rooms summary` | manager | `--from`, `--to` | Allocation totals (manager). |
+| `rinkline safeguarding act` | manager | `--case-id`, `--acted-at`, `--action` | Record a case action (manager). |
+| `rinkline safeguarding bar` | admin | `--person-ref`, `--barred-at`, `--reason` | Bar a person (admin). |
+| `rinkline safeguarding bars` | admin | `--status` | Bar register (admin). |
+| `rinkline safeguarding cases` | admin | `--severity`, `--status` | Full case register (admin). |
+| `rinkline safeguarding catalogue` | viewer | — | Policy categories and clocks. |
+| `rinkline safeguarding check-bar` | manager | `--person-ref` | Check a bar (manager). |
+| `rinkline safeguarding close` | admin | `--id`, `--outcome`, `--at` | Close a case (admin). |
+| `rinkline safeguarding lift-bar` | admin | `--id`, `--lifted-at`, `--lift-reason` | Lift a bar (admin). |
+| `rinkline safeguarding overdue` | manager | `--at` | Cases past referral deadline (manager). |
+| `rinkline safeguarding refer` | manager | `--id`, `--referred-at` | Refer to authority (manager). |
+| `rinkline safeguarding report` | manager | `--reported-at`, `--subject-ref`, `--category`, `--severity`, `--immediate-action` | Open a case (manager). |
+| `rinkline safeguarding summary` | manager | `--from`, `--to` | Case counts, no names (manager). |
 | `rinkline scoreboard aired` | operator | `--id`, `--at` | Mark a slot aired. |
 | `rinkline scoreboard cancel` | operator | `--id`, `--at` | Cancel a future slot. |
 | `rinkline scoreboard catalogue` | viewer | — | Display kinds and caps. |
@@ -505,6 +709,18 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline scoreboard restore` | manager | `--id`, `--at` | Restore a dark display (manager). |
 | `rinkline scoreboard schedule` | operator | `--display-id`, `--kind`, `--title`, `--starts-at`, `--ends-at`, `--brightness-override-nits` | Schedule a content slot. |
 | `rinkline scoreboard summary` | manager | `--from`, `--to` | Slot and fault totals (manager). |
+| `rinkline season-passes catalogue` | viewer | — | Pass kinds and freeze rules. |
+| `rinkline season-passes expire` | manager | `--at` | Expire ended passes (manager). |
+| `rinkline season-passes freeze` | manager | `--id`, `--at` | Freeze a pass (manager). |
+| `rinkline season-passes list` | manager | `--status` | List passes with holders (manager). |
+| `rinkline season-passes product-add` | manager | `--name`, `--kind`, `--starts-at`, `--ends-at`, `--price-cents`, `--max-entries`, `--guest-entries` | Add a pass product (manager). |
+| `rinkline season-passes products` | viewer | `--kind`, `--status` | List pass products. |
+| `rinkline season-passes quote` | viewer | `--product-id`, `--at` | Pro-rated price at a date. |
+| `rinkline season-passes scan` | operator | `--pass-id`, `--scanned-at`, `--gate`, `--session-kind` | Record a gate scan. |
+| `rinkline season-passes scans` | manager | `--result`, `--gate` | List gate scans (manager). |
+| `rinkline season-passes sell` | operator | `--product-id`, `--holder-name`, `--holder-email`, `--sold-at` | Sell one season pass. |
+| `rinkline season-passes summary` | manager | `--from`, `--to` | Sales and scan summary (manager). |
+| `rinkline season-passes unfreeze` | manager | `--id`, `--at` | Unfreeze and extend (manager). |
 | `rinkline seating ageing` | manager | `--at`, `--days` | Old open faults (manager). |
 | `rinkline seating capacity` | viewer | — | Sellable capacity per section. |
 | `rinkline seating catalogue` | viewer | — | Fault kinds and seat rules. |
@@ -569,6 +785,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline shifts list` | operator | `--area`, `--status`, `--staff-id` | List shifts by start. |
 | `rinkline shifts no-show` | operator | `--id` | Mark a scheduled shift as no-show. |
 | `rinkline shifts swap` | manager | `--id`, `--to-staff-id` | Reassign a shift to another member. |
+| `rinkline signage add` | manager | `--code`, `--kind`, `--location`, `--material`, `--cap-height-mm`, `--viewing-distance-m`, `--area-m2-tenths` | Add a sign (manager). |
+| `rinkline signage catalogue` | viewer | — | Kinds and legibility rule. |
+| `rinkline signage inspect` | operator | `--sign-id`, `--inspected-at`, `--condition` | Inspect a sign. |
+| `rinkline signage overdue` | viewer | `--at` | Signs past inspection. |
+| `rinkline signage quote` | viewer | `--sign-id` | Replacement quote for a sign. |
+| `rinkline signage restore` | manager | `--id`, `--at` | Restore a sign (manager). |
+| `rinkline signage signs` | viewer | `--kind`, `--status` | List signs. |
+| `rinkline signage summary` | manager | `--from`, `--to` | Signage summary (manager). |
+| `rinkline solar catalogue` | viewer | — | Orientations and feed-in rate. |
+| `rinkline solar fault` | operator | `--id`, `--at` | Mark a string faulted. |
+| `rinkline solar inspect` | manager | `--string-id`, `--inspected-at`, `--inspector`, `--yield-tenths`, `--peak-sun-hours-tenths`, `--finding` | Inspect a string (manager). |
+| `rinkline solar record` | operator | `--recorded-at`, `--meter-tenths`, `--generated-tenths`, `--imported-tenths`, `--consumed-tenths`, `--exported-tenths`, `--feed-in-cents-per-kwh` | Record meter flows. |
+| `rinkline solar restore` | manager | `--id`, `--at` | Restore a string (manager). |
+| `rinkline solar string-add` | manager | `--code`, `--orientation`, `--panels`, `--capacity-kw-tenths`, `--installed-at` | Add a string (manager). |
+| `rinkline solar strings` | viewer | `--status` | List panel strings. |
+| `rinkline solar summary` | manager | `--from`, `--to` | Generation and earnings (manager). |
 | `rinkline staff add` | manager | `--name`, `--role-title`, `--hourly-wage-cents`, `--max-weekly-minutes`, `--hired-at`, `--contact-email` | Register a staff member (wage sensitive). |
 | `rinkline staff deactivate` | manager | `--id` | Deactivate a staff member. |
 | `rinkline staff hours` | manager | `--from`, `--to` | Paid minutes and pay over a window (manager). |
@@ -599,6 +831,14 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline tournaments list` | viewer | `--status`, `--league-id` | List tournaments. |
 | `rinkline tournaments record` | operator | `--id`, `--home-goals`, `--away-goals` | Record a bracket result; winner advances. |
 | `rinkline tournaments show` | viewer | `--id` | Show a bracket with team names. |
+| `rinkline turnstiles alarm` | operator | `--lane-id`, `--alarmed-at`, `--kind` | Record a lane alarm. |
+| `rinkline turnstiles catalogue` | viewer | — | Lane kinds and tolerance. |
+| `rinkline turnstiles lane-add` | manager | `--code`, `--location`, `--kind` | Add a lane (manager). |
+| `rinkline turnstiles lanes` | viewer | `--status` | List lanes. |
+| `rinkline turnstiles reconcile` | manager | `--from`, `--to`, `--admitted` | Reconcile counts (manager). |
+| `rinkline turnstiles record` | operator | `--lane-id`, `--recorded-at`, `--counter`, `--direction` | Record a counter reading. |
+| `rinkline turnstiles reset` | manager | `--lane-id`, `--reset-at`, `--counter-before`, `--reason` | Record a counter reset (manager). |
+| `rinkline turnstiles summary` | manager | `--from`, `--to` | Turnstile summary (manager). |
 | `rinkline utilities catalogue` | viewer | — | Meter kinds and units. |
 | `rinkline utilities latest` | viewer | `--kind` | Latest reading per meter. |
 | `rinkline utilities meter-add` | manager | `--code`, `--kind`, `--unit`, `--multiplier`, `--milli-cents-per-unit`, `--initial-reading`, `--installed-at` | Register a meter (manager). |
@@ -608,6 +848,17 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline utilities retire` | manager | `--id`, `--at`, `--final-reading` | Retire with a final reading (manager). |
 | `rinkline utilities summary` | manager | `--from`, `--to` | Consumption and cost (manager). |
 | `rinkline utilities void` | manager | `--id`, `--at` | Void the latest reading (manager). |
+| `rinkline vending catalogue` | viewer | — | Machine and payment kinds. |
+| `rinkline vending clear-fault` | manager | `--machine-id`, `--at` | Clear a fault (manager). |
+| `rinkline vending fault` | operator | `--machine-id`, `--fault`, `--at` | Report a machine fault. |
+| `rinkline vending low-stock` | viewer | — | Slots needing refill. |
+| `rinkline vending machine-add` | manager | `--code`, `--location`, `--kind` | Add a machine (manager). |
+| `rinkline vending machines` | viewer | `--kind`, `--status` | List machines. |
+| `rinkline vending refill` | manager | `--machine-id`, `--refilled-at`, `--cash-collected-cents`, `--slot-id`, `--units` | Refill and collect cash (manager). |
+| `rinkline vending sell` | operator | `--slot-id`, `--sold-at`, `--payment` | Sell one unit. |
+| `rinkline vending slot-add` | manager | `--machine-id`, `--slot-code`, `--product`, `--capacity`, `--quantity`, `--price-cents` | Add a slot (manager). |
+| `rinkline vending slots` | viewer | `--status` | List slots and prices. |
+| `rinkline vending summary` | manager | `--from`, `--to` | Vending revenue summary (manager). |
 | `rinkline volunteers add` | manager | `--name`, `--email`, `--duty`, `--background-check-expires-at`, `--induction-at` | Register a volunteer (manager). |
 | `rinkline volunteers assign` | operator | `--volunteer-id`, `--duty`, `--starts-at`, `--ends-at` | Assign a duty within caps. |
 | `rinkline volunteers assignments` | manager | `--duty`, `--status` | List assignments (manager). |
@@ -640,3 +891,10 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline water retire` | manager | `--id`, `--at` | Retire an outlet (manager). |
 | `rinkline water sentinels` | viewer | `--at` | Sentinel outlet results. |
 | `rinkline water summary` | manager | `--from`, `--to` | Flush totals (manager). |
+| `rinkline weather calibrate` | manager | `--id`, `--calibrated-at` | Calibrate a sensor (manager). |
+| `rinkline weather catalogue` | viewer | — | Sensor kinds and calibration. |
+| `rinkline weather latest` | viewer | — | Latest conditions. |
+| `rinkline weather record` | operator | `--sensor-id`, `--recorded-at`, `--temp-tenths-c`, `--dew-point-tenths-c`, `--humidity-pct`, `--wind-kmh-tenths`, `--rain-mm-tenths` | Record a reading. |
+| `rinkline weather sensor-add` | manager | `--code`, `--kind`, `--location`, `--calibrated-at` | Add a sensor (manager). |
+| `rinkline weather sensors` | viewer | `--status` | List sensors. |
+| `rinkline weather summary` | manager | `--from`, `--to` | Climate summary (manager). |
