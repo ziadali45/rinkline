@@ -181,3 +181,23 @@ def get_guarded(
     record = ctx.store.get(table, require_int(args, "id"))
     guard_status(record, allowed, message)
     return record
+
+
+def count_where(rows: list[Record], field: str, value: object) -> int:
+    """Rows whose field equals a value; one home for summary counts."""
+    return sum(1 for row in rows if row.get(field) == value)
+
+
+def sum_where(rows: list[Record], field: str, match_field: str, value: object) -> int:
+    """Exact integer sum over only the rows matching one field value."""
+    return sum(int(row[field]) for row in rows if row.get(match_field) == value)
+
+
+def group_totals(rows: list[Record], key_field: str, amount_field: str) -> dict[str, Record]:
+    """Count and exact total per key, for payment/category breakdowns."""
+    grouped: dict[str, Record] = {}
+    for row in rows:
+        bucket = grouped.setdefault(str(row[key_field]), {"count": 0, "total": 0})
+        bucket["count"] += 1
+        bucket["total"] += int(row[amount_field])
+    return grouped
