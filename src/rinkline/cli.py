@@ -134,6 +134,25 @@ _SLICE_NAMES = (
     "dehumidification",
     "corporate_accounts",
     "referrals",
+    # Plant, site, and people depth.
+    "brine",
+    "ice_painting",
+    "safeguarding",
+    "ev_charging",
+    "solar",
+    "battery_storage",
+    "pat_testing",
+    "asbestos",
+    "chemicals",
+    "noise",
+    "accessibility",
+    "lifts",
+    "pest_control",
+    "gritting",
+    "signage",
+    "weather",
+    "turnstiles",
+    "music_licensing",
 )
 
 
