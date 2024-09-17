@@ -24,10 +24,12 @@ from rinkline.auth import Actor
 from rinkline.command_args import (
     Args,
     by_status,
+    count_where,
     date_window,
     filters_from,
     flag_value,
     get_guarded,
+    group_totals,
     guard_status,
     horizon,
     optional,
@@ -39,6 +41,7 @@ from rinkline.command_args import (
     require_float,
     require_int,
     require_payment_cents,
+    sum_where,
     total_cents,
     window_rows,
 )
@@ -51,11 +54,13 @@ __all__ = [
     "Handler",
     "by_status",
     "cmd",
+    "count_where",
     "creator",
     "date_window",
     "filters_from",
     "flag_value",
     "get_guarded",
+    "group_totals",
     "guard_status",
     "horizon",
     "lister",
@@ -70,6 +75,7 @@ __all__ = [
     "require_int",
     "require_payment_cents",
     "shower",
+    "sum_where",
     "total_cents",
     "transitioner",
     "window_rows",
@@ -181,4 +187,22 @@ def transitioner(
         return ctx.store.transition(table, require_int(args, "id"), target, extra)
 
     handle.options = ("id", *extra_keys)  # type: ignore[attr-defined]
+    return handle
+
+
+def catalogue_of(**groups: object) -> Callable[[Context, Args], Record]:
+    """Viewer-safe catalogue handler from named constant groups.
+
+    Tuples become lists for JSON; scalars pass through unchanged.
+    The slice still names every group explicitly at the call site,
+    so what is public stays a deliberate, reviewable choice.
+    """
+
+    def handle(_ctx: Context, _args: Args) -> Record:
+        return {
+            name: list(value) if isinstance(value, tuple) else value
+            for name, value in groups.items()
+        }
+
+    handle.options = ()  # type: ignore[attr-defined]
     return handle
