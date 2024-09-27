@@ -93,9 +93,28 @@ MANAGER_GROUPS: dict[str, str] = {
     "referrals": "codes expire list qualify redeem reject summary",
     "season-passes": "expire freeze list product-add scans summary unfreeze",
     "vending": "clear-fault machine-add refill slot-add summary",
+    "accessibility": "audit close defects overdue summary",
+    "asbestos": "add due encapsulate inspect materials remove summary",
+    "battery": "dispatch summary unit-add",
+    "brine": "circuit-add leak-close summary",
+    "chemicals": "add close-spill reviews-due stock summary",
+    "ev": "charger-add clear-fault refund summary",
+    "gritting": "barn-add barns deliver summary",
+    "ice-paint": "job-add stock stock-add summary",
+    "lifts": "add defect examine remedy summary",
+    "music": "licence-add reinstate summary",
+    "noise": "close source-add summary",
+    "pat": "appliance-add appliances retire summary",
+    "pests": "close-proofing station-add stations summary treat",
+    "safeguarding": "act check-bar overdue refer report summary",
+    "signage": "add restore summary",
+    "solar": "inspect restore string-add summary",
+    "turnstiles": "lane-add reconcile reset summary",
+    "weather": "calibrate sensor-add summary",
 }
 
 
 ADMIN_GROUPS: dict[str, str] = {
     "actors": "add deactivate",
+    "safeguarding": "bar bars cases close lift-bar",
 }
