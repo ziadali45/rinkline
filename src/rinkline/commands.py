@@ -25,6 +25,7 @@ from rinkline.command_args import (
     Args,
     by_status,
     count_where,
+    counts_by,
     date_window,
     filters_from,
     flag_value,
@@ -55,8 +56,10 @@ __all__ = [
     "by_status",
     "cmd",
     "count_where",
+    "counts_by",
     "creator",
     "date_window",
+    "dated_transitioner",
     "filters_from",
     "flag_value",
     "get_guarded",
@@ -69,12 +72,14 @@ __all__ = [
     "options",
     "paid_total_cents",
     "pick",
+    "registry",
     "require",
     "require_date",
     "require_float",
     "require_int",
     "require_payment_cents",
     "shower",
+    "stamp_updater",
     "sum_where",
     "total_cents",
     "transitioner",
@@ -188,6 +193,71 @@ def transitioner(
 
     handle.options = ("id", *extra_keys)  # type: ignore[attr-defined]
     return handle
+
+
+def dated_transitioner(
+    table: str,
+    target: str,
+    *,
+    date_key: str = "at",
+    extra_keys: tuple[str, ...] = (),
+    stamp_actor: str | None = None,
+    stamp_field: str | None = None,
+) -> Callable[[Context, Args], Record]:
+    """Transition handler that first demands an explicit operator date.
+
+    Most lifecycle moves in this codebase were hand-written copies of
+    "validate ``--at``, then transition"; the date is never defaulted
+    to now, because a back-dated safety action must say so honestly.
+    ``stamp_field`` additionally writes that same explicit date into a
+    timestamp column (``closed_at`` and friends) inside the same
+    store transaction as the status change, so the two cannot split.
+    """
+
+    def handle(ctx: Context, args: Args) -> Record:
+        require_date(args, date_key)
+        extra: dict[str, Any] = dict(pick(args, extra_keys))
+        if stamp_actor is not None:
+            extra[stamp_actor] = ctx.actor.name
+        if stamp_field is not None:
+            extra[stamp_field] = args[date_key]
+        return ctx.store.transition(table, require_int(args, "id"), target, extra)
+
+    handle.options = ("id", date_key, *extra_keys)  # type: ignore[attr-defined]
+    return handle
+
+
+def stamp_updater(table: str, field: str) -> Callable[[Context, Args], Record]:
+    """Handler that rewrites one timestamp field by ``--id``.
+
+    Calibration and inspection dates follow this shape in slice after
+    slice. The new value is parsed as an explicit timestamp before
+    the store sees it, and the store re-validates inside its
+    transaction, so a malformed date changes nothing.
+    """
+
+    def handle(ctx: Context, args: Args) -> Record:
+        require_date(args, field)
+        return ctx.store.update(table, require_int(args, "id"), {field: args[field]})
+
+    handle.options = ("id", field)  # type: ignore[attr-defined]
+    return handle
+
+
+def registry(noun: str, *rows: tuple[str, str, Handler]) -> tuple[Command, ...]:
+    """A slice's command table: verb, summary, and handler per row.
+
+    The noun is written once instead of on every row, which removes
+    the copy-paste class where one row kept another slice's noun and
+    only failed later as a permission-map drift. Verbs stay explicit
+    strings (hyphens included); nothing is derived from function
+    names, so renaming a handler never silently renames a command.
+    A repeated verb is refused here, at import time.
+    """
+    verbs = [verb for verb, _summary, _handler in rows]
+    if len(verbs) != len(set(verbs)):
+        raise ValueError(f"command registry for {noun!r} repeats a verb")
+    return tuple(cmd(f"{noun} {verb}", summary, handler) for verb, summary, handler in rows)
 
 
 def catalogue_of(**groups: object) -> Callable[[Context, Args], Record]:
