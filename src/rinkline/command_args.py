@@ -193,6 +193,16 @@ def sum_where(rows: list[Record], field: str, match_field: str, value: object) -
     return sum(int(row[field]) for row in rows if row.get(match_field) == value)
 
 
+def counts_by(rows: list[Record], field: str, values: tuple[str, ...]) -> dict[str, int]:
+    """Count rows per named value, zeroes included, in declared order.
+
+    Summaries kept rebuilding ``{v: count_where(rows, f, v) for v in
+    VALUES}`` inline; the zeroes matter, because a missing key in a
+    report reads as "not measured" while an explicit zero is a fact.
+    """
+    return {value: count_where(rows, field, value) for value in values}
+
+
 def group_totals(rows: list[Record], key_field: str, amount_field: str) -> dict[str, Record]:
     """Count and exact total per key, for payment/category breakdowns."""
     grouped: dict[str, Record] = {}
