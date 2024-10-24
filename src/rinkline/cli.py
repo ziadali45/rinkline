@@ -153,6 +153,7 @@ _SLICE_NAMES = (
     "weather",
     "turnstiles",
     "music_licensing",
+    "carbon",
 )
 
 
