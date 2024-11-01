@@ -30,6 +30,7 @@ from rinkline.store_spec import (
     flag,
     money,
     ref,
+    spec,
     stamp,
     status,
     text,
@@ -48,6 +49,7 @@ __all__ = [
     "flag",
     "money",
     "ref",
+    "spec",
     "stamp",
     "status",
     "text",
@@ -63,11 +65,12 @@ class Store:
         self._depth = 0
         # One schema query for every spec, not a PRAGMA per table.
         live = all_table_columns(conn)
-        for spec in self.specs.values():
-            actual = live.get(spec.table, [])
-            if actual != spec.columns:
+        for table_spec in self.specs.values():
+            actual = live.get(table_spec.table, [])
+            if actual != table_spec.columns:
                 raise ValidationError(
-                    f"table {spec.table} columns {actual} do not match spec {spec.columns}"
+                    f"table {table_spec.table} columns {actual}"
+                    f" do not match spec {table_spec.columns}"
                 )
 
     def spec(self, table: str) -> Spec:
