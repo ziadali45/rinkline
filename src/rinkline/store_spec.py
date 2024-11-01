@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from rinkline.dates import normalise_ts
@@ -33,7 +33,7 @@ def _check_identifier(name: str, what: str) -> None:
 
 @dataclass(frozen=True)
 class Field:
-    name: str
+    name: str = ""
     kind: str = "text"
     required: bool = True
     default: Any = None
@@ -45,7 +45,11 @@ class Field:
     immutable: bool = False
 
     def __post_init__(self) -> None:
-        _check_identifier(self.name, "field")
+        # An empty name is a placeholder that ``spec()`` fills from
+        # the keyword the field was declared under; a Spec refuses
+        # placeholders, so one can never reach SQL unnamed.
+        if self.name:
+            _check_identifier(self.name, "field")
         if self.kind not in _KINDS:
             raise ValueError(f"unknown field kind {self.kind!r}")
 
@@ -70,6 +74,8 @@ class Spec:
 
     def __post_init__(self) -> None:
         _check_identifier(self.table, "table")
+        if any(not item.name for item in self.fields):
+            raise ValueError(f"table {self.table} declares an unnamed field")
         names = [item.name for item in self.fields]
         if len(names) != len(set(names)):
             raise ValueError(f"table {self.table} declares a field twice")
@@ -100,7 +106,7 @@ class Spec:
 # Field factories: the recurring shapes, declared once. Money is always
 # integer cents, references are immutable foreign keys, stamps are UTC.
 def text(
-    name: str,
+    name: str = "",
     max_length: int = 80,
     *,
     required: bool = True,
@@ -118,12 +124,12 @@ def text(
     )
 
 
-def ref(name: str, *, required: bool = True) -> Field:
+def ref(name: str = "", *, required: bool = True) -> Field:
     return Field(name, "int", required=required, immutable=True)
 
 
 def money(
-    name: str,
+    name: str = "",
     *,
     default: int | None = None,
     maximum: int = 10_000_000,
@@ -140,7 +146,7 @@ def money(
 
 
 def count(
-    name: str,
+    name: str = "",
     *,
     minimum: int = 0,
     maximum: int = 100_000,
@@ -157,7 +163,7 @@ def count(
     )
 
 
-def stamp(name: str, *, required: bool = True) -> Field:
+def stamp(name: str = "", *, required: bool = True) -> Field:
     return Field(name, "ts", required=required)
 
 
@@ -173,8 +179,50 @@ def email(name: str = "contact_email", *, required: bool = True) -> Field:
     return Field(name, required=required, max_length=120, pattern=EMAIL_PATTERN)
 
 
-def flag(name: str) -> Field:
+def flag(name: str = "") -> Field:
     return Field(name, "bool", default=0)
+
+
+def spec(
+    table: str,
+    *,
+    unique: tuple[str, ...] = (),
+    status_field: str | None = None,
+    transitions: Mapping[str, tuple[str, ...]] | None = None,
+    validate: Hook | None = None,
+    before_create: Hook | None = None,
+    before_update: Hook | None = None,
+    before_transition: TransitionHook | None = None,
+    **fields: Field,
+) -> Spec:
+    """Declare a table with each field named once, as a keyword.
+
+    ``code=text(max_length=20)`` replaces ``text("code", ...)``:
+    the column name is the keyword, so it cannot be spelled two
+    ways in one declaration, and renaming a column is one edit
+    that every reference checker can follow. Field order is the
+    declaration order, which is the migration column order the
+    store pins at startup. A field that carries a different
+    explicit name is refused rather than silently renamed; the
+    ``email()`` factory's conventional default is the one
+    placeholder allowed to yield to the keyword.
+    """
+    named: list[Field] = []
+    for name, declared in fields.items():
+        if declared.name not in ("", "contact_email", name):
+            raise ValueError(f"field declared as {name!r} but named {declared.name!r} in {table}")
+        named.append(replace(declared, name=name))
+    return Spec(
+        table=table,
+        fields=tuple(named),
+        unique=unique,
+        status_field=status_field,
+        transitions=transitions or {},
+        validate=validate,
+        before_create=before_create,
+        before_update=before_update,
+        before_transition=before_transition,
+    )
 
 
 def _coerce(spec_field: Field, value: Any) -> Any:
@@ -224,6 +272,8 @@ def _coerce(spec_field: Field, value: Any) -> Any:
     if isinstance(coerced, str):
         if spec_field.max_length is not None and len(coerced) > spec_field.max_length:
             raise ValidationError(f"{name} exceeds {spec_field.max_length} characters")
-        if spec_field.pattern and not re.fullmatch(spec_field.pattern, coerced):
+        # An optional patterned field may be left blank; a supplied
+        # value must still match the pattern exactly.
+        if spec_field.pattern and coerced and not re.fullmatch(spec_field.pattern, coerced):
             raise ValidationError(f"{name} has an invalid format: {coerced!r}")
     return coerced
