@@ -1,33 +1,43 @@
-"""Lost property: deadlines, claims, attempts, transfers, disposal.
+"""Lost property: deadlines, claims, storage bins, and donations.
 
 Rules unique to this slice:
-- How long the rink keeps an item depends on what it is: documents
-  30 days (they go to the issuer), electronics 60, everything else
-  90. The claim deadline is computed from the found date.
-- Electronics and documents are only handed over against verified
-  ID; a scarf just needs a name. Claims after the deadline are
-  refused: by then the item has been disposed of or donated.
-- Every claim attempt is recorded, including the refused ones and
-  why, so a second person claiming the same phone is visible
-  instead of anecdotal. Claimant names are personal data: attempt
-  history needs a manager, listing needs an operator.
-- Items move between the rink office, the skate desk, and storage;
-  each transfer is a row and the item's location follows it, so
-  "where is it" always has one answer with a trail behind it.
-- Search scores stored items against the words a claimant actually
-  uses: category matches weigh most, then description, then where
-  it was found. Ageing buckets stored items by days left to their
-  deadline at an explicit date, so disposal day is planned.
-- Disposal follows the category: clothing and skates are donated,
-  the rest is disposed. Sweeping lists what is past deadline at an
-  explicit date; disposing is a separate manager action so nothing
-  vanishes on a list command.
+- How long the rink keeps an item depends on what it is:
+  documents 30 days (they go to the issuer), electronics 60,
+  everything else 90. The claim deadline is computed from the
+  found date.
+- Electronics and documents are only handed over against
+  verified ID; a scarf just needs a name. Claims after the
+  deadline are refused. Every claim attempt is recorded,
+  including refused ones and why, so a second person claiming
+  the same phone is visible instead of anecdotal.
+- Items move between the rink office, the skate desk, and
+  storage; each transfer is a row and the item's location
+  follows it. Search scores stored items against the words a
+  claimant actually uses, and ageing buckets stored items by
+  days left to their deadline at an explicit date.
+- Storage bins are coded, located, and capacity-counted. A bin
+  audit stamps the explicit audit date and the counted items;
+  a bin counted at or over capacity reads full until the next
+  audit says otherwise, so "where is it" never ends at a bin
+  nobody can open because it is stuffed.
+- Donations leave in batches to a named charity: clothing,
+  skates, or mixed, an exact item count, prepared by the
+  authenticated actor, and collected against a receipt
+  reference. A batch cannot be collected twice, and the summary
+  reconciles donated items against batches.
+- Disposal follows the category and is a separate manager
+  action so nothing vanishes on a list command. Claimant names
+  and attempt history need a manager; listing needs an operator.
+- The service functions take a store and typed values; the CLI
+  handlers only parse and delegate.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from rinkline import commands
-from rinkline.dates import parse_ts
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.lostproperty_search import (
     DISPOSAL_ROUTE,
@@ -41,10 +51,11 @@ from rinkline.lostproperty_search import (
     tokens,
     transfer,
 )
-from rinkline.store import Record, Spec, Store, flag, ref, stamp, status, text
+from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
 
 ID_REQUIRED = ("electronics", "documents")
 ATTEMPT_OUTCOMES = ("accepted", "refused_id", "refused_deadline", "refused_status")
+DONATION_CATEGORIES = ("clothing", "skates", "mixed")
 
 
 def _validate_item(_store: Store, values: Record) -> None:
@@ -53,41 +64,8 @@ def _validate_item(_store: Store, values: Record) -> None:
     values["claim_deadline"] = claim_deadline(str(values["category"]), str(values["found_at"]))
 
 
-ITEM_SPEC = Spec(
-    table="lost_items",
-    fields=(
-        text("description", 300),
-        text("category", choices=tuple(KEEP_DAYS)),
-        stamp("found_at"),
-        text("found_location", 120),
-        text("finder_name"),
-        status("stored", ("stored", "claimed", "donated", "disposed")),
-        stamp("claim_deadline", required=False),
-        text("claimant_name", required=False),
-        stamp("claimed_at", required=False),
-        flag("id_verified"),
-    ),
-    transitions={"stored": ("claimed", "donated", "disposed")},
-    before_create=_validate_item,
-)
-
-
 def _validate_attempt(store: Store, values: Record) -> None:
     store.get("lost_items", int(values["item_id"]))  # must exist
-
-
-ATTEMPT_SPEC = Spec(
-    table="lost_claim_attempts",
-    fields=(
-        ref("item_id"),
-        text("claimant_name"),
-        stamp("attempted_at"),
-        flag("id_verified"),
-        text("outcome", choices=ATTEMPT_OUTCOMES),
-        text("note", 300, required=False, default=""),
-    ),
-    before_create=_validate_attempt,
-)
 
 
 def _validate_transfer(store: Store, values: Record) -> None:
@@ -99,20 +77,80 @@ def _validate_transfer(store: Store, values: Record) -> None:
         raise ValidationError("transferred_at is before the item was found")
 
 
-TRANSFER_SPEC = Spec(
-    table="lost_transfers",
-    fields=(
-        ref("item_id"),
-        text("from_location", 120),
-        text("to_location", 120),
-        stamp("transferred_at"),
-        text("transferred_by"),
-        text("reason", 300, required=False, default=""),
-    ),
+def _validate_bin(_store: Store, values: Record) -> None:
+    if int(values["capacity_items"]) < 1:
+        raise ValidationError("capacity_items must be at least 1")
+
+
+def _validate_donation(_store: Store, values: Record) -> None:
+    if int(values["item_count"]) < 1:
+        raise ValidationError("a donation batch holds at least one item")
+
+
+ITEM_SPEC = spec(
+    "lost_items",
+    description=text(max_length=300),
+    category=text(choices=tuple(KEEP_DAYS)),
+    found_at=stamp(),
+    found_location=text(max_length=120),
+    finder_name=text(),
+    status=status("stored", ("stored", "claimed", "donated", "disposed")),
+    claim_deadline=stamp(required=False),
+    claimant_name=text(required=False),
+    claimed_at=stamp(required=False),
+    id_verified=flag(),
+    transitions={"stored": ("claimed", "donated", "disposed")},
+    before_create=_validate_item,
+)
+
+ATTEMPT_SPEC = spec(
+    "lost_claim_attempts",
+    item_id=ref(),
+    claimant_name=text(),
+    attempted_at=stamp(),
+    id_verified=flag(),
+    outcome=text(choices=ATTEMPT_OUTCOMES),
+    note=text(max_length=300, required=False, default=""),
+    before_create=_validate_attempt,
+)
+
+TRANSFER_SPEC = spec(
+    "lost_transfers",
+    item_id=ref(),
+    from_location=text(max_length=120),
+    to_location=text(max_length=120),
+    transferred_at=stamp(),
+    transferred_by=text(),
+    reason=text(max_length=300, required=False, default=""),
     before_create=_validate_transfer,
 )
 
-SPECS = {spec.table: spec for spec in (ITEM_SPEC, ATTEMPT_SPEC, TRANSFER_SPEC)}
+BIN_SPEC = spec(
+    "lost_storage_bins",
+    code=text(max_length=20),
+    location=text(max_length=120),
+    capacity_items=count(minimum=1, maximum=10_000),
+    status=status("active", ("active", "full", "retired")),
+    last_audited_at=stamp(required=False),
+    unique=("code",),
+    transitions={"active": ("full", "retired"), "full": ("active", "retired")},
+    validate=_validate_bin,
+)
+
+DONATION_SPEC = spec(
+    "donation_batches",
+    charity_name=text(),
+    collected_at=stamp(),
+    item_count=count(minimum=1, maximum=10_000),
+    category=text(choices=DONATION_CATEGORIES),
+    receipt_ref=text(max_length=60, required=False),
+    status=status("prepared", ("prepared", "collected", "void")),
+    prepared_by=text(),
+    transitions={"prepared": ("collected", "void")},
+    validate=_validate_donation,
+)
+
+SPECS = {s.table: s for s in (ITEM_SPEC, ATTEMPT_SPEC, TRANSFER_SPEC, BIN_SPEC, DONATION_SPEC)}
 
 __all__ = [
     "COMMANDS",
@@ -127,6 +165,84 @@ __all__ = [
     "transfer",
 ]
 
+
+# -- service layer ---------------------------------------------------
+def audit_bin(store: Store, bin_id: int, at: datetime, items_counted: int) -> Record:
+    """Audit a storage bin; full at or over its counted capacity."""
+    if items_counted < 0:
+        raise ValidationError("items_counted must not be negative")
+    storage_bin = store.get("lost_storage_bins", bin_id)
+    if storage_bin["status"] == "retired":
+        raise ConflictError(f"bin {storage_bin['code']} is retired")
+    target = "full" if items_counted >= int(storage_bin["capacity_items"]) else "active"
+    with store.transaction():
+        if storage_bin["status"] != target:
+            store.transition("lost_storage_bins", bin_id, target)
+        updated = store.update("lost_storage_bins", bin_id, {"last_audited_at": format_ts(at)})
+    updated["items_counted"] = items_counted
+    updated["places_left"] = max(0, int(storage_bin["capacity_items"]) - items_counted)
+    return updated
+
+
+def prepare_donation(
+    store: Store,
+    charity_name: str,
+    collected_at: str,
+    item_count: int,
+    category: str,
+    prepared_by: str,
+) -> Record:
+    """Prepare a donation batch for a named charity (manager)."""
+    parse_ts(collected_at, "collected_at")
+    return store.create(
+        "donation_batches",
+        {
+            "charity_name": charity_name,
+            "collected_at": collected_at,
+            "item_count": item_count,
+            "category": category,
+            "prepared_by": prepared_by,
+        },
+    )
+
+
+def collect_donation(store: Store, batch_id: int, at: str, receipt_ref: str) -> Record:
+    """Collect a prepared batch against a receipt reference."""
+    parse_ts(at, "at")
+    batch = store.get("donation_batches", batch_id)
+    if batch["status"] != "prepared":
+        raise ConflictError(f"donation batch #{batch_id} is {batch['status']}")
+    if not receipt_ref.strip():
+        raise ValidationError("a collected batch names its receipt reference")
+    return store.transition(
+        "donation_batches", batch_id, "collected", {"receipt_ref": receipt_ref.strip()}
+    )
+
+
+def lost_summary(store: Store, at: datetime) -> Record:
+    """Stored, claimed, donated, and bin pressure at a date."""
+    items = store.list("lost_items")
+    bins = store.list("lost_storage_bins")
+    batches = store.list("donation_batches", where={"status": "collected"})
+    return {
+        "items": len(items),
+        "by_status": commands.counts_by(
+            items, "status", ("stored", "claimed", "donated", "disposed")
+        ),
+        "past_deadline_stored": sum(
+            1
+            for row in items
+            if row["status"] == "stored" and parse_ts(str(row["claim_deadline"])) < at
+        ),
+        "bins": len(bins),
+        "bins_full": commands.count_where(bins, "status", "full"),
+        "donation_batches_collected": len(batches),
+        "items_donated_in_batches": commands.total_cents(batches, "item_count"),
+        "claim_attempts": store.count("lost_claim_attempts"),
+    }
+
+
+# -- CLI layer -------------------------------------------------------
 list_items = commands.lister("lost_items", order="found_at", filters=("category", "status"))
 list_attempts = commands.lister(
     "lost_claim_attempts", order="attempted_at", int_filters=("item_id",)
@@ -136,6 +252,12 @@ report_found = commands.creator(
     "lost_items",
     ("description", "category", "found_at", "found_location"),
     stamp_actor="finder_name",
+)
+add_bin = commands.creator("lost_storage_bins", ("code", "location", "capacity_items"))
+list_bins = commands.lister("lost_storage_bins", order="code", filters=("status",))
+retire_bin = commands.transitioner("lost_storage_bins", "retired")
+list_donations = commands.lister(
+    "donation_batches", order="collected_at", filters=("category", "status")
 )
 
 
@@ -209,11 +331,7 @@ def claim(ctx: commands.Context, args: commands.Args) -> Record:
             "lost_items",
             int(item["id"]),
             "claimed",
-            {
-                "claimant_name": claimant,
-                "claimed_at": claimed_at,
-                "id_verified": id_verified,
-            },
+            {"claimant_name": claimant, "claimed_at": claimed_at, "id_verified": id_verified},
         )
     updated["attempts"] = ctx.store.count("lost_claim_attempts", {"item_id": item["id"]})
     return updated
@@ -232,15 +350,65 @@ def dispose(ctx: commands.Context, args: commands.Args) -> Record:
     return updated
 
 
-COMMANDS = (
-    commands.cmd("lost report", "Log a found item; deadline computed.", report_found),
-    commands.cmd("lost list", "List lost property (claimants are sensitive).", list_items),
-    commands.cmd("lost claim", "Hand an item to its claimant.", claim),
-    commands.cmd("lost search", "Search stored items by claimant words.", search),
-    commands.cmd("lost attempts", "Claim attempt history (manager).", list_attempts),
-    commands.cmd("lost transfer", "Move a stored item, with a trail.", transfer),
-    commands.cmd("lost transfers", "List item transfers.", list_transfers),
-    commands.cmd("lost ageing", "Stored items by days to deadline.", ageing),
-    commands.cmd("lost sweep", "Items past deadline at a date.", sweep),
-    commands.cmd("lost dispose", "Donate or dispose past-deadline items.", dispose),
+@commands.options("id", "at", "items_counted")
+def bin_audit(ctx: commands.Context, args: commands.Args) -> Record:
+    """Audit a storage bin against its capacity."""
+    return audit_bin(
+        ctx.store,
+        commands.require_int(args, "id"),
+        commands.require_date(args, "at"),
+        commands.require_int(args, "items_counted"),
+    )
+
+
+@commands.options("charity_name", "collected_at", "item_count", "category")
+def donation_add(ctx: commands.Context, args: commands.Args) -> Record:
+    """Prepare a donation batch (manager)."""
+    return prepare_donation(
+        ctx.store,
+        commands.require(args, "charity_name"),
+        commands.require(args, "collected_at"),
+        commands.require_int(args, "item_count"),
+        commands.require(args, "category"),
+        ctx.actor.name,
+    )
+
+
+@commands.options("id", "at", "receipt_ref")
+def donation_collect(ctx: commands.Context, args: commands.Args) -> Record:
+    """Collect a donation batch against a receipt (manager)."""
+    return collect_donation(
+        ctx.store,
+        commands.require_int(args, "id"),
+        commands.require(args, "at"),
+        commands.require(args, "receipt_ref"),
+    )
+
+
+@commands.options("at")
+def summary(ctx: commands.Context, args: commands.Args) -> Record:
+    """Lost property summary at an explicit date (manager)."""
+    return lost_summary(ctx.store, commands.require_date(args, "at"))
+
+
+COMMANDS = commands.registry(
+    "lost",
+    ("report", "Log a found item; deadline computed.", report_found),
+    ("list", "List lost property (claimants are sensitive).", list_items),
+    ("claim", "Hand an item to its claimant.", claim),
+    ("search", "Search stored items by claimant words.", search),
+    ("attempts", "Claim attempt history (manager).", list_attempts),
+    ("transfer", "Move a stored item, with a trail.", transfer),
+    ("transfers", "List item transfers.", list_transfers),
+    ("ageing", "Stored items by days to deadline.", ageing),
+    ("sweep", "Items past deadline at a date.", sweep),
+    ("dispose", "Donate or dispose past-deadline items.", dispose),
+    ("bin-add", "Add a storage bin (manager).", add_bin),
+    ("bins", "Storage bins.", list_bins),
+    ("bin-audit", "Audit a storage bin.", bin_audit),
+    ("bin-retire", "Retire a storage bin (manager).", retire_bin),
+    ("donation-add", "Prepare a donation batch (manager).", donation_add),
+    ("donations", "Donation batches (manager).", list_donations),
+    ("donation-collect", "Collect a donation batch (manager).", donation_collect),
+    ("summary", "Lost property summary (manager).", summary),
 )
