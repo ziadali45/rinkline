@@ -14,6 +14,8 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 
+from rinkline.migrations_core_depth import CORE_DEPTH_ROWS
+from rinkline.migrations_core_depth_late import CORE_DEPTH_LATE_ROWS
 from rinkline.migrations_depth import DEPTH_ROWS
 from rinkline.migrations_depth_late import DEPTH_LATE_ROWS
 from rinkline.migrations_extras import EXTRA_ROWS
@@ -52,6 +54,8 @@ _ROWS = (
     + PLANT_ROWS
     + SITE_ROWS
     + RENEWAL_ROWS
+    + CORE_DEPTH_ROWS
+    + CORE_DEPTH_LATE_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
