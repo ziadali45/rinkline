@@ -44,6 +44,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import creating
 
 LICENCE_KINDS = ("prs", "ppl", "both", "royalty_free")
 CAPACITY_BANDS = ((100, 12_000), (300, 24_000), (600, 42_000), (10_000, 75_000))
@@ -97,9 +98,9 @@ def _validate_licence(_store: Store, values: Record) -> None:
 def _validate_playlist(store: Store, values: Record) -> None:
     licence = store.get("music_licences", int(values["licence_id"]))
     played = parse_ts(str(values["played_at"]))
-    if played >= parse_ts(str(licence["expires_at"])) and "id" not in values:
+    if played >= parse_ts(str(licence["expires_at"])) and creating(values):
         raise ConflictError("licence is expired at the session date")
-    if licence["status"] == "suspended" and "id" not in values:
+    if licence["status"] == "suspended" and creating(values):
         raise ConflictError("amplified music is suspended pending review")
 
 
