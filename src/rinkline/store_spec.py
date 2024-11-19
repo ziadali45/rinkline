@@ -22,6 +22,22 @@ Record = dict[str, Any]
 Hook = Callable[["Store", Record], None]
 TransitionHook = Callable[["Store", Record, str], None]
 
+
+def creating(values: Record) -> bool:
+    """True when a validate hook runs for a create, not an update.
+
+    The store injects ``id`` into the merged record only on the
+    update path (see ``Store._update``), so a hook that must gate
+    creation only — a suspended licence refusing new playlists, a
+    closed loyalty account refusing new lots — asks this instead
+    of spelling the ``"id" not in values`` heuristic inline, where
+    it reads like a missing-field check rather than a lifecycle
+    rule. Updates of existing rows (voiding, expiring, settling)
+    must stay possible after the parent record closes.
+    """
+    return "id" not in values
+
+
 _KINDS = ("text", "int", "float", "bool", "ts")
 _IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 
