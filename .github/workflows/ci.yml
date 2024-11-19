@@ -25,3 +25,21 @@ jobs:
         run: uv run python scripts/duplication.py
       - name: Tests
         run: pytest
+      - name: Dependency audit
+        run: uv run --with pip-audit pip-audit
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - name: Build wheel and sdist for deploy
+        run: uv build
+      - name: Publish release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rinkline-dist
+          path: dist/
