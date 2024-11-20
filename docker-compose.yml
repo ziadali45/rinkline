@@ -1,0 +1,16 @@
+# Single-rink deployment: one CLI process, one SQLite volume.
+# Secrets come from the host environment, never from this file.
+services:
+  rinkline:
+    build: .
+    environment:
+      RINKLINE_DB: /data/rinkline.db
+      RINKLINE_TOKEN_SECRET: ${RINKLINE_TOKEN_SECRET:?set RINKLINE_TOKEN_SECRET}
+      RINKLINE_ACTOR: ${RINKLINE_ACTOR:-}
+      RINKLINE_TOKEN: ${RINKLINE_TOKEN:-}
+    volumes:
+      - rinkline-data:/data
+    command: ["system", "health"]
+
+volumes:
+  rinkline-data:
