@@ -80,3 +80,91 @@ Layout: `src/rinkline/` holds foundation modules (`errors`, `dates`,
 module per domain slice (`sheets`, `sessions`, `rentals`, `incidents`).
 Tests mirror the slices and assert each slice's unique rules exactly,
 including the failure cases.
+
+## Install
+
+Python 3.12 and [uv](https://docs.astral.sh/uv/) are the only
+requirements. `pip install -e .` creates the environment from the
+committed lockfile; the optional `sentry` extra
+(`pip install -e . --extra sentry`) enables error reporting when
+`SENTRY_DSN` is set.
+
+## Environment
+
+| Variable | Purpose |
+| --- | --- |
+| `RINKLINE_DB` | SQLite database path (created mode `0600`) |
+| `RINKLINE_ACTOR` | Default actor name for commands |
+| `RINKLINE_TOKEN` | The actor's token; never accepted as a flag |
+| `RINKLINE_TOKEN_SECRET` | Keys the stored token hashes; required |
+| `RINKLINE_ALLOW_BOOTSTRAP` | `1` only while creating the first actor |
+| `SENTRY_DSN` | Optional error reporting destination |
+
+See `.env.example` for the same list with placeholders. Real
+secrets belong in the environment or a secret manager, never in
+the repository.
+
+## Architecture
+
+The CLI dispatches `rinkline <noun> <verb>` through one registry.
+Foundation modules own the cross-cutting rules exactly once:
+`errors` (typed failures with stable exit codes), `dates` (UTC
+timestamps, naive input refused), `db` (connection, append-only
+checksum-pinned migrations), `store` (spec-driven validation,
+uniqueness, immutability, status transitions, savepoint
+transactions), `auth` (scrypt token hashes, fail-closed
+authentication, the permission map pinned against the registry in
+both directions), `commands` (argument handling and the shared
+handler shapes), and `observability` (structured logs, audit rows,
+health, Prometheus metrics).
+
+Each domain slice is one module declaring its tables as specs,
+its unique rules as validation hooks that run inside the write
+transaction, service functions over the store, and CLI handlers
+that only parse and delegate. Larger slices split at a real seam
+into a companion module (for example `parties` keeps bookings and
+guests while `parties_hosts` owns rosters, swaps, feedback, and
+follow-up calls). Money is integer cents, measurements carry
+their unit in the field name (`_grams`, `_mm`, `_tenths_c`,
+`_bps`), and every date a rule depends on is an explicit operator
+input rather than the wall clock.
+
+## API
+
+There is no HTTP API; the command registry is the interface.
+Every command prints JSON on stdout (metrics are Prometheus
+text), errors go to stderr as `error: <code>: <message>`, and
+[docs/command-reference.md](docs/command-reference.md) lists each
+command with its minimum role and options, generated from the
+live registry and pinned by a test.
+
+## Test
+
+```bash
+ruff check src tests scripts
+ruff format --check src tests scripts
+mypy
+uv run python scripts/duplication.py
+pytest
+```
+
+Tests run against a real on-disk SQLite database with one actor
+per role, assert exact units and the failure cases, and check
+that sensitive commands refuse lower roles.
+
+## Deploy
+
+The rink runs one process against one database file, so
+deployment is a wheel plus a volume: CI builds the wheel on tags
+and publishes it as a release artifact, and `docker-compose.yml`
+runs the same image with the database on a named volume. Back up
+the database file; migrations apply themselves on open and refuse
+a tampered history.
+
+## Contributing
+
+Add a slice as one module plus its migration, permission groups,
+tests, and a regenerated command reference. Keep files under 500
+lines, factor shared shapes into `commands` instead of copying
+them, never raise the duplication ceilings, and never edit a
+shipped migration — append the next version.
