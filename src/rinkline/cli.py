@@ -154,6 +154,27 @@ _SLICE_NAMES = (
     "turnstiles",
     "music_licensing",
     "carbon",
+    # Programme, people, and site depth.
+    "curling",
+    "concussion",
+    "billets",
+    "bursaries",
+    "tryouts",
+    "dryland",
+    "schools",
+    "complaints",
+    "uniforms",
+    "blades",
+    "snowpit",
+    "netting",
+    "trophies",
+    "archives",
+    "mailing",
+    "rigging",
+    "conversion",
+    "bootdrying",
+    "sleds",
+    "costumes",
 )
 
 
