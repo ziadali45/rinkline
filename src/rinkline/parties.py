@@ -1,4 +1,8 @@
-"""Party bookings: packages, hosts, guests, payments, feedback.
+"""Party bookings: packages, guests, and payments.
+
+Hosts, feedback, swaps, and follow-up calls live in
+``parties_hosts``; this module keeps the booking, the guest list,
+and the command registry that joins both halves.
 
 Rules unique to this slice:
 - Packages price per guest (basic 1500, premium 2400, deluxe 3600
@@ -31,11 +35,33 @@ Rules unique to this slice:
 from __future__ import annotations
 
 import math
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts, require_order
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.parties_hosts import (
+    HOST_SPECS,
+    confirm_host,
+    feedback_add,
+    feedback_followup,
+    feedback_position,
+    feedback_review,
+    followup_position,
+    host_add,
+    host_swap,
+    list_feedback,
+    list_followups,
+    list_hosts,
+    list_swaps,
+    party_staffing,
+    record_feedback,
+    record_followup,
+    review_feedback,
+    roster_host,
+    staffing,
+    swap_host,
+)
 from rinkline.parties_payments import PAYMENT_SPEC, balance, paid_cents, pay, recorded_payments
 from rinkline.refunds import notice_refund_cents
 from rinkline.sessions import capacity_for_area
@@ -54,7 +80,6 @@ from rinkline.store import (
     status,
     text,
 )
-from rinkline.store_spec import creating
 
 PACKAGE_CENTS_PER_GUEST = {"basic": 1_500, "premium": 2_400, "deluxe": 3_600}
 MIN_CHARGED_GUESTS = 10
@@ -62,10 +87,6 @@ MAX_GUESTS = 40
 MIN_PARTY_MINUTES = 60.0
 MAX_PARTY_MINUTES = 180.0
 DEPOSIT_FRACTION = 0.25
-HOST_ROLES = ("lead", "assistant", "skate_marshal")
-HOST_SETUP_MINUTES = 30
-MARSHAL_GUEST_THRESHOLD = 20
-FEEDBACK_FLAG_RATING = 2
 
 
 def quote_cents(package: str, guests: int) -> tuple[int, int]:
@@ -126,41 +147,6 @@ def _validate_guest(store: Store, values: Record) -> None:
             raise ConflictError(f"{values['guest_name']!r} is already on the guest list")
 
 
-def _validate_host(store: Store, values: Record) -> None:
-    booking = store.get("party_bookings", int(values["booking_id"]))
-    if creating(values) and booking["status"] in ("cancelled", "completed"):
-        raise ConflictError(f"booking #{booking['id']} is {booking['status']}")
-    starts = parse_ts(str(values["starts_at"]), "starts_at")
-    ends = parse_ts(str(values["ends_at"]), "ends_at")
-    require_order(starts, ends, "host window")
-    party_start = parse_ts(str(booking["starts_at"]))
-    party_end = parse_ts(str(booking["ends_at"]))
-    setup = timedelta(minutes=HOST_SETUP_MINUTES)
-    if starts < party_start - setup or ends > party_end + setup:
-        raise ValidationError(
-            f"host window may extend at most {HOST_SETUP_MINUTES} minutes past the party"
-        )
-    if starts > party_start or ends < party_end:
-        raise ValidationError("host window must cover the whole party")
-    for other in store.list("party_hosts", where={"booking_id": booking["id"]}):
-        same = str(other["host_name"]).lower() == str(values["host_name"]).lower()
-        if (
-            same
-            and other["status"] in ("rostered", "confirmed")
-            and other["id"] != values.get("id")
-        ):
-            raise ConflictError(f"{values['host_name']!r} is already rostered for this party")
-
-
-def _validate_feedback(store: Store, values: Record) -> None:
-    booking = store.get("party_bookings", int(values["booking_id"]))
-    if creating(values):
-        if parse_ts(str(values["submitted_at"])) < parse_ts(str(booking["ends_at"])):
-            raise ConflictError("feedback is taken after the party ends")
-        if int(values["rating"]) <= FEEDBACK_FLAG_RATING:
-            values["status"] = "flagged"
-
-
 BOOKING_SPEC = spec(
     "party_bookings",
     host_name=text(),
@@ -194,114 +180,29 @@ GUEST_SPEC = spec(
     before_create=_validate_guest,
 )
 
-HOST_SPEC = spec(
-    "party_hosts",
-    booking_id=ref(),
-    host_name=text(),
-    role=text(choices=HOST_ROLES),
-    starts_at=stamp(),
-    ends_at=stamp(),
-    status=status("rostered", ("rostered", "confirmed", "absent", "cancelled")),
-    transitions={
-        "rostered": ("confirmed", "absent", "cancelled"),
-        "confirmed": ("absent", "cancelled"),
-    },
-    validate=_validate_host,
-)
 
-FEEDBACK_SPEC = spec(
-    "party_feedback",
-    booking_id=ref(),
-    submitted_at=stamp(),
-    rating=count(minimum=1, maximum=5),
-    comment=text(max_length=1000, required=False, default=""),
-    contact_email=email(required=False),
-    status=status("recorded", ("recorded", "reviewed", "flagged")),
-    reviewed_by=text(required=False),
-    transitions={"recorded": ("reviewed", "flagged"), "flagged": ("reviewed",)},
-    validate=_validate_feedback,
-)
-
-SPECS = {s.table: s for s in (BOOKING_SPEC, PAYMENT_SPEC, GUEST_SPEC, HOST_SPEC, FEEDBACK_SPEC)}
+SPECS = {s.table: s for s in (BOOKING_SPEC, PAYMENT_SPEC, GUEST_SPEC, *HOST_SPECS)}
 
 __all__ = [
     "COMMANDS",
     "SPECS",
     "balance",
+    "followup_position",
     "paid_cents",
+    "party_staffing",
     "pay",
     "quote_cents",
+    "record_feedback",
+    "record_followup",
     "recorded_payments",
     "refund_cents",
+    "review_feedback",
+    "roster_host",
+    "swap_host",
 ]
 
 
 # -- service layer ---------------------------------------------------
-def roster_host(
-    store: Store, booking_id: int, host_name: str, role: str, starts_at: str, ends_at: str
-) -> Record:
-    """Roster a party host whose window covers the party."""
-    return store.create(
-        "party_hosts",
-        {
-            "booking_id": booking_id,
-            "host_name": host_name,
-            "role": role,
-            "starts_at": starts_at,
-            "ends_at": ends_at,
-        },
-    )
-
-
-def party_staffing(store: Store, booking_id: int) -> Record:
-    """Lead and marshal cover for a party, shortfall named."""
-    booking = store.get("party_bookings", booking_id)
-    confirmed = [
-        row
-        for row in store.list("party_hosts", where={"booking_id": booking_id})
-        if row["status"] == "confirmed"
-    ]
-    leads = commands.count_where(confirmed, "role", "lead")
-    marshals = commands.count_where(confirmed, "role", "skate_marshal")
-    marshal_needed = 1 if int(booking["guests"]) > MARSHAL_GUEST_THRESHOLD else 0
-    return {
-        "booking_id": booking_id,
-        "guests": booking["guests"],
-        "leads_confirmed": leads,
-        "marshals_required": marshal_needed,
-        "marshals_confirmed": marshals,
-        "staffed": leads >= 1 and marshals >= marshal_needed,
-    }
-
-
-def record_feedback(
-    store: Store,
-    booking_id: int,
-    submitted_at: str,
-    rating: int,
-    comment: str = "",
-    contact_email: str = "",
-) -> Record:
-    """Record party feedback; low ratings flag for manager review."""
-    parse_ts(submitted_at, "submitted_at")
-    values: Record = {
-        "booking_id": booking_id,
-        "submitted_at": submitted_at,
-        "rating": rating,
-        "comment": comment,
-    }
-    if contact_email:
-        values["contact_email"] = contact_email
-    return store.create("party_feedback", values)
-
-
-def review_feedback(store: Store, feedback_id: int, reviewer: str, at: str) -> Record:
-    """Mark feedback reviewed by a named manager at a date."""
-    parse_ts(at, "at")
-    entry = store.get("party_feedback", feedback_id)
-    if entry["status"] == "reviewed":
-        raise ConflictError(f"feedback #{feedback_id} is already reviewed")
-    return store.transition("party_feedback", feedback_id, "reviewed", {"reviewed_by": reviewer})
 
 
 def party_summary(store: Store, start: datetime, end: datetime) -> Record:
@@ -323,6 +224,24 @@ def party_summary(store: Store, start: datetime, end: datetime) -> Record:
             else None
         ),
         "feedback_flagged": commands.count_where(feedback, "status", "flagged"),
+        "host_swaps": len(
+            store.list_between(
+                "party_host_swaps",
+                "swapped_at",
+                format_ts(start),
+                format_ts(end),
+                where={"status": "recorded"},
+            )
+        ),
+        "feedback_followups": len(
+            store.list_between(
+                "party_feedback_followups",
+                "called_at",
+                format_ts(start),
+                format_ts(end),
+                where={"status": "recorded"},
+            )
+        ),
     }
 
 
@@ -335,13 +254,6 @@ add_guest = commands.creator("party_guests", ("booking_id", "guest_name", "dieta
 book = commands.creator(
     "party_bookings",
     ("host_name", "contact_email", "sheet_id", "starts_at", "ends_at", "guests", "package"),
-)
-list_hosts = commands.lister(
-    "party_hosts", order="starts_at", filters=("role", "status"), int_filters=("booking_id",)
-)
-confirm_host = commands.transitioner("party_hosts", "confirmed")
-list_feedback = commands.lister(
-    "party_feedback", order="submitted_at", filters=("status",), int_filters=("booking_id",)
 )
 
 
@@ -452,46 +364,6 @@ def complete(ctx: commands.Context, args: commands.Args) -> Record:
     return updated
 
 
-@commands.options("booking_id", "host_name", "role", "starts_at", "ends_at")
-def host_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Roster a party host."""
-    return roster_host(
-        ctx.store,
-        commands.require_int(args, "booking_id"),
-        commands.require(args, "host_name"),
-        commands.require(args, "role"),
-        commands.require(args, "starts_at"),
-        commands.require(args, "ends_at"),
-    )
-
-
-@commands.options("booking_id")
-def staffing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Host cover for a party, shortfall named."""
-    return party_staffing(ctx.store, commands.require_int(args, "booking_id"))
-
-
-@commands.options("booking_id", "submitted_at", "rating", "comment", "contact_email")
-def feedback_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record party feedback after the party ends."""
-    return record_feedback(
-        ctx.store,
-        commands.require_int(args, "booking_id"),
-        commands.require(args, "submitted_at"),
-        commands.require_int(args, "rating"),
-        args.get("comment", ""),
-        args.get("contact_email", ""),
-    )
-
-
-@commands.options("id", "at")
-def feedback_review(ctx: commands.Context, args: commands.Args) -> Record:
-    """Mark feedback reviewed (manager)."""
-    return review_feedback(
-        ctx.store, commands.require_int(args, "id"), ctx.actor.name, commands.require(args, "at")
-    )
-
-
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Party summary over a window (manager)."""
@@ -522,5 +394,10 @@ COMMANDS = commands.registry(
     ("feedback-add", "Record party feedback.", feedback_add),
     ("feedback", "Party feedback (manager).", list_feedback),
     ("feedback-review", "Mark feedback reviewed (manager).", feedback_review),
+    ("host-swap", "Swap a rostered host before the party (manager).", host_swap),
+    ("host-swaps", "Host swap register (manager).", list_swaps),
+    ("feedback-followup", "Record a follow-up call (manager).", feedback_followup),
+    ("feedback-followups", "Follow-up call register (manager).", list_followups),
+    ("feedback-position", "Follow-up position on feedback (manager).", feedback_position),
     ("summary", "Party summary over a window (manager).", summary),
 )
