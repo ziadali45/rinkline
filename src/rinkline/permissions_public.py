@@ -25,7 +25,7 @@ VIEWER_GROUPS: dict[str, str] = {
     "carbon": "catalogue factors",
     "catering": "quote",
     "certifications": "requirements",
-    "cleaning": "actions audits due latest zones",
+    "cleaning": "actions audits due latest zones deep-clean-due low-stock",
     "coaches": "available",
     "concessions": "list",
     "contractors": "catalogue",
@@ -36,14 +36,14 @@ VIEWER_GROUPS: dict[str, str] = {
     "games": "list",
     "gear": "list quote",
     "groups": "quote",
-    "ice-quality": "latest",
+    "ice-quality": "latest hardness temp-points",
     "incidents": "list",
     "keys": "catalogue",
-    "leagues": "list playoffs standings",
-    "lessons": "list show",
+    "leagues": "list playoffs standings awards",
+    "lessons": "list show badges",
     "lighting": "fittings overdue policy",
     "lockers": "occupancy quote",
-    "maintenance": "list",
+    "maintenance": "list preventive-due",
     "memberships": "plans",
     "officials": "catalogue",
     "panels": "catalogue due panels",
@@ -51,16 +51,16 @@ VIEWER_GROUPS: dict[str, str] = {
     "parties": "quote",
     "proshop": "list show",
     "refrigeration": "alerts exposure list summary",
-    "rentals": "list recommend",
-    "resurfacing": "due list show",
+    "rentals": "list recommend service-due",
+    "resurfacing": "due list show blades endorsements-expiring",
     "roof": "catalogue gutter-due urgent zones",
     "rooms": "list occupancy",
     "scoreboard": "catalogue displays playlist",
     "seating": "capacity catalogue sections",
     "security": "coverage policy",
-    "sessions": "list show",
+    "sessions": "list show waitlist",
     "sharpening": "pass-quote quote",
-    "sheets": "list show",
+    "sheets": "list show surveys",
     "shifts": "coverage",
     "system": "health",
     "teams": "list",
@@ -98,6 +98,28 @@ VIEWER_GROUPS: dict[str, str] = {
     "solar": "catalogue strings",
     "turnstiles": "catalogue lanes",
     "weather": "alerts catalogue latest sensors",
+    "curling": "catalogue quote",
+    "concussion": "catalogue",
+    "billets": "catalogue quote",
+    "bursaries": "catalogue quote",
+    "tryouts": "catalogue sessions",
+    "dryland": "catalogue slots one-rep-max",
+    "schools": "catalogue quote",
+    "complaints": "catalogue",
+    "uniforms": "catalogue quote",
+    "blades": "catalogue",
+    "snowpit": "catalogue position quote",
+    "netting": "catalogue position sections",
+    "trophies": "catalogue honours quote",
+    "archives": "catalogue",
+    "mailing": "catalogue",
+    "rigging": "catalogue points position quote",
+    "conversion": "catalogue quote",
+    "bootdrying": "catalogue position quote racks",
+    "sleds": "catalogue quote",
+    "costumes": "catalogue quote",
+    "equipment": "warranties-expiring",
+    "lost": "bins",
 }
 
 
@@ -110,15 +132,15 @@ OPERATOR_GROUPS: dict[str, str] = {
     "broadcast": "cancel finish go-live schedule",
     "camps": "cancel complete enrol pay",
     "catering": "amend book due fulfil pay",
-    "certifications": "coach-status education-compliance education-record",
-    "cleaning": "audit correct",
+    "certifications": "coach-status education-compliance education-record check-record",
+    "cleaning": "audit correct deep-clean-complete stock-use",
     "coaches": "availability-list",
     "concessions": "low-stock order orders receive refund restock sales sell",
     "contractors": "close permit",
     "dropin": "cancel check-in complete pay players register teams",
     "equipment": (
         "checkout inspect inspections inspections-due list overdue-returns return "
-        "service service-due service-history show"
+        "service service-due service-history show warranty-claim"
     ),
     "fire": "check service",
     "firstaid": "due expiring follow-up log low-stock supplies supply-restock sweep",
@@ -130,43 +152,51 @@ OPERATOR_GROUPS: dict[str, str] = {
     "giftcards": "history issue list redeem show topup transfer",
     "groups": "book check-in complete pay",
     "guests": "issue list redeem",
-    "ice-quality": "check list",
-    "incidents": "report resolve triage",
+    "ice-quality": "check list hardness-record temp-record",
+    "incidents": "report resolve triage action-add action-complete witness-add",
     "keys": "expire lost renew returned",
     "lessons": (
         "assess enrol milestone-record progress waitlist-accept waitlist-join "
-        "waitlist-list waitlist-promote withdraw"
+        "waitlist-list waitlist-promote withdraw skill-assess"
     ),
     "lighting": "test",
     "lockers": (
         "assign inspect inspections list maintenance overdue release renew "
         "transfer waitlist-accept waitlist-cancel waitlist-join waitlist-offer "
-        "waitlist-position"
+        "waitlist-position key-issue"
     ),
-    "lost": "claim list report search sweep transfer transfers",
-    "maintenance": "add assign complete start",
-    "memberships": "add check check-in freeze list reminder-convert reminder-send show visits",
+    "lost": "claim list report search sweep transfer transfers donation-add",
+    "maintenance": "add assign complete start part-fit part-return preventive-complete",
+    "memberships": (
+        "add check check-in freeze list reminder-convert reminder-send show visits card-lost"
+    ),
     "officials": "assign complete decline",
     "panels": "impact inspect",
     "parking": "enter exit permit permit-pay stays",
-    "parties": "book complete confirm guests-add guests-rsvp pay",
+    "parties": (
+        "book complete confirm feedback-add guests-add guests-rsvp host-add "
+        "host-confirm pay staffing"
+    ),
     "players": "injure list register release return",
     "proshop": "low-stock restock sell warranty",
     "refrigeration": "ack-list acknowledge record",
-    "rentals": "rent return",
-    "resurfacing": "complete overdue plan start",
+    "rentals": "rent return damage-report service-log",
+    "resurfacing": "complete overdue plan start blade-fit",
     "roof": "inspect leak",
     "rooms": "cancel check-in check-out no-show",
     "scoreboard": "aired cancel fault schedule",
     "seating": "fault",
     "security": "camera-add fault restore",
-    "sessions": "admit",
-    "sharpening": (
-        "collect list order overdue pass-buy pass-list pass-redeem pass-show queue ready show start"
+    "sessions": (
+        "admit staffing-add staffing-confirm waitlist-accept waitlist-join waitlist-promote"
     ),
-    "sheets": "resurface",
+    "sharpening": (
+        "collect list order overdue pass-buy pass-list pass-redeem pass-show queue "
+        "ready show start measure rework-complete rework-report"
+    ),
+    "sheets": "resurface edge-log edge-work survey-add",
     "shifts": "add clock-in clock-out list no-show",
-    "staff": "timeoff-cancel timeoff-request",
+    "staff": "timeoff-cancel timeoff-request appraisal-acknowledge",
     "teams": "roster",
     "tickets": "cancel check-in order pay",
     "tournaments": "record",
@@ -201,4 +231,12 @@ OPERATOR_GROUPS: dict[str, str] = {
     "turnstiles": "alarm record",
     "weather": "alert-ack record",
     "carbon": "record",
+    "curling": "nip pebble",
+    "dryland": "book complete",
+    "snowpit": "drain-check dump",
+    "netting": "inspect repair",
+    "archives": "reading",
+    "rigging": "hang strike",
+    "conversion": "check refreeze",
+    "bootdrying": "cycle cycle-complete disinfect",
 }
