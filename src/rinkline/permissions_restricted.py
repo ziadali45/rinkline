@@ -23,14 +23,21 @@ MANAGER_GROUPS: dict[str, str] = {
     "catering": "cancel list show summary",
     "certifications": (
         "education-list education-reject education-summary education-verify "
-        "expire expiring list record reinstate revoke show suspend verify"
+        "expire expiring list record reinstate revoke show suspend verify audit "
+        "checks document-add document-reject documents"
     ),
-    "cleaning": "summary zone-add zone-retire",
+    "cleaning": (
+        "consumable-add consumables deep-clean-add deep-clean-cancel deep-cleans "
+        "stock-restock summary zone-add zone-retire"
+    ),
     "coaches": "add availability-add list",
     "concessions": "add order-cancel summary supplier-add suppliers write-off",
     "contractors": "add expiring list on-site permits revoke status summary",
     "dropin": "add summary",
-    "equipment": "add inspection-clear inspection-summary retire summary",
+    "equipment": (
+        "add inspection-clear inspection-summary retire summary disposals dispose "
+        "warranties warranty-add"
+    ),
     "fire": "add clear retire summary",
     "firstaid": "logs show summary supply-add supply-retire",
     "fittings": "summary",
@@ -41,39 +48,63 @@ MANAGER_GROUPS: dict[str, str] = {
     "giftcards": "expire expiring freeze liability unfreeze void",
     "groups": "cancel list show summary",
     "guests": "expire void",
-    "ice-quality": "summary",
-    "incidents": "escalate",
+    "ice-quality": "summary surface-summary",
+    "incidents": (
+        "escalate action-cancel action-verify actions actions-overdue summary "
+        "witness-verify witness-withdraw witnesses"
+    ),
     "keys": "deactivate expiring holders issue list show summary",
-    "leagues": "add",
-    "lessons": "add cancel milestone-verify",
+    "leagues": "add award-add award-revoke",
+    "lessons": (
+        "add cancel milestone-verify badge-award badge-revoke progression-summary skill-assessments"
+    ),
     "lighting": "defects fitting-add replacement-plan retire summary",
-    "lockers": "add retire return-to-service transfers waitlist waitlist-expire",
-    "lost": "ageing attempts dispose",
-    "maintenance": "cancel overdue",
+    "lockers": (
+        "add retire return-to-service transfers waitlist waitlist-expire audit-add "
+        "audit-clear audits key-replace key-waive keys summary"
+    ),
+    "lost": (
+        "ageing attempts dispose bin-add bin-audit bin-retire donation-collect donations summary"
+    ),
+    "maintenance": (
+        "cancel overdue part-add parts preventive preventive-add preventive-pause "
+        "preventive-resume summary"
+    ),
     "memberships": (
         "cancel expiring reminder-expire reminder-summary reminders reminders-due "
-        "renew renewals usage void-visit"
+        "renew renewals usage void-visit card-issue card-replace cards summary transfer transfers"
     ),
     "officials": "add assignments expiring fees list pay show status summary",
     "panels": "panel-add replacement-plan return summary",
     "parking": "permit-cancel permits summary",
-    "parties": "amend-guests balance cancel guests-list list payments show",
+    "parties": (
+        "amend-guests balance cancel feedback-followup feedback-followups "
+        "feedback-position guests-list host-swap host-swaps list payments show "
+        "feedback feedback-review hosts summary"
+    ),
     "payroll": "add-line create finalise lines list pay quote show summary void-line",
     "proshop": "add price refund retire sales summary",
     "refrigeration": "cost efficiency forecast resolve-alert",
-    "rentals": "add-pair retire",
-    "resurfacing": "assign cancel summary sweep-missed",
+    "rentals": "add-pair retire damage-settle damage-waive damages service-history summary",
+    "resurfacing": (
+        "assign cancel summary sweep-missed blade-passes endorse endorsement-check "
+        "endorsement-reinstate endorsement-suspend endorsements"
+    ),
     "roof": "leaks make-safe repair summary zone-add",
     "rooms": "add allocate allocations status summary",
     "scoreboard": "display-add restore summary",
     "seating": "ageing faults repair section-add section-status summary write-off",
     "security": "approve cameras disclose purge-due refuse request requests show summary",
-    "sessions": "add cancel refund",
-    "sharpening": "cancel pass-expire pass-refund pass-summary revenue",
-    "sheets": "add close reopen",
+    "sessions": "add cancel refund staffing staffing-list summary",
+    "sharpening": (
+        "cancel measurements pass-expire pass-refund pass-summary quality-summary revenue reworks"
+    ),
+    "sheets": "add close reopen thickness-summary",
     "shifts": "cancel swap",
     "staff": (
-        "add deactivate hours list show timeoff-approve timeoff-balance timeoff-deny timeoff-list"
+        "add deactivate hours list show timeoff-approve timeoff-balance timeoff-deny "
+        "timeoff-list appraisal-add appraisal-dispute appraisals reviews-due summary "
+        "warning-add warning-overturn warnings"
     ),
     "system": "metrics",
     "teams": "add withdraw",
@@ -115,6 +146,41 @@ MANAGER_GROUPS: dict[str, str] = {
         "alert-add alert-close calibrate calibration-due forecast-accuracy "
         "forecast-add sensor-add summary"
     ),
+    "curling": "nips pebble-runs set stone-add stone-repair stones summary",
+    "concussion": "assess assessments clear clearances position show stage stages summary",
+    "billets": (
+        "end families family family-add family-approve pay payments place placements summary"
+    ),
+    "bursaries": "applications apply award awards pay payments position refuse summary",
+    "tryouts": (
+        "evaluate evaluations expire offer offers ranking respond session-add session-close summary"
+    ),
+    "dryland": "block-add blocks progress summary test-record tests",
+    "schools": (
+        "book cancel complete feedback feedback-add position summary transport "
+        "transport-book visits"
+    ),
+    "complaints": (
+        "ack investigate investigations list overdue record resolutions resolve show summary"
+    ),
+    "uniforms": "issue issues position return returns stock stock-add summary",
+    "blades": "add fit fittings list overdue position remove retire sharpen sharpenings summary",
+    "snowpit": "clear clearings drain-checks loads summary",
+    "netting": "inspections repairs section-add summary",
+    "trophies": "add custody lend list return summary winner-add winners",
+    "archives": "item-add items lend loans position readings return scan scans summary",
+    "mailing": (
+        "campaign campaigns list-add list-pause lists position subscribe subscribers "
+        "summary unsubscribe"
+    ),
+    "rigging": "inspect inspections loads point-add summary",
+    "conversion": (
+        "checks complete cover list plan position refreeze-begin refreezes summary uncover"
+    ),
+    "bootdrying": "cycles disinfections rack-add summary",
+    "sleds": "add fit fittings inspect inspections list position return summary",
+    "costumes": "add alter alterations clean cleanings hire hires list return summary",
+    "players": "check suspend suspension-overturn suspension-serve suspensions",
 }
 
 
