@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -233,18 +233,18 @@ def return_item(store: Store, loan_id: int, returned_at: str) -> Record:
 
 def archives_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Items, scans, breaches, and loans over a window (manager)."""
-    scans = store.list_between(
+    scans = store.between(
         "archive_scans",
         "scanned_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    readings = store.list_between(
+    readings = store.between(
         "archive_storage_readings",
         "read_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     items = store.list("archive_items")
@@ -300,40 +300,23 @@ list_loans = commands.lister(
 )
 
 
-@commands.options("item_id")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Digitisation position of one item (manager)."""
-    return digitisation_position(ctx.store, commands.require_int(args, "item_id"))
+position = commands.delegate(digitisation_position, "item_id:int")
 
 
-@commands.options("item_id", "borrower", "exhibition", "taken_at", "return_due_at")
-def lend(ctx: commands.Context, args: commands.Args) -> Record:
-    """Lend an item to an exhibition (manager)."""
-    return lend_item(
-        ctx.store,
-        commands.require_int(args, "item_id"),
-        commands.require(args, "borrower"),
-        commands.require(args, "exhibition"),
-        commands.require(args, "taken_at"),
-        commands.require(args, "return_due_at"),
-    )
+lend = commands.delegate(
+    lend_item,
+    "item_id:int",
+    "borrower",
+    "exhibition",
+    "taken_at",
+    "return_due_at",
+)
 
 
-@commands.options("loan_id", "returned_at")
-def return_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """Return a loaned archive item (manager)."""
-    return return_item(
-        ctx.store,
-        commands.require_int(args, "loan_id"),
-        commands.require(args, "returned_at"),
-    )
+return_cmd = commands.delegate(return_item, "loan_id:int", "returned_at")
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Archive summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return archives_summary(ctx.store, start, end)
+summary = commands.delegate(archives_summary, "window")
 
 
 COMMANDS = commands.registry(
