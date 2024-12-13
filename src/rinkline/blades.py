@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -230,14 +230,14 @@ def overdue_blades(store: Store) -> list[Record]:
 
 def blades_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Fittings and sharpenings over a window (manager)."""
-    sharpenings = store.list_between(
+    sharpenings = store.between(
         "blade_sharpenings",
         "sharpened_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    fittings = store.list_between("blade_fittings", "fitted_at", format_ts(start), format_ts(end))
+    fittings = store.between("blade_fittings", "fitted_at", start, end)
     return {
         "blades_available": store.count("resurfacer_blades", {"status": "available"}),
         "blades_fitted": store.count("resurfacer_blades", {"status": "fitted"}),
@@ -276,46 +276,19 @@ sharpen = commands.creator(
 )
 
 
-@commands.options("blade_id", "machine", "fitted_at")
-def fit(ctx: commands.Context, args: commands.Args) -> Record:
-    """Fit a blade to a machine (manager)."""
-    return fit_blade(
-        ctx.store,
-        commands.require_int(args, "blade_id"),
-        commands.require(args, "machine"),
-        commands.require(args, "fitted_at"),
-        ctx.actor.name,
-    )
+fit = commands.delegate(fit_blade, "blade_id:int", "machine", "fitted_at", "@actor")
 
 
-@commands.options("fitting_id", "removed_at", "hours_worked")
-def remove(ctx: commands.Context, args: commands.Args) -> Record:
-    """Remove a blade with its worked hours (manager)."""
-    return remove_blade(
-        ctx.store,
-        commands.require_int(args, "fitting_id"),
-        commands.require(args, "removed_at"),
-        commands.require_int(args, "hours_worked"),
-    )
+remove = commands.delegate(remove_blade, "fitting_id:int", "removed_at", "hours_worked:int")
 
 
-@commands.options("blade_id")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Depth and cost position of one blade (manager)."""
-    return blade_position(ctx.store, commands.require_int(args, "blade_id"))
+position = commands.delegate(blade_position, "blade_id:int")
 
 
-@commands.options()
-def overdue(ctx: commands.Context, _args: commands.Args) -> list[Record]:
-    """Fitted blades past their sharpening hours (manager)."""
-    return overdue_blades(ctx.store)
+overdue = commands.delegate(overdue_blades)
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Blade summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return blades_summary(ctx.store, start, end)
+summary = commands.delegate(blades_summary, "window")
 
 
 COMMANDS = commands.registry(
