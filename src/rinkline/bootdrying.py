@@ -160,9 +160,7 @@ def rack_position(store: Store, rack_id: int, at: datetime) -> Record:
 
 def bootdrying_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Cycles, pairs, and energy over a window (manager)."""
-    cycles = store.list_between(
-        "boot_drying_cycles", "started_at", format_ts(start), format_ts(end)
-    )
+    cycles = store.between("boot_drying_cycles", "started_at", start, end)
     complete = [row for row in cycles if row["status"] == "complete"]
     pairs = commands.total_cents(complete, "pairs")
     energy = commands.total_cents(complete, "energy_wh")
@@ -201,26 +199,10 @@ list_disinfections = commands.lister(
 )
 
 
-@commands.options("rack_id", "at")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Position of one drying rack at a date."""
-    return rack_position(
-        ctx.store,
-        commands.require_int(args, "rack_id"),
-        commands.require_date(args, "at"),
-    )
+position = commands.delegate(rack_position, "rack_id:int", "at:date")
 
 
-@commands.options("rack_id", "disinfected_at", "chemical")
-def disinfect(ctx: commands.Context, args: commands.Args) -> Record:
-    """Disinfect a rack and re-date it."""
-    return disinfect_rack(
-        ctx.store,
-        commands.require_int(args, "rack_id"),
-        commands.require(args, "disinfected_at"),
-        commands.require(args, "chemical"),
-        ctx.actor.name,
-    )
+disinfect = commands.delegate(disinfect_rack, "rack_id:int", "disinfected_at", "chemical", "@actor")
 
 
 @commands.options("pairs", "wh_per_pair")
@@ -235,11 +217,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Boot drying summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return bootdrying_summary(ctx.store, start, end)
+summary = commands.delegate(bootdrying_summary, "window")
 
 
 COMMANDS = commands.registry(
