@@ -291,38 +291,29 @@ def requirements(_ctx: commands.Context, _args: commands.Args) -> list[Record]:
     ]
 
 
-@commands.options("certificate_id", "document_kind", "reference", "received_at", "notes")
-def document_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """File certificate evidence (manager)."""
-    return file_document(
-        ctx.store,
-        commands.require_int(args, "certificate_id"),
-        commands.require(args, "document_kind"),
-        commands.require(args, "reference"),
-        commands.require(args, "received_at"),
-        ctx.actor.name,
-        args.get("notes", ""),
-    )
+document_add = commands.delegate(
+    file_document,
+    "certificate_id:int",
+    "document_kind",
+    "reference",
+    "received_at",
+    "@actor",
+    "notes?",
+)
 
 
-@commands.options("certificate_id", "checked_at", "method", "outcome", "notes")
-def check_record(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record an issuer verification check (manager)."""
-    return record_check(
-        ctx.store,
-        commands.require_int(args, "certificate_id"),
-        commands.require(args, "checked_at"),
-        ctx.actor.name,
-        commands.require(args, "method"),
-        commands.require(args, "outcome"),
-        args.get("notes", ""),
-    )
+check_record = commands.delegate(
+    record_check,
+    "certificate_id:int",
+    "checked_at",
+    "@actor",
+    "method",
+    "outcome",
+    "notes?",
+)
 
 
-@commands.options()
-def audit(ctx: commands.Context, _args: commands.Args) -> Record:
-    """Evidence audit for verified certificates (manager)."""
-    return evidence_audit(ctx.store)
+audit = commands.delegate(evidence_audit)
 
 
 COMMANDS = commands.registry(
