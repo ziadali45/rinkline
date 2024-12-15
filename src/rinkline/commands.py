@@ -60,6 +60,7 @@ __all__ = [
     "creator",
     "date_window",
     "dated_transitioner",
+    "delegate",
     "filters_from",
     "flag_value",
     "get_guarded",
@@ -241,6 +242,134 @@ def stamp_updater(table: str, field: str) -> Callable[[Context, Args], Record]:
         return ctx.store.update(table, require_int(args, "id"), {field: args[field]})
 
     handle.options = ("id", field)  # type: ignore[attr-defined]
+    return handle
+
+
+def _delegate_options(specs: tuple[str, ...]) -> tuple[str, ...]:
+    """Option names a delegate spec list reads, in spec order."""
+    names: list[str] = []
+    for spec in specs:
+        if spec in ("@actor", "@role"):
+            continue  # attribution comes from authentication, not argv
+        if spec == "window":
+            names.extend(("from", "to"))
+        elif spec == "payment":
+            names.extend(("amount_cents", "at"))
+        else:
+            names.append(spec.split(":")[0].split("?")[0].split("=")[0])
+    if len(names) != len(set(names)):
+        raise ValueError(f"delegate specs repeat an option: {specs!r}")
+    return tuple(names)
+
+
+def _delegate_values(ctx: Context, args: Args, specs: tuple[str, ...]) -> list[Any]:
+    """Convert argv to service arguments, one explicit spec at a time.
+
+    Spec grammar, deliberately small and fail-closed: ``name`` is a
+    required string, ``name:int`` / ``name:float`` / ``name:date`` /
+    ``name:flag`` convert strictly, ``name?default`` is an optional
+    string, ``name:int?`` an optional integer or ``None``,
+    ``name:datestr`` a validated date passed as its raw text (for
+    services that store the operator spelling), ``name:int=0`` an optional integer with its default
+    written out, ``@actor`` / ``@role`` come from the authenticated
+    actor (never argv, so attribution cannot be spoofed), ``window``
+    expands to the validated ``--from``/``--to`` datetimes, and
+    ``payment`` is a positive ``--amount-cents`` with its explicit
+    ``--at`` date. Anything else is a config error at import time
+    via :func:`delegate`, not a silent pass-through at runtime.
+    """
+    values: list[Any] = []
+    for spec in specs:
+        if spec == "@actor":
+            values.append(ctx.actor.name)
+        elif spec == "@role":
+            values.append(ctx.actor.role)
+        elif spec == "window":
+            values.extend(date_window(args))
+        elif spec == "payment":
+            values.append(require_payment_cents(args))
+        elif spec.endswith(":int?"):
+            name = spec[: -len(":int?")]
+            values.append(require_int(args, name) if name in args else None)
+        elif spec.endswith(":datestr?"):
+            name = spec[: -len(":datestr?")]
+            if args.get(name):
+                require_date(args, name)
+                values.append(args[name])
+            else:
+                values.append(None)
+        elif spec.endswith(":flag=true"):
+            values.append(flag_value(args, spec[: -len(":flag=true")], default=True))
+        elif "?" in spec:
+            name, default = spec.split("?", 1)
+            values.append(optional(args, name, default))
+        elif "=" in spec:
+            name_kind, default = spec.split("=", 1)
+            name, _, kind = name_kind.partition(":")
+            if kind == "int":
+                values.append(optional_int(args, name, int(default)))
+            elif kind == "float":
+                values.append(require_float(args, name) if name in args else float(default))
+            else:
+                raise ValueError(f"delegate spec {spec!r} has no optional kind")
+        else:
+            name, _, kind = spec.partition(":")
+            if kind == "":
+                values.append(require(args, name))
+            elif kind == "int":
+                values.append(require_int(args, name))
+            elif kind == "float":
+                values.append(require_float(args, name))
+            elif kind == "date":
+                values.append(require_date(args, name))
+            elif kind == "datestr":
+                require_date(args, name)
+                values.append(args[name])
+            elif kind == "flag":
+                values.append(flag_value(args, name))
+            else:
+                raise ValueError(f"unknown delegate spec {spec!r}")
+    return values
+
+
+def delegate(service: Callable[..., Any], *specs: str) -> Callable[[Context, Args], Any]:
+    """Handler that only converts argv and calls ``service(store, ...)``.
+
+    Most slice handlers were the same nine lines: pull each option
+    through ``require``/``require_int``/``require_date``, pass the
+    actor name, return the service result. That conversion now
+    lives here once; the slice still names the service and every
+    argument spec explicitly at the call site, in service order,
+    so what a command reads stays reviewable and the documented
+    options are derived from the same specs that parse them.
+    Handlers with a real branch keep writing a plain function.
+    """
+    options = _delegate_options(specs)
+    # Validate the grammar now, at import time, not on first call:
+    # a malformed spec is a config error in the slice, and the CLI
+    # must refuse to start rather than fail one command later.
+    for spec in specs:
+        if spec in ("@actor", "@role", "window", "payment"):
+            continue
+        name = spec.split(":")[0].split("?")[0].split("=")[0]
+        kind = spec.partition(":")[2].split("=")[0]
+        if not name or kind not in (
+            "",
+            "int",
+            "int?",
+            "float",
+            "date",
+            "datestr",
+            "datestr?",
+            "flag",
+            "flag=true",
+        ):
+            raise ValueError(f"unknown delegate spec {spec!r}")
+
+    def handle(ctx: Context, args: Args) -> Any:
+        return service(ctx.store, *_delegate_values(ctx, args, specs))
+
+    handle.options = options  # type: ignore[attr-defined]
     return handle
 
 
