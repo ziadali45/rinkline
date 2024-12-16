@@ -229,12 +229,12 @@ def overdue_complaints(store: Store, at: datetime) -> list[Record]:
 
 def complaints_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Complaint volume, outcomes, and compensation (manager)."""
-    received = store.list_between("complaints", "received_at", format_ts(start), format_ts(end))
-    resolutions = store.list_between(
+    received = store.between("complaints", "received_at", start, end)
+    resolutions = store.between(
         "complaint_resolutions",
         "resolved_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     return {
@@ -279,55 +279,33 @@ list_resolutions = commands.lister(
 )
 
 
-@commands.options("id", "acknowledged_at")
-def ack(ctx: commands.Context, args: commands.Args) -> Record:
-    """Acknowledge a complaint against its clock (manager)."""
-    return acknowledge(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require(args, "acknowledged_at"),
-    )
+ack = commands.delegate(acknowledge, "id:int", "acknowledged_at")
 
 
-@commands.options("complaint_id", "investigator_name", "line_manager_name", "started_at")
-def investigate_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """Open an investigation (manager)."""
-    return investigate(
-        ctx.store,
-        commands.require_int(args, "complaint_id"),
-        commands.require(args, "investigator_name"),
-        args.get("line_manager_name", ""),
-        commands.require(args, "started_at"),
-    )
-
-
-@commands.options(
-    "complaint_id", "resolved_at", "outcome", "compensation_cents", "complainant_told_at"
+investigate_cmd = commands.delegate(
+    investigate,
+    "complaint_id:int",
+    "investigator_name",
+    "line_manager_name?",
+    "started_at",
 )
-def resolve_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """Resolve and close a complaint (manager)."""
-    return resolve(
-        ctx.store,
-        commands.require_int(args, "complaint_id"),
-        commands.require(args, "resolved_at"),
-        commands.require(args, "outcome"),
-        commands.optional_int(args, "compensation_cents", 0),
-        commands.require(args, "complainant_told_at"),
-        ctx.actor.name,
-    )
 
 
-@commands.options("at")
-def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Complaints past their response deadline (manager)."""
-    return overdue_complaints(ctx.store, commands.require_date(args, "at"))
+resolve_cmd = commands.delegate(
+    resolve,
+    "complaint_id:int",
+    "resolved_at",
+    "outcome",
+    "compensation_cents:int=0",
+    "complainant_told_at",
+    "@actor",
+)
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Complaint summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return complaints_summary(ctx.store, start, end)
+overdue = commands.delegate(overdue_complaints, "at:date")
+
+
+summary = commands.delegate(complaints_summary, "window")
 
 
 COMMANDS = commands.registry(
