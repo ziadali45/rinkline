@@ -308,52 +308,32 @@ def _enrich_item(_ctx: commands.Context, item: Record) -> None:
 show_item = commands.shower("equipment_items", enrich=_enrich_item)
 
 
-@commands.options(
-    "equipment_id", "supplier", "starts_at", "expires_at", "coverage", "claim_limit_cents"
+warranty_add = commands.delegate(
+    add_warranty,
+    "equipment_id:int",
+    "supplier",
+    "starts_at",
+    "expires_at",
+    "coverage",
+    "claim_limit_cents:int",
 )
-def warranty_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a warranty (manager)."""
-    return add_warranty(
-        ctx.store,
-        commands.require_int(args, "equipment_id"),
-        commands.require(args, "supplier"),
-        commands.require(args, "starts_at"),
-        commands.require(args, "expires_at"),
-        commands.require(args, "coverage"),
-        commands.require_int(args, "claim_limit_cents"),
-    )
 
 
-@commands.options("id", "at")
-def warranty_claim(ctx: commands.Context, args: commands.Args) -> Record:
-    """Claim a warranty inside its window (manager)."""
-    return claim_warranty(
-        ctx.store, commands.require_int(args, "id"), commands.require_date(args, "at")
-    )
+warranty_claim = commands.delegate(claim_warranty, "id:int", "at:date")
 
 
-@commands.options("at", "within_days")
-def warranties_expiring_cmd(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Warranties expiring inside a horizon (manager)."""
-    return warranties_expiring(
-        ctx.store,
-        commands.require_date(args, "at"),
-        commands.optional_int(args, "within_days", 30),
-    )
+warranties_expiring_cmd = commands.delegate(warranties_expiring, "at:date", "within_days:int=30")
 
 
-@commands.options("equipment_id", "disposed_at", "method", "proceeds_cents", "buyer_name")
-def dispose(ctx: commands.Context, args: commands.Args) -> Record:
-    """Dispose of an asset; it retires with the record (manager)."""
-    return dispose_asset(
-        ctx.store,
-        commands.require_int(args, "equipment_id"),
-        commands.require(args, "disposed_at"),
-        commands.require(args, "method"),
-        commands.optional_int(args, "proceeds_cents", 0),
-        ctx.actor.name,
-        args.get("buyer_name", ""),
-    )
+dispose = commands.delegate(
+    dispose_asset,
+    "equipment_id:int",
+    "disposed_at",
+    "method",
+    "proceeds_cents:int=0",
+    "@actor",
+    "buyer_name?",
+)
 
 
 COMMANDS = commands.registry(
