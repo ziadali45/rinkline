@@ -22,7 +22,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -237,19 +237,19 @@ def clean_costume(
 
 def costumes_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Hires, alterations, and cleaning over a window (manager)."""
-    hires = store.list_between("costume_hires", "starts_at", format_ts(start), format_ts(end))
-    alterations = store.list_between(
+    hires = store.between("costume_hires", "starts_at", start, end)
+    alterations = store.between(
         "costume_alterations",
         "altered_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    cleanings = store.list_between(
+    cleanings = store.between(
         "costume_cleanings",
         "cleaned_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     return {
@@ -308,40 +308,26 @@ list_cleanings = commands.lister(
 )
 
 
-@commands.options("costume_id", "skater_name", "starts_at", "ends_at", "condition_out")
-def hire(ctx: commands.Context, args: commands.Args) -> Record:
-    """Hire a costume (manager)."""
-    return hire_costume(
-        ctx.store,
-        commands.require_int(args, "costume_id"),
-        commands.require(args, "skater_name"),
-        commands.require(args, "starts_at"),
-        commands.require(args, "ends_at"),
-        commands.require(args, "condition_out"),
-    )
+hire = commands.delegate(
+    hire_costume,
+    "costume_id:int",
+    "skater_name",
+    "starts_at",
+    "ends_at",
+    "condition_out",
+)
 
 
-@commands.options("hire_id", "returned_at", "condition_in")
-def return_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """Return a hired costume (manager)."""
-    return return_costume(
-        ctx.store,
-        commands.require_int(args, "hire_id"),
-        commands.require(args, "returned_at"),
-        commands.require(args, "condition_in"),
-    )
+return_cmd = commands.delegate(return_costume, "hire_id:int", "returned_at", "condition_in")
 
 
-@commands.options("costume_id", "cleaned_at", "method", "cost_cents")
-def clean(ctx: commands.Context, args: commands.Args) -> Record:
-    """Clean a costume back to the rail (manager)."""
-    return clean_costume(
-        ctx.store,
-        commands.require_int(args, "costume_id"),
-        commands.require(args, "cleaned_at"),
-        commands.require(args, "method"),
-        commands.optional_int(args, "cost_cents", 0),
-    )
+clean = commands.delegate(
+    clean_costume,
+    "costume_id:int",
+    "cleaned_at",
+    "method",
+    "cost_cents:int=0",
+)
 
 
 @commands.options("seam_cm")
@@ -350,11 +336,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     return {"seam_cm": seam, "alteration_cents": alteration_cents(seam)}
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Costume summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return costumes_summary(ctx.store, start, end)
+summary = commands.delegate(costumes_summary, "window")
 
 
 COMMANDS = commands.registry(
