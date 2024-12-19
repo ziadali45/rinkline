@@ -24,7 +24,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.sheets import sheet_area_m2
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
@@ -196,18 +196,18 @@ def prepare_sheet(
 
 def curling_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Preparation work over a window (manager)."""
-    pebble = store.list_between(
+    pebble = store.between(
         "curling_pebble_runs",
         "pebbled_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    nips = store.list_between(
+    nips = store.between(
         "curling_nipper_passes",
         "nipped_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     return {
@@ -243,46 +243,30 @@ list_pebble = commands.lister("curling_pebble_runs", order="pebbled_at", filters
 list_nips = commands.lister("curling_nipper_passes", order="nipped_at")
 
 
-@commands.options("set_code")
-def set_show(ctx: commands.Context, args: commands.Args) -> Record:
-    """Match readiness of one stone set (manager: valuations)."""
-    return set_position(ctx.store, commands.require(args, "set_code"))
+set_show = commands.delegate(set_position, "set_code")
 
 
-@commands.options("sheet_id", "pebbled_at", "prepared_by", "purpose", "water_temp_tenths_c")
-def pebble(ctx: commands.Context, args: commands.Args) -> Record:
-    """Pebble a sheet; water volume is computed, not typed."""
-    return prepare_sheet(
-        ctx.store,
-        commands.require_int(args, "sheet_id"),
-        commands.require(args, "pebbled_at"),
-        commands.require(args, "prepared_by"),
-        commands.require(args, "purpose"),
-        commands.require_int(args, "water_temp_tenths_c"),
-    )
-
-
-@commands.options(
-    "sheet_id",
-    "pebble_run_id",
-    "nipped_at",
-    "operator_name",
-    "duration_seconds",
-    "blade_depth_tenths_mm",
+pebble = commands.delegate(
+    prepare_sheet,
+    "sheet_id:int",
+    "pebbled_at",
+    "prepared_by",
+    "purpose",
+    "water_temp_tenths_c:int",
 )
-def nip(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a nipper pass linked to its pebble run."""
-    return ctx.store.create(
-        "curling_nipper_passes",
-        {
-            "sheet_id": commands.require_int(args, "sheet_id"),
-            "pebble_run_id": commands.require_int(args, "pebble_run_id"),
-            "nipped_at": commands.require(args, "nipped_at"),
-            "operator_name": commands.require(args, "operator_name"),
-            "duration_seconds": commands.require_int(args, "duration_seconds"),
-            "blade_depth_tenths_mm": commands.require_int(args, "blade_depth_tenths_mm"),
-        },
-    )
+
+
+nip = commands.creator(
+    "curling_nipper_passes",
+    (
+        "sheet_id",
+        "pebble_run_id",
+        "nipped_at",
+        "operator_name",
+        "duration_seconds",
+        "blade_depth_tenths_mm",
+    ),
+)
 
 
 @commands.options("area_m2")
@@ -291,11 +275,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     return {"area_m2": area, "pebble_water_ml": pebble_water_ml(area)}
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Curling preparation summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return curling_summary(ctx.store, start, end)
+summary = commands.delegate(curling_summary, "window")
 
 
 COMMANDS = commands.registry(
