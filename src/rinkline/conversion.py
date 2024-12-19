@@ -22,7 +22,7 @@ import math
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.sheets import sheet_area_m2
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
@@ -183,7 +183,7 @@ def complete_conversion(store: Store, conversion_id: int, at: str) -> Record:
 
 def conversion_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Conversions and costs over a window (manager)."""
-    rows = store.list_between("floor_conversions", "starts_at", format_ts(start), format_ts(end))
+    rows = store.between("floor_conversions", "starts_at", start, end)
     return {
         "conversions": len(rows),
         "by_event_kind": commands.counts_by(rows, "event_kind", EVENT_KINDS),
@@ -241,29 +241,13 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("conversion_id", "at")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Position of one floor conversion (manager)."""
-    return conversion_position(
-        ctx.store,
-        commands.require_int(args, "conversion_id"),
-        commands.require_date(args, "at"),
-    )
+position = commands.delegate(conversion_position, "conversion_id:int", "at:date")
 
 
-@commands.options("id", "at")
-def complete(ctx: commands.Context, args: commands.Args) -> Record:
-    """Complete a conversion at skating thickness (manager)."""
-    return complete_conversion(
-        ctx.store, commands.require_int(args, "id"), commands.require(args, "at")
-    )
+complete = commands.delegate(complete_conversion, "id:int", "at")
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Conversion summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return conversion_summary(ctx.store, start, end)
+summary = commands.delegate(conversion_summary, "window")
 
 
 COMMANDS = commands.registry(
