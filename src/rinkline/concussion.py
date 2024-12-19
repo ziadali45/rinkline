@@ -252,14 +252,12 @@ def clear_player(
 
 def concussion_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Incidents and clearances over a window (manager)."""
-    assessments = store.list_between(
-        "concussion_assessments", "incident_at", format_ts(start), format_ts(end)
-    )
-    clearances = store.list_between(
+    assessments = store.between("concussion_assessments", "incident_at", start, end)
+    clearances = store.between(
         "concussion_clearances",
         "cleared_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     youth = [row for row in assessments if int(row["age_years"]) < YOUTH_AGE_LIMIT]
@@ -309,45 +307,30 @@ list_clearances = commands.lister(
 )
 
 
-@commands.options("assessment_id")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Protocol position for one player (manager)."""
-    return protocol_position(ctx.store, commands.require_int(args, "assessment_id"))
+position = commands.delegate(protocol_position, "assessment_id:int")
 
 
-@commands.options("assessment_id", "stage", "completed_at", "supervised_by", "symptom_free")
-def stage(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a return-to-play stage (manager)."""
-    return record_stage(
-        ctx.store,
-        commands.require_int(args, "assessment_id"),
-        commands.require(args, "stage"),
-        commands.require(args, "completed_at"),
-        commands.require(args, "supervised_by"),
-        commands.flag_value(args, "symptom_free", default=True),
-    )
-
-
-@commands.options(
-    "assessment_id", "cleared_at", "clinician_name", "clinician_registration", "notes"
+stage = commands.delegate(
+    record_stage,
+    "assessment_id:int",
+    "stage",
+    "completed_at",
+    "supervised_by",
+    "symptom_free:flag=true",
 )
-def clear(ctx: commands.Context, args: commands.Args) -> Record:
-    """Clear a player back to match play (manager)."""
-    return clear_player(
-        ctx.store,
-        commands.require_int(args, "assessment_id"),
-        commands.require(args, "cleared_at"),
-        commands.require(args, "clinician_name"),
-        commands.require(args, "clinician_registration"),
-        args.get("notes", ""),
-    )
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Concussion summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return concussion_summary(ctx.store, start, end)
+clear = commands.delegate(
+    clear_player,
+    "assessment_id:int",
+    "cleared_at",
+    "clinician_name",
+    "clinician_registration",
+    "notes?",
+)
+
+
+summary = commands.delegate(concussion_summary, "window")
 
 
 COMMANDS = commands.registry(
