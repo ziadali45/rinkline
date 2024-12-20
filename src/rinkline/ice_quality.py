@@ -210,16 +210,14 @@ def record_temp_point(
 
 def surface_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Hardness bands and warm zones over a window (manager)."""
-    hardness = store.list_between(
+    hardness = store.between(
         "surface_hardness_readings",
         "measured_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    points = store.list_between(
-        "ice_temperature_points", "measured_at", format_ts(start), format_ts(end)
-    )
+    points = store.between("ice_temperature_points", "measured_at", start, end)
     warm = [row for row in points if int(row["temp_tenths_c"]) > WARM_POINT_TENTHS_C]
     return {
         "hardness_readings": len(hardness),
@@ -344,37 +342,27 @@ def quality_summary(ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("sheet_id", "measured_at", "hardness_shore_d", "location")
-def hardness_record(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a hardness reading; band derived."""
-    return record_hardness(
-        ctx.store,
-        commands.require_int(args, "sheet_id"),
-        commands.require(args, "measured_at"),
-        ctx.actor.name,
-        commands.require_int(args, "hardness_shore_d"),
-        commands.require(args, "location"),
-    )
+hardness_record = commands.delegate(
+    record_hardness,
+    "sheet_id:int",
+    "measured_at",
+    "@actor",
+    "hardness_shore_d:int",
+    "location",
+)
 
 
-@commands.options("sheet_id", "measured_at", "zone", "temp_tenths_c", "depth_mm")
-def temp_record(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a zone temperature point."""
-    return record_temp_point(
-        ctx.store,
-        commands.require_int(args, "sheet_id"),
-        commands.require(args, "measured_at"),
-        commands.require(args, "zone"),
-        commands.require_int(args, "temp_tenths_c"),
-        commands.require_int(args, "depth_mm"),
-    )
+temp_record = commands.delegate(
+    record_temp_point,
+    "sheet_id:int",
+    "measured_at",
+    "zone",
+    "temp_tenths_c:int",
+    "depth_mm:int",
+)
 
 
-@commands.options("from", "to")
-def surface(ctx: commands.Context, args: commands.Args) -> Record:
-    """Hardness and temperature summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return surface_summary(ctx.store, start, end)
+surface = commands.delegate(surface_summary, "window")
 
 
 COMMANDS = commands.registry(
