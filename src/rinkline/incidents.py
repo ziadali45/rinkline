@@ -271,7 +271,7 @@ def overdue_actions(store: Store, at: datetime) -> list[Record]:
 
 def incident_summary(store: Store, start: datetime, end: datetime, at: datetime) -> Record:
     """Incidents and actions over a window, overdue named at a date."""
-    rows = store.list_between("safety_incidents", "created_at", format_ts(start), format_ts(end))
+    rows = store.between("safety_incidents", "created_at", start, end)
     actions = store.list("incident_actions")
     return {
         "incidents": len(rows),
@@ -323,76 +323,44 @@ def list_incidents(ctx: commands.Context, args: commands.Args) -> list[Record]:
     return rows
 
 
-@commands.options("id")
-def escalate(ctx: commands.Context, args: commands.Args) -> Record:
-    return escalate_incident(ctx.store, commands.require_int(args, "id"))
+escalate = commands.delegate(escalate_incident, "id:int")
 
 
-@commands.options("id", "resolution_note")
-def resolve(ctx: commands.Context, args: commands.Args) -> Record:
-    return resolve_incident(
-        ctx.store, commands.require_int(args, "id"), commands.require(args, "resolution_note")
-    )
+resolve = commands.delegate(resolve_incident, "id:int", "resolution_note")
 
 
-@commands.options("incident_id", "witness_name", "statement", "taken_at", "contact_email")
-def witness_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Take a witness statement (register itself is manager-only)."""
-    return take_statement(
-        ctx.store,
-        commands.require_int(args, "incident_id"),
-        commands.require(args, "witness_name"),
-        commands.require(args, "statement"),
-        commands.require(args, "taken_at"),
-        ctx.actor.name,
-        args.get("contact_email", ""),
-    )
+witness_add = commands.delegate(
+    take_statement,
+    "incident_id:int",
+    "witness_name",
+    "statement",
+    "taken_at",
+    "@actor",
+    "contact_email?",
+)
 
 
-@commands.options("incident_id", "title", "owner_name", "due_at", "priority", "opened_at")
-def action_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Open a corrective action inside its priority window."""
-    return open_action(
-        ctx.store,
-        commands.require_int(args, "incident_id"),
-        commands.require(args, "title"),
-        commands.require(args, "owner_name"),
-        commands.require(args, "due_at"),
-        args.get("priority", "normal"),
-        commands.require(args, "opened_at"),
-    )
+action_add = commands.delegate(
+    open_action,
+    "incident_id:int",
+    "title",
+    "owner_name",
+    "due_at",
+    "priority?normal",
+    "opened_at",
+)
 
 
-@commands.options("id", "at", "evidence")
-def action_complete(ctx: commands.Context, args: commands.Args) -> Record:
-    """Complete a corrective action with evidence."""
-    return complete_action(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require(args, "at"),
-        commands.require(args, "evidence"),
-    )
+action_complete = commands.delegate(complete_action, "id:int", "at", "evidence")
 
 
-@commands.options("id", "at")
-def action_verify(ctx: commands.Context, args: commands.Args) -> Record:
-    """Verify a completed action (manager, never the owner)."""
-    return verify_action(
-        ctx.store, commands.require_int(args, "id"), ctx.actor.name, commands.require(args, "at")
-    )
+action_verify = commands.delegate(verify_action, "id:int", "@actor", "at")
 
 
-@commands.options("at")
-def actions_overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Open corrective actions past due (manager)."""
-    return overdue_actions(ctx.store, commands.require_date(args, "at"))
+actions_overdue = commands.delegate(overdue_actions, "at:date")
 
 
-@commands.options("from", "to", "at")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Incident and action summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return incident_summary(ctx.store, start, end, commands.require_date(args, "at"))
+summary = commands.delegate(incident_summary, "window", "at:date")
 
 
 COMMANDS = commands.registry(
