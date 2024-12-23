@@ -354,46 +354,30 @@ list_awards = commands.lister(
 revoke_award = commands.transitioner("league_awards", "revoked")
 
 
-@commands.options("player_id", "starts_at", "games_banned", "reason")
-def player_suspend(ctx: commands.Context, args: commands.Args) -> Record:
-    """Suspend a player for an exact number of games (manager)."""
-    return suspend_player(
-        ctx.store,
-        commands.require_int(args, "player_id"),
-        commands.require(args, "starts_at"),
-        commands.require_int(args, "games_banned"),
-        commands.require(args, "reason"),
-        ctx.actor.name,
-    )
+player_suspend = commands.delegate(
+    suspend_player,
+    "player_id:int",
+    "starts_at",
+    "games_banned:int",
+    "reason",
+    "@actor",
+)
 
 
-@commands.options("id", "at")
-def suspension_serve(ctx: commands.Context, args: commands.Args) -> Record:
-    """Mark a suspension served (manager)."""
-    return serve_suspension(
-        ctx.store, commands.require_int(args, "id"), commands.require_date(args, "at")
-    )
+suspension_serve = commands.delegate(serve_suspension, "id:int", "at:date")
 
 
-@commands.options("player_id", "at")
-def player_check(ctx: commands.Context, args: commands.Args) -> Record:
-    """May this player play at a date?"""
-    return player_eligibility(
-        ctx.store, commands.require_int(args, "player_id"), commands.require_date(args, "at")
-    )
+player_check = commands.delegate(player_eligibility, "player_id:int", "at:date")
 
 
-@commands.options("league_id", "award_kind", "recipient_name", "awarded_at", "team_id")
-def award_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Award a league honour (manager)."""
-    return award_league_honour(
-        ctx.store,
-        commands.require_int(args, "league_id"),
-        commands.require(args, "award_kind"),
-        commands.require(args, "recipient_name"),
-        commands.require(args, "awarded_at"),
-        commands.require_int(args, "team_id") if "team_id" in args else None,
-    )
+award_add = commands.delegate(
+    award_league_honour,
+    "league_id:int",
+    "award_kind",
+    "recipient_name",
+    "awarded_at",
+    "team_id:int?",
+)
 
 
 COMMANDS = (
