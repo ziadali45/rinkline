@@ -363,42 +363,30 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("locker_id", "audited_at", "contents_kind", "hygiene", "action")
-def audit_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Audit a locker's contents and hygiene."""
-    return record_audit(
-        ctx.store,
-        commands.require_int(args, "locker_id"),
-        commands.require(args, "audited_at"),
-        ctx.actor.name,
-        commands.require(args, "contents_kind"),
-        commands.require(args, "hygiene"),
-        args.get("action", ""),
-    )
+audit_add = commands.delegate(
+    record_audit,
+    "locker_id:int",
+    "audited_at",
+    "@actor",
+    "contents_kind",
+    "hygiene",
+    "action?",
+)
 
 
-@commands.options("locker_id", "requested_at", "reason", "holder_name")
-def key_replace(ctx: commands.Context, args: commands.Args) -> Record:
-    """Request a replacement key; fee derived."""
-    return request_key(
-        ctx.store,
-        commands.require_int(args, "locker_id"),
-        commands.require(args, "requested_at"),
-        commands.require(args, "reason"),
-        args.get("holder_name", ""),
-    )
+key_replace = commands.delegate(
+    request_key,
+    "locker_id:int",
+    "requested_at",
+    "reason",
+    "holder_name?",
+)
 
 
-@commands.options("id", "at")
-def key_issue(ctx: commands.Context, args: commands.Args) -> Record:
-    """Issue a requested replacement key."""
-    return issue_key(ctx.store, commands.require_int(args, "id"), commands.require(args, "at"))
+key_issue = commands.delegate(issue_key, "id:int", "at")
 
 
-@commands.options()
-def summary(ctx: commands.Context, _args: commands.Args) -> Record:
-    """Locker summary (manager)."""
-    return locker_summary(ctx.store)
+summary = commands.delegate(locker_summary)
 
 
 COMMANDS = commands.registry(
