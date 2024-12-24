@@ -31,6 +31,7 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from rinkline import commands
@@ -270,25 +271,25 @@ def overdue_lifts(store: Store, at: datetime) -> list[Record]:
 
 def lift_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Examinations, open defects, entrapments, and drills."""
-    exams = store.list_between(
+    exams = store.between(
         "lift_examinations",
         "examined_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    traps = store.list_between(
+    traps = store.between(
         "lift_entrapments",
         "alarm_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
-    drills = store.list_between(
+    drills = store.between(
         "lift_drills",
         "drilled_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     defects = store.list("lift_defects")
@@ -331,52 +332,35 @@ add_lift = commands.creator("lifts", ("code", "location", "rated_load_kg", "floo
 list_lifts = commands.lister("lifts", order="code", filters=("status",))
 
 
-@commands.options("lift_id", "examined_at", "examiner", "verdict")
-def examine(ctx: commands.Context, args: commands.Args) -> Record:
-    """Thorough examination; unfit stops the lift, due computed."""
-    commands.require_date(args, "examined_at")
-    return examine_lift(
-        ctx.store,
-        commands.require_int(args, "lift_id"),
-        args["examined_at"],
-        commands.require(args, "examiner"),
-        commands.require(args, "verdict"),
-    )
+examine: Callable[[commands.Context, commands.Args], Record] = commands.delegate(
+    examine_lift,
+    "lift_id:int",
+    "examined_at:datestr",
+    "examiner",
+    "verdict",
+)
 
 
-@commands.options("lift_id", "found_at", "category", "description", "remedy_by")
-def defect(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a defect; category A stops the lift at once."""
-    commands.require_date(args, "found_at")
-    if args.get("remedy_by"):
-        commands.require_date(args, "remedy_by")
-    return record_defect(
-        ctx.store,
-        commands.require_int(args, "lift_id"),
-        args["found_at"],
-        commands.require(args, "category"),
-        commands.require(args, "description"),
-        args.get("remedy_by") or None,
-    )
+defect = commands.delegate(
+    record_defect,
+    "lift_id:int",
+    "found_at:datestr",
+    "category",
+    "description",
+    "remedy_by:datestr?",
+)
 
 
-@commands.options("id", "remedied_at")
-def remedy(ctx: commands.Context, args: commands.Args) -> Record:
-    """Remedy a defect; the lift returns only when no A remains."""
-    commands.require_date(args, "remedied_at")
-    return remedy_defect(ctx.store, commands.require_int(args, "id"), args["remedied_at"])
+remedy = commands.delegate(remedy_defect, "id:int", "remedied_at:datestr")
 
 
-@commands.options("lift_id", "alarm_at", "released_at", "passengers")
-def entrapment(ctx: commands.Context, args: commands.Args) -> Record:
-    """Log an entrapment release; slow releases are flagged."""
-    return record_entrapment(
-        ctx.store,
-        commands.require_int(args, "lift_id"),
-        commands.require(args, "alarm_at"),
-        commands.require(args, "released_at"),
-        commands.require_int(args, "passengers"),
-    )
+entrapment = commands.delegate(
+    record_entrapment,
+    "lift_id:int",
+    "alarm_at",
+    "released_at",
+    "passengers:int",
+)
 
 
 @commands.options("lift_id", "load_kg")
@@ -394,17 +378,10 @@ def load_check(ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("at")
-def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Lifts past thorough examination at an explicit date."""
-    return overdue_lifts(ctx.store, commands.require_date(args, "at"))
+overdue = commands.delegate(overdue_lifts, "at:date")
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Examinations, open defects, entrapments (manager)."""
-    start, end = commands.date_window(args)
-    return lift_summary(ctx.store, start, end)
+summary = commands.delegate(lift_summary, "window")
 
 
 COMMANDS = (
