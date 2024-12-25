@@ -350,45 +350,23 @@ def dispose(ctx: commands.Context, args: commands.Args) -> Record:
     return updated
 
 
-@commands.options("id", "at", "items_counted")
-def bin_audit(ctx: commands.Context, args: commands.Args) -> Record:
-    """Audit a storage bin against its capacity."""
-    return audit_bin(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require_date(args, "at"),
-        commands.require_int(args, "items_counted"),
-    )
+bin_audit = commands.delegate(audit_bin, "id:int", "at:date", "items_counted:int")
 
 
-@commands.options("charity_name", "collected_at", "item_count", "category")
-def donation_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Prepare a donation batch (manager)."""
-    return prepare_donation(
-        ctx.store,
-        commands.require(args, "charity_name"),
-        commands.require(args, "collected_at"),
-        commands.require_int(args, "item_count"),
-        commands.require(args, "category"),
-        ctx.actor.name,
-    )
+donation_add = commands.delegate(
+    prepare_donation,
+    "charity_name",
+    "collected_at",
+    "item_count:int",
+    "category",
+    "@actor",
+)
 
 
-@commands.options("id", "at", "receipt_ref")
-def donation_collect(ctx: commands.Context, args: commands.Args) -> Record:
-    """Collect a donation batch against a receipt (manager)."""
-    return collect_donation(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require(args, "at"),
-        commands.require(args, "receipt_ref"),
-    )
+donation_collect = commands.delegate(collect_donation, "id:int", "at", "receipt_ref")
 
 
-@commands.options("at")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Lost property summary at an explicit date (manager)."""
-    return lost_summary(ctx.store, commands.require_date(args, "at"))
+summary = commands.delegate(lost_summary, "at:date")
 
 
 COMMANDS = commands.registry(
