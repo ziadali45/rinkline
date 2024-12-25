@@ -377,50 +377,31 @@ def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
     return rows
 
 
-@commands.options("task_id", "part_name", "quantity", "unit_cost_cents", "supplier")
-def part_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Order a costed part against a task."""
-    return add_part(
-        ctx.store,
-        commands.require_int(args, "task_id"),
-        commands.require(args, "part_name"),
-        commands.require_int(args, "quantity"),
-        commands.require_int(args, "unit_cost_cents"),
-        args.get("supplier", ""),
-    )
+part_add = commands.delegate(
+    add_part,
+    "task_id:int",
+    "part_name",
+    "quantity:int",
+    "unit_cost_cents:int",
+    "supplier?",
+)
 
 
-@commands.options("id", "at")
-def part_fit(ctx: commands.Context, args: commands.Args) -> Record:
-    """Fit an ordered part."""
-    return fit_part(ctx.store, commands.require_int(args, "id"), commands.require(args, "at"))
+part_fit = commands.delegate(fit_part, "id:int", "at")
 
 
-@commands.options("at", "within_days")
-def preventive_due_cmd(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Preventive schedules due inside a horizon."""
-    return preventive_due(
-        ctx.store,
-        commands.require_date(args, "at"),
-        commands.optional_int(args, "within_days", 7),
-    )
+preventive_due_cmd = commands.delegate(preventive_due, "at:date", "within_days:int=7")
 
 
-@commands.options("id", "at", "actual_minutes")
-def preventive_complete(ctx: commands.Context, args: commands.Args) -> Record:
-    """Complete preventive work; schedule advances one interval."""
-    return complete_preventive(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require_date(args, "at"),
-        commands.require_int(args, "actual_minutes"),
-    )
+preventive_complete = commands.delegate(
+    complete_preventive,
+    "id:int",
+    "at:date",
+    "actual_minutes:int",
+)
 
 
-@commands.options("at")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Maintenance summary at an explicit date (manager)."""
-    return maintenance_summary(ctx.store, commands.require_date(args, "at"))
+summary = commands.delegate(maintenance_summary, "at:date")
 
 
 COMMANDS = commands.registry(
