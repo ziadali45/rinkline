@@ -282,54 +282,32 @@ def plans(_ctx: commands.Context, _args: commands.Args) -> list[Record]:
     ]
 
 
-@commands.options("membership_id", "card_number", "issued_at", "reason")
-def card_issue(ctx: commands.Context, args: commands.Args) -> Record:
-    """Issue a member card; replacement fee derived."""
-    return issue_card(
-        ctx.store,
-        commands.require_int(args, "membership_id"),
-        commands.require(args, "card_number"),
-        commands.require(args, "issued_at"),
-        args.get("reason", "first"),
-    )
+card_issue = commands.delegate(
+    issue_card,
+    "membership_id:int",
+    "card_number",
+    "issued_at",
+    "reason?first",
+)
 
 
-@commands.options("id", "at")
-def card_lost(ctx: commands.Context, args: commands.Args) -> Record:
-    """Report a card lost; it dies at once."""
-    return report_card_lost(
-        ctx.store, commands.require_int(args, "id"), commands.require(args, "at")
-    )
+card_lost = commands.delegate(report_card_lost, "id:int", "at")
 
 
-@commands.options("id", "card_number", "issued_at")
-def card_replace(ctx: commands.Context, args: commands.Args) -> Record:
-    """Replace a card; the old number is retired with it."""
-    return replace_card(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require(args, "card_number"),
-        commands.require(args, "issued_at"),
-    )
+card_replace = commands.delegate(replace_card, "id:int", "card_number", "issued_at")
 
 
-@commands.options("membership_id", "to_name", "transferred_at", "reason")
-def transfer(ctx: commands.Context, args: commands.Args) -> Record:
-    """Transfer a live membership (manager; fee derived)."""
-    return transfer_membership(
-        ctx.store,
-        commands.require_int(args, "membership_id"),
-        commands.require(args, "to_name"),
-        commands.require(args, "transferred_at"),
-        commands.require(args, "reason"),
-        ctx.actor.name,
-    )
+transfer = commands.delegate(
+    transfer_membership,
+    "membership_id:int",
+    "to_name",
+    "transferred_at",
+    "reason",
+    "@actor",
+)
 
 
-@commands.options()
-def summary(ctx: commands.Context, _args: commands.Args) -> Record:
-    """Membership register summary (manager)."""
-    return membership_summary(ctx.store)
+summary = commands.delegate(membership_summary)
 
 
 COMMANDS = commands.registry(
