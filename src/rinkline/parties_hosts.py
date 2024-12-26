@@ -187,44 +187,30 @@ list_feedback = commands.lister(
 )
 
 
-@commands.options("booking_id", "host_name", "role", "starts_at", "ends_at")
-def host_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Roster a party host."""
-    return roster_host(
-        ctx.store,
-        commands.require_int(args, "booking_id"),
-        commands.require(args, "host_name"),
-        commands.require(args, "role"),
-        commands.require(args, "starts_at"),
-        commands.require(args, "ends_at"),
-    )
+host_add = commands.delegate(
+    roster_host,
+    "booking_id:int",
+    "host_name",
+    "role",
+    "starts_at",
+    "ends_at",
+)
 
 
-@commands.options("booking_id")
-def staffing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Host cover for a party, shortfall named."""
-    return party_staffing(ctx.store, commands.require_int(args, "booking_id"))
+staffing = commands.delegate(party_staffing, "booking_id:int")
 
 
-@commands.options("booking_id", "submitted_at", "rating", "comment", "contact_email")
-def feedback_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record party feedback after the party ends."""
-    return record_feedback(
-        ctx.store,
-        commands.require_int(args, "booking_id"),
-        commands.require(args, "submitted_at"),
-        commands.require_int(args, "rating"),
-        args.get("comment", ""),
-        args.get("contact_email", ""),
-    )
+feedback_add = commands.delegate(
+    record_feedback,
+    "booking_id:int",
+    "submitted_at",
+    "rating:int",
+    "comment?",
+    "contact_email?",
+)
 
 
-@commands.options("id", "at")
-def feedback_review(ctx: commands.Context, args: commands.Args) -> Record:
-    """Mark feedback reviewed (manager)."""
-    return review_feedback(
-        ctx.store, commands.require_int(args, "id"), ctx.actor.name, commands.require(args, "at")
-    )
+feedback_review = commands.delegate(review_feedback, "id:int", "@actor", "at")
 
 
 # -- host swaps and feedback follow-up (depth) -----------------------
@@ -381,34 +367,25 @@ list_followups = commands.lister(
 )
 
 
-@commands.options("host_id", "replacement_name", "reason", "swapped_at")
-def host_swap(ctx: commands.Context, args: commands.Args) -> Record:
-    """Swap a rostered host before the party starts (manager)."""
-    return swap_host(
-        ctx.store,
-        commands.require_int(args, "host_id"),
-        commands.require(args, "replacement_name"),
-        commands.require(args, "reason"),
-        commands.require(args, "swapped_at"),
-        ctx.actor.name,
-    )
+host_swap = commands.delegate(
+    swap_host,
+    "host_id:int",
+    "replacement_name",
+    "reason",
+    "swapped_at",
+    "@actor",
+)
 
 
-@commands.options("feedback_id", "called_at", "outcome", "note", "refund_offered_cents")
-def feedback_followup(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a follow-up call on flagged feedback (manager)."""
-    return record_followup(
-        ctx.store,
-        commands.require_int(args, "feedback_id"),
-        commands.require(args, "called_at"),
-        ctx.actor.name,
-        commands.require(args, "outcome"),
-        args.get("note", ""),
-        commands.optional_int(args, "refund_offered_cents", 0),
-    )
+feedback_followup = commands.delegate(
+    record_followup,
+    "feedback_id:int",
+    "called_at",
+    "@actor",
+    "outcome",
+    "note?",
+    "refund_offered_cents:int=0",
+)
 
 
-@commands.options("feedback_id")
-def feedback_position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Follow-up position on one feedback entry (manager)."""
-    return followup_position(ctx.store, commands.require_int(args, "feedback_id"))
+feedback_position = commands.delegate(followup_position, "feedback_id:int")
