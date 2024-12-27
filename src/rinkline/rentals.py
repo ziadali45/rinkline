@@ -29,6 +29,7 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from functools import partial
 
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
@@ -322,57 +323,37 @@ def recommend(ctx: commands.Context, args: commands.Args) -> Record:
     return {"recommended_size_eu": size, "available": available}
 
 
-@commands.options("rental_id", "damage_kind", "severity", "reported_at", "notes")
-def damage_report(ctx: commands.Context, args: commands.Args) -> Record:
-    """Assess rental damage; charge derived from kind and severity."""
-    return report_damage(
-        ctx.store,
-        commands.require_int(args, "rental_id"),
-        commands.require(args, "damage_kind"),
-        commands.require_int(args, "severity"),
-        commands.require(args, "reported_at"),
-        ctx.actor.name,
-        args.get("notes", ""),
-    )
+damage_report = commands.delegate(
+    report_damage,
+    "rental_id:int",
+    "damage_kind",
+    "severity:int",
+    "reported_at",
+    "@actor",
+    "notes?",
+)
 
 
-@commands.options("id", "at")
-def damage_settle(ctx: commands.Context, args: commands.Args) -> Record:
-    """Settle a damage assessment (manager)."""
-    return settle_damage(ctx.store, commands.require_int(args, "id"), commands.require(args, "at"))
+damage_settle = commands.delegate(settle_damage, "id:int", "at")
 
 
-@commands.options("id", "at")
-def damage_waive(ctx: commands.Context, args: commands.Args) -> Record:
-    """Waive a damage assessment (manager)."""
-    return settle_damage(
-        ctx.store, commands.require_int(args, "id"), commands.require(args, "at"), waive=True
-    )
+damage_waive = commands.delegate(partial(settle_damage, waive=True), "id:int", "at")
 
 
-@commands.options("pair_id", "serviced_at", "work", "technician", "cost_cents")
-def service_log(ctx: commands.Context, args: commands.Args) -> Record:
-    """Log pair service; next due computed."""
-    return log_pair_service(
-        ctx.store,
-        commands.require_int(args, "pair_id"),
-        commands.require(args, "serviced_at"),
-        commands.require(args, "work"),
-        commands.require(args, "technician"),
-        commands.require_int(args, "cost_cents"),
-    )
+service_log = commands.delegate(
+    log_pair_service,
+    "pair_id:int",
+    "serviced_at",
+    "work",
+    "technician",
+    "cost_cents:int",
+)
 
 
-@commands.options("at")
-def service_due_list(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Pairs past their service due date."""
-    return service_due(ctx.store, commands.require_date(args, "at"))
+service_due_list = commands.delegate(service_due, "at:date")
 
 
-@commands.options()
-def summary(ctx: commands.Context, _args: commands.Args) -> Record:
-    """Rental stock and damage summary (manager)."""
-    return rental_summary(ctx.store)
+summary = commands.delegate(rental_summary)
 
 
 COMMANDS = commands.registry(
