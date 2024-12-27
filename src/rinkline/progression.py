@@ -33,7 +33,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, minutes_between, parse_ts, require_order
+from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.lessons import MAX_LEVEL, MIN_LEVEL, level_window_ok, places_left
 from rinkline.progression_waitlist import (
@@ -296,13 +296,9 @@ def record_assessment(
 
 def progression_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Milestones, badges, and assessment outcomes over a window."""
-    milestones = store.list_between(
-        "skill_milestones", "achieved_at", format_ts(start), format_ts(end)
-    )
-    badges = store.list_between("badge_awards", "awarded_at", format_ts(start), format_ts(end))
-    assessments = store.list_between(
-        "skill_assessments", "assessed_at", format_ts(start), format_ts(end)
-    )
+    milestones = store.between("skill_milestones", "achieved_at", start, end)
+    badges = store.between("badge_awards", "awarded_at", start, end)
+    assessments = store.between("skill_assessments", "assessed_at", start, end)
     return {
         "milestones": len(milestones),
         "milestones_verified": commands.count_where(milestones, "status", "verified"),
@@ -375,48 +371,30 @@ def available_coaches(ctx: commands.Context, args: commands.Args) -> list[Record
     return free
 
 
-@commands.options("student_name", "level", "skill", "awarded_at", "coach_id", "score")
-def badge_award(ctx: commands.Context, args: commands.Args) -> Record:
-    """Award a skill badge on a qualifying score."""
-    return award_badge(
-        ctx.store,
-        commands.require(args, "student_name"),
-        commands.require_int(args, "level"),
-        commands.require(args, "skill"),
-        commands.require(args, "awarded_at"),
-        commands.require_int(args, "coach_id"),
-        commands.require_int(args, "score"),
-    )
-
-
-@commands.options(
+badge_award = commands.delegate(
+    award_badge,
     "student_name",
-    "coach_id",
-    "level",
-    "assessed_at",
-    "technique_score",
-    "edges_score",
-    "control_score",
+    "level:int",
+    "skill",
+    "awarded_at",
+    "coach_id:int",
+    "score:int",
 )
-def skill_assess(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a three-strand skill assessment; result derived."""
-    return record_assessment(
-        ctx.store,
-        commands.require(args, "student_name"),
-        commands.require_int(args, "coach_id"),
-        commands.require_int(args, "level"),
-        commands.require(args, "assessed_at"),
-        commands.require_int(args, "technique_score"),
-        commands.require_int(args, "edges_score"),
-        commands.require_int(args, "control_score"),
-    )
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Progression summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return progression_summary(ctx.store, start, end)
+skill_assess = commands.delegate(
+    record_assessment,
+    "student_name",
+    "coach_id:int",
+    "level:int",
+    "assessed_at",
+    "technique_score:int",
+    "edges_score:int",
+    "control_score:int",
+)
+
+
+summary = commands.delegate(progression_summary, "window")
 
 
 COMMANDS = commands.registry(
