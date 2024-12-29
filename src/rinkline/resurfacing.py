@@ -349,59 +349,42 @@ def assign(ctx: commands.Context, args: commands.Args) -> Record:
     )
 
 
-@commands.options("machine_name", "blade_serial", "changed_at", "reason", "edge_angle_tenths_deg")
-def blade_fit(ctx: commands.Context, args: commands.Args) -> Record:
-    """Fit a blade; the old blade is removed with it."""
-    return fit_blade(
-        ctx.store,
-        commands.require(args, "machine_name"),
-        commands.require(args, "blade_serial"),
-        commands.require(args, "changed_at"),
-        ctx.actor.name,
-        commands.require(args, "reason"),
-        commands.require_int(args, "edge_angle_tenths_deg"),
-    )
+blade_fit = commands.delegate(
+    fit_blade,
+    "machine_name",
+    "blade_serial",
+    "changed_at",
+    "@actor",
+    "reason",
+    "edge_angle_tenths_deg:int",
+)
 
 
-@commands.options("machine_name", "passes")
-def blade_passes(ctx: commands.Context, args: commands.Args) -> Record:
-    """Count completed passes against the fitted blade."""
-    return record_blade_passes(
-        ctx.store, commands.require(args, "machine_name"), commands.require_int(args, "passes")
-    )
+blade_passes = commands.delegate(record_blade_passes, "machine_name", "passes:int")
 
 
-@commands.options("staff_id", "machine_kind", "endorsed_at", "assessor_name")
-def endorse(ctx: commands.Context, args: commands.Args) -> Record:
-    """Endorse an operator for a machine kind (manager)."""
-    return endorse_operator(
-        ctx.store,
-        commands.require_int(args, "staff_id"),
-        commands.require(args, "machine_kind"),
-        commands.require(args, "endorsed_at"),
-        commands.require(args, "assessor_name"),
-    )
+endorse = commands.delegate(
+    endorse_operator,
+    "staff_id:int",
+    "machine_kind",
+    "endorsed_at",
+    "assessor_name",
+)
 
 
-@commands.options("staff_id", "machine_kind", "at")
-def endorsement_check_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """May this person drive this machine at a date?"""
-    return endorsement_check(
-        ctx.store,
-        commands.require_int(args, "staff_id"),
-        commands.require(args, "machine_kind"),
-        commands.require_date(args, "at"),
-    )
+endorsement_check_cmd = commands.delegate(
+    endorsement_check,
+    "staff_id:int",
+    "machine_kind",
+    "at:date",
+)
 
 
-@commands.options("at", "within_days")
-def endorsements_expiring_cmd(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Endorsements expiring inside a horizon (manager)."""
-    return endorsements_expiring(
-        ctx.store,
-        commands.require_date(args, "at"),
-        commands.optional_int(args, "within_days", 30),
-    )
+endorsements_expiring_cmd = commands.delegate(
+    endorsements_expiring,
+    "at:date",
+    "within_days:int=30",
+)
 
 
 COMMANDS = commands.registry(
