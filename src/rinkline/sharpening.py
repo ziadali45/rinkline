@@ -274,12 +274,8 @@ def complete_rework(store: Store, rework_id: int, at: datetime) -> Record:
 
 def quality_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Measurement pass rate and rework load over a window."""
-    measurements = store.list_between(
-        "blade_measurements", "measured_at", format_ts(start), format_ts(end)
-    )
-    rework = store.list_between(
-        "sharpening_rework", "reported_at", format_ts(start), format_ts(end)
-    )
+    measurements = store.between("blade_measurements", "measured_at", start, end)
+    rework = store.between("sharpening_rework", "reported_at", start, end)
     passed = commands.count_where(measurements, "result", "pass")
     return {
         "measurements": len(measurements),
@@ -336,50 +332,24 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options(
-    "order_id",
+measure = commands.delegate(
+    measure_blade,
+    "order_id:int",
     "measured_at",
-    "hollow_radius_tenths_mm",
-    "edge_angle_tenths_deg",
-    "level_error_tenths_mm",
+    "@actor",
+    "hollow_radius_tenths_mm:int",
+    "edge_angle_tenths_deg:int",
+    "level_error_tenths_mm:int=0",
 )
-def measure(ctx: commands.Context, args: commands.Args) -> Record:
-    """Measure a finished blade; result derived."""
-    return measure_blade(
-        ctx.store,
-        commands.require_int(args, "order_id"),
-        commands.require(args, "measured_at"),
-        ctx.actor.name,
-        commands.require_int(args, "hollow_radius_tenths_mm"),
-        commands.require_int(args, "edge_angle_tenths_deg"),
-        commands.optional_int(args, "level_error_tenths_mm", 0),
-    )
 
 
-@commands.options("order_id", "reported_at", "reason")
-def rework_report(ctx: commands.Context, args: commands.Args) -> Record:
-    """Report rework inside the 7-day guarantee."""
-    return report_rework(
-        ctx.store,
-        commands.require_int(args, "order_id"),
-        commands.require(args, "reported_at"),
-        commands.require(args, "reason"),
-    )
+rework_report = commands.delegate(report_rework, "order_id:int", "reported_at", "reason")
 
 
-@commands.options("id", "at")
-def rework_complete(ctx: commands.Context, args: commands.Args) -> Record:
-    """Complete rework; lateness against the redo promise named."""
-    return complete_rework(
-        ctx.store, commands.require_int(args, "id"), commands.require_date(args, "at")
-    )
+rework_complete = commands.delegate(complete_rework, "id:int", "at:date")
 
 
-@commands.options("from", "to")
-def quality(ctx: commands.Context, args: commands.Args) -> Record:
-    """Blade quality summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return quality_summary(ctx.store, start, end)
+quality = commands.delegate(quality_summary, "window")
 
 
 COMMANDS = commands.registry(
