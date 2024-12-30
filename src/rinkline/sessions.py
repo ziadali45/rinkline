@@ -306,7 +306,7 @@ def accept_waitlist_offer(store: Store, waitlist_id: int, at: datetime) -> Recor
 
 def session_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Admissions, revenue, and waitlist pressure over a window."""
-    sessions = store.list_between("sessions", "starts_at", format_ts(start), format_ts(end))
+    sessions = store.between("sessions", "starts_at", start, end)
     admissions = [
         row
         for session in sessions
@@ -364,58 +364,35 @@ def refund(ctx: commands.Context, args: commands.Args) -> Record:
     return ctx.store.transition("admissions", int(admission["id"]), "refunded")
 
 
-@commands.options("session_id", "staff_name", "role", "starts_at", "ends_at")
-def staffing_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Roster a marshal, first-aider, desk hand, or DJ."""
-    return roster_staff(
-        ctx.store,
-        commands.require_int(args, "session_id"),
-        commands.require(args, "staff_name"),
-        commands.require(args, "role"),
-        commands.require(args, "starts_at"),
-        commands.require(args, "ends_at"),
-    )
+staffing_add = commands.delegate(
+    roster_staff,
+    "session_id:int",
+    "staff_name",
+    "role",
+    "starts_at",
+    "ends_at",
+)
 
 
-@commands.options("session_id")
-def staffing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Staffing cover against capacity for one session."""
-    return staffing_check(ctx.store, commands.require_int(args, "session_id"))
+staffing = commands.delegate(staffing_check, "session_id:int")
 
 
-@commands.options("session_id", "skater_name", "category", "joined_at")
-def waitlist_join(ctx: commands.Context, args: commands.Args) -> Record:
-    """Join the waitlist of a full session."""
-    return join_waitlist(
-        ctx.store,
-        commands.require_int(args, "session_id"),
-        commands.require(args, "skater_name"),
-        args.get("category", "adult"),
-        commands.require(args, "joined_at"),
-    )
+waitlist_join = commands.delegate(
+    join_waitlist,
+    "session_id:int",
+    "skater_name",
+    "category?adult",
+    "joined_at",
+)
 
 
-@commands.options("session_id", "at")
-def waitlist_promote(ctx: commands.Context, args: commands.Args) -> Record:
-    """Offer a freed place for exactly 2 hours."""
-    return promote_waitlist(
-        ctx.store, commands.require_int(args, "session_id"), commands.require_date(args, "at")
-    )
+waitlist_promote = commands.delegate(promote_waitlist, "session_id:int", "at:date")
 
 
-@commands.options("id", "at")
-def waitlist_accept(ctx: commands.Context, args: commands.Args) -> Record:
-    """Accept a waitlist offer; admission priced in the same txn."""
-    return accept_waitlist_offer(
-        ctx.store, commands.require_int(args, "id"), commands.require_date(args, "at")
-    )
+waitlist_accept = commands.delegate(accept_waitlist_offer, "id:int", "at:date")
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Session admissions and revenue over a window (manager)."""
-    start, end = commands.date_window(args)
-    return session_summary(ctx.store, start, end)
+summary = commands.delegate(session_summary, "window")
 
 
 COMMANDS = commands.registry(
