@@ -204,12 +204,12 @@ def point_position(store: Store, point_id: int, at: datetime) -> Record:
 
 def rigging_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Loads hung and inspections over a window (manager)."""
-    loads = store.list_between("rigging_loads", "hung_at", format_ts(start), format_ts(end))
-    inspections = store.list_between(
+    loads = store.between("rigging_loads", "hung_at", start, end)
+    inspections = store.between(
         "rigging_inspections",
         "inspected_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     points = store.list("rigging_points")
@@ -259,38 +259,21 @@ list_inspections = commands.lister(
 )
 
 
-@commands.options("point_id", "at")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Load position of one rigging point."""
-    return point_position(
-        ctx.store,
-        commands.require_int(args, "point_id"),
-        commands.require_date(args, "at"),
-    )
+position = commands.delegate(point_position, "point_id:int", "at:date")
 
 
-@commands.options("load_id", "struck_at")
-def strike(ctx: commands.Context, args: commands.Args) -> Record:
-    """Strike a hung load."""
-    return strike_load(
-        ctx.store,
-        commands.require_int(args, "load_id"),
-        commands.require(args, "struck_at"),
-    )
+strike = commands.delegate(strike_load, "load_id:int", "struck_at")
 
 
-@commands.options("point_id", "inspected_at", "inspector_name", "result", "defect", "shock_load")
-def inspect(ctx: commands.Context, args: commands.Args) -> Record:
-    """Inspect a rigging point (manager)."""
-    return inspect_point(
-        ctx.store,
-        commands.require_int(args, "point_id"),
-        commands.require(args, "inspected_at"),
-        commands.require(args, "inspector_name"),
-        commands.require(args, "result"),
-        args.get("defect", ""),
-        commands.flag_value(args, "shock_load"),
-    )
+inspect = commands.delegate(
+    inspect_point,
+    "point_id:int",
+    "inspected_at",
+    "inspector_name",
+    "result",
+    "defect?",
+    "shock_load:flag",
+)
 
 
 @commands.options("rated_kg", "load_tenths_kg")
@@ -306,11 +289,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Rigging summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return rigging_summary(ctx.store, start, end)
+summary = commands.delegate(rigging_summary, "window")
 
 
 COMMANDS = commands.registry(
