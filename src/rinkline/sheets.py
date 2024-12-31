@@ -339,46 +339,30 @@ def resurface(ctx: commands.Context, args: commands.Args) -> Record:
     return log
 
 
-@commands.options(
-    "sheet_id",
+survey_add = commands.delegate(
+    record_survey,
+    "sheet_id:int",
     "surveyed_at",
-    "grid_points",
-    "min_thickness_tenths_mm",
-    "max_thickness_tenths_mm",
-    "mean_thickness_tenths_mm",
+    "@actor",
+    "grid_points:int",
+    "min_thickness_tenths_mm:int",
+    "max_thickness_tenths_mm:int",
+    "mean_thickness_tenths_mm:int",
 )
-def survey_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a thickness grid survey; verdict derived."""
-    return record_survey(
-        ctx.store,
-        commands.require_int(args, "sheet_id"),
-        commands.require(args, "surveyed_at"),
-        ctx.actor.name,
-        commands.require_int(args, "grid_points"),
-        commands.require_int(args, "min_thickness_tenths_mm"),
-        commands.require_int(args, "max_thickness_tenths_mm"),
-        commands.require_int(args, "mean_thickness_tenths_mm"),
-    )
 
 
-@commands.options("sheet_id", "worked_at", "edge", "minutes", "water_litres_tenths")
-def edge_work(ctx: commands.Context, args: commands.Args) -> Record:
-    """Log hand edge work on a sheet."""
-    return log_edge_work(
-        ctx.store,
-        commands.require_int(args, "sheet_id"),
-        commands.require(args, "worked_at"),
-        ctx.actor.name,
-        commands.require(args, "edge"),
-        commands.require_int(args, "minutes"),
-        commands.optional_int(args, "water_litres_tenths", 0),
-    )
+edge_work = commands.delegate(
+    log_edge_work,
+    "sheet_id:int",
+    "worked_at",
+    "@actor",
+    "edge",
+    "minutes:int",
+    "water_litres_tenths:int=0",
+)
 
 
-@commands.options()
-def thickness(ctx: commands.Context, _args: commands.Args) -> Record:
-    """Latest survey verdict per sheet."""
-    return thickness_summary(ctx.store)
+thickness = commands.delegate(thickness_summary)
 
 
 COMMANDS = commands.registry(
