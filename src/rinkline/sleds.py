@@ -206,12 +206,12 @@ def sled_position(store: Store, sled_id: int, at: datetime) -> Record:
 
 def sleds_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Fittings and inspections over a window (manager)."""
-    fittings = store.list_between("sled_fittings", "fitted_at", format_ts(start), format_ts(end))
-    inspections = store.list_between(
+    fittings = store.between("sled_fittings", "fitted_at", start, end)
+    inspections = store.between(
         "sled_inspections",
         "inspected_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     sleds = store.list("para_sleds")
@@ -252,40 +252,27 @@ list_inspections = commands.lister(
 return_sled = commands.dated_transitioner("para_sleds", "available")
 
 
-@commands.options("sled_id", "athlete_name", "hip_width_mm", "fitted_at")
-def fit(ctx: commands.Context, args: commands.Args) -> Record:
-    """Fit and issue a sled to an athlete (manager)."""
-    return fit_sled(
-        ctx.store,
-        commands.require_int(args, "sled_id"),
-        commands.require(args, "athlete_name"),
-        commands.require_int(args, "hip_width_mm"),
-        commands.require(args, "fitted_at"),
-        ctx.actor.name,
-    )
+fit = commands.delegate(
+    fit_sled,
+    "sled_id:int",
+    "athlete_name",
+    "hip_width_mm:int",
+    "fitted_at",
+    "@actor",
+)
 
 
-@commands.options("sled_id", "inspected_at", "result", "notes")
-def inspect(ctx: commands.Context, args: commands.Args) -> Record:
-    """Inspect a sled frame (manager)."""
-    return inspect_sled(
-        ctx.store,
-        commands.require_int(args, "sled_id"),
-        commands.require(args, "inspected_at"),
-        ctx.actor.name,
-        commands.require(args, "result"),
-        args.get("notes", ""),
-    )
+inspect = commands.delegate(
+    inspect_sled,
+    "sled_id:int",
+    "inspected_at",
+    "@actor",
+    "result",
+    "notes?",
+)
 
 
-@commands.options("sled_id", "at")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Position of one sled at a date (manager)."""
-    return sled_position(
-        ctx.store,
-        commands.require_int(args, "sled_id"),
-        commands.require_date(args, "at"),
-    )
+position = commands.delegate(sled_position, "sled_id:int", "at:date")
 
 
 @commands.options("hip_width_mm", "bucket_width_mm")
@@ -300,11 +287,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Sled summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return sleds_summary(ctx.store, start, end)
+summary = commands.delegate(sleds_summary, "window")
 
 
 COMMANDS = commands.registry(
