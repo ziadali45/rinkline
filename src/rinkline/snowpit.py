@@ -190,11 +190,11 @@ def clear_drain(
 
 def snowpit_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Loads, melt water, and energy over a window (manager)."""
-    loads = store.list_between(
+    loads = store.between(
         "snowpit_loads",
         "dumped_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     snow = commands.total_cents(loads, "snow_litres")
@@ -233,22 +233,16 @@ list_checks = commands.lister("snowpit_drain_checks", order="checked_at", filter
 list_clearings = commands.lister("snowpit_clearings", order="cleared_at")
 
 
-@commands.options("at")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Pit balance and drain state at a date."""
-    return pit_position(ctx.store, commands.require_date(args, "at"))
+position = commands.delegate(pit_position, "at:date")
 
 
-@commands.options("cleared_at", "silt_removed_kg", "cost_cents")
-def clear(ctx: commands.Context, args: commands.Args) -> Record:
-    """Clear a blocked pit drain (manager)."""
-    return clear_drain(
-        ctx.store,
-        commands.require(args, "cleared_at"),
-        ctx.actor.name,
-        commands.require_int(args, "silt_removed_kg"),
-        commands.optional_int(args, "cost_cents", 0),
-    )
+clear = commands.delegate(
+    clear_drain,
+    "cleared_at",
+    "@actor",
+    "silt_removed_kg:int",
+    "cost_cents:int=0",
+)
 
 
 @commands.options("snow_litres", "meltwater_litres")
@@ -263,11 +257,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Snow pit summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return snowpit_summary(ctx.store, start, end)
+summary = commands.delegate(snowpit_summary, "window")
 
 
 COMMANDS = commands.registry(
