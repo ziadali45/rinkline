@@ -119,11 +119,11 @@ def _scheduled_minutes(store: Store, staff_id: int, starts: datetime) -> float:
     rows inside the window free their allowance.
     """
     week_start, week_end = week_bounds(starts)
-    rows = store.list_between(
+    rows = store.between(
         "staff_shifts",
         "starts_at",
-        format_ts(week_start),
-        format_ts(week_end),
+        week_start,
+        week_end,
         where={"staff_id": staff_id},
     )
     return sum(
@@ -389,47 +389,31 @@ dispute_appraisal = commands.transitioner("staff_appraisals", "disputed")
 overturn_warning = commands.transitioner("staff_warnings", "overturned")
 
 
-@commands.options("staff_id", "appraised_at", "rating", "strengths", "development")
-def appraisal_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record an appraisal (manager)."""
-    return record_appraisal(
-        ctx.store,
-        commands.require_int(args, "staff_id"),
-        commands.require(args, "appraised_at"),
-        ctx.actor.name,
-        commands.require_int(args, "rating"),
-        commands.require(args, "strengths"),
-        commands.require(args, "development"),
-    )
+appraisal_add = commands.delegate(
+    record_appraisal,
+    "staff_id:int",
+    "appraised_at",
+    "@actor",
+    "rating:int",
+    "strengths",
+    "development",
+)
 
 
-@commands.options("staff_id", "warned_at", "level", "reason")
-def warning_add(ctx: commands.Context, args: commands.Args) -> Record:
-    """Issue a warning; expiry computed (manager)."""
-    return issue_warning(
-        ctx.store,
-        commands.require_int(args, "staff_id"),
-        commands.require(args, "warned_at"),
-        commands.require(args, "level"),
-        commands.require(args, "reason"),
-        ctx.actor.name,
-    )
+warning_add = commands.delegate(
+    issue_warning,
+    "staff_id:int",
+    "warned_at",
+    "level",
+    "reason",
+    "@actor",
+)
 
 
-@commands.options("at", "within_days")
-def reviews_due_cmd(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Appraisal reviews due inside a horizon (manager)."""
-    return reviews_due(
-        ctx.store,
-        commands.require_date(args, "at"),
-        commands.optional_int(args, "within_days", 30),
-    )
+reviews_due_cmd = commands.delegate(reviews_due, "at:date", "within_days:int=30")
 
 
-@commands.options("at")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Staff summary at an explicit date (manager)."""
-    return staff_summary(ctx.store, commands.require_date(args, "at"))
+summary = commands.delegate(staff_summary, "at:date")
 
 
 COMMANDS = commands.registry(
