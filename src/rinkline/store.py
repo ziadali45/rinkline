@@ -12,9 +12,10 @@ import builtins
 import sqlite3
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Any
 
-from rinkline.dates import now_text, overlaps, parse_ts
+from rinkline.dates import format_ts, now_text, overlaps, parse_ts
 from rinkline.db import all_table_columns
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import ConflictError, NotFoundError, TransitionError, ValidationError
@@ -172,6 +173,42 @@ class Store:
         params.append(end)
         sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses) + f" ORDER BY {_q(field)}"
         return [dict(row) for row in self.conn.execute(sql, params)]
+
+    def between(
+        self,
+        table: str,
+        field: str,
+        start: datetime,
+        end: datetime,
+        *,
+        where: Mapping[str, Any] | None = None,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> builtins.list[Record]:
+        """``list_between`` for callers holding datetimes, not text.
+
+        Summary services receive an explicit operator window as
+        datetimes; spelling ``format_ts(start), format_ts(end)`` at
+        every call site (and occasionally formatting one bound
+        differently) was pure noise. The half-open SQL window and
+        its bound parameters are exactly ``list_between``'s.
+        """
+        return self.list_between(
+            table, field, format_ts(start), format_ts(end), where=where, exclude=exclude
+        )
+
+    def get_in(self, table: str, record_id: int, allowed: tuple[str, ...], label: str) -> Record:
+        """Fetch a parent row and refuse unless its status allows use.
+
+        Validation hooks kept spelling "get the parent, compare its
+        status, raise a conflict naming it" per slice. The label is
+        the slice's own noun (``"credential"``, ``"sled"``), so the
+        refusal still reads in domain terms, and the check runs
+        inside the caller's write transaction like any other hook.
+        """
+        row = self.get(table, record_id)
+        if row["status"] not in allowed:
+            raise ConflictError(f"{label} #{record_id} is {row['status']}")
+        return row
 
     def latest(
         self,
