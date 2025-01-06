@@ -253,40 +253,23 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("season")
-def honours(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Public honours list for a season."""
-    return honours_list(ctx.store, commands.require(args, "season"))
+honours = commands.delegate(honours_list, "season")
 
 
-@commands.options("trophy_id", "holder_name", "taken_at", "return_due_at", "condition_out")
-def lend(ctx: commands.Context, args: commands.Args) -> Record:
-    """Lend a trophy on a custody record (manager)."""
-    return lend_trophy(
-        ctx.store,
-        commands.require_int(args, "trophy_id"),
-        commands.require(args, "holder_name"),
-        commands.require(args, "taken_at"),
-        commands.require(args, "return_due_at"),
-        commands.require(args, "condition_out"),
-    )
+lend = commands.delegate(
+    lend_trophy,
+    "trophy_id:int",
+    "holder_name",
+    "taken_at",
+    "return_due_at",
+    "condition_out",
+)
 
 
-@commands.options("custody_id", "returned_at", "condition_in")
-def return_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """Return a trophy to the cabinet (manager)."""
-    return return_trophy(
-        ctx.store,
-        commands.require_int(args, "custody_id"),
-        commands.require(args, "returned_at"),
-        commands.require(args, "condition_in"),
-    )
+return_cmd = commands.delegate(return_trophy, "custody_id:int", "returned_at", "condition_in")
 
 
-@commands.options("at")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Trophy cabinet summary at a date (manager)."""
-    return trophies_summary(ctx.store, commands.require_date(args, "at"))
+summary = commands.delegate(trophies_summary, "at:date")
 
 
 COMMANDS = commands.registry(
