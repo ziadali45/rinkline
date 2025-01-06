@@ -205,8 +205,8 @@ def expire_offers(store: Store, session_id: int, at: datetime) -> Record:
 
 def tryouts_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Sessions, evaluations, and offers over a window (manager)."""
-    sessions = store.list_between("tryout_sessions", "starts_at", format_ts(start), format_ts(end))
-    offers = store.list_between("tryout_offers", "offered_at", format_ts(start), format_ts(end))
+    sessions = store.between("tryout_sessions", "starts_at", start, end)
+    offers = store.between("tryout_offers", "offered_at", start, end)
     return {
         "sessions": len(sessions),
         "by_age_group": commands.counts_by(sessions, "age_group", AGE_GROUPS),
@@ -256,36 +256,16 @@ list_offers = commands.lister(
 )
 
 
-@commands.options("session_id")
-def ranking(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Composite ranking for a session (manager)."""
-    return rankings(ctx.store, commands.require_int(args, "session_id"))
+ranking = commands.delegate(rankings, "session_id:int")
 
 
-@commands.options("id", "response", "at")
-def respond(ctx: commands.Context, args: commands.Args) -> Record:
-    """Accept or decline an offer before expiry (manager)."""
-    return respond_offer(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require(args, "response"),
-        commands.require(args, "at"),
-    )
+respond = commands.delegate(respond_offer, "id:int", "response", "at")
 
 
-@commands.options("session_id", "at")
-def expire(ctx: commands.Context, args: commands.Args) -> Record:
-    """Expire stale offers in a session (manager)."""
-    return expire_offers(
-        ctx.store, commands.require_int(args, "session_id"), commands.require_date(args, "at")
-    )
+expire = commands.delegate(expire_offers, "session_id:int", "at:date")
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Tryout summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return tryouts_summary(ctx.store, start, end)
+summary = commands.delegate(tryouts_summary, "window")
 
 
 COMMANDS = commands.registry(
