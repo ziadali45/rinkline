@@ -22,7 +22,7 @@ import math
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -203,12 +203,12 @@ def staff_position(store: Store, staff_name: str) -> Record:
 
 def uniforms_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Issues, returns, and low stock over a window (manager)."""
-    issues = store.list_between("uniform_issues", "issued_at", format_ts(start), format_ts(end))
-    returns = store.list_between(
+    issues = store.between("uniform_issues", "issued_at", start, end)
+    returns = store.between(
         "uniform_returns",
         "returned_at",
-        format_ts(start),
-        format_ts(end),
+        start,
+        end,
         where={"status": "recorded"},
     )
     low = [
@@ -243,34 +243,13 @@ list_returns = commands.lister(
 )
 
 
-@commands.options("staff_name", "item", "size", "issued_at")
-def issue(ctx: commands.Context, args: commands.Args) -> Record:
-    """Issue a uniform item against stock (manager)."""
-    return issue_uniform(
-        ctx.store,
-        commands.require(args, "staff_name"),
-        commands.require(args, "item"),
-        commands.require(args, "size"),
-        commands.require(args, "issued_at"),
-    )
+issue = commands.delegate(issue_uniform, "staff_name", "item", "size", "issued_at")
 
 
-@commands.options("issue_id", "returned_at", "grade")
-def return_cmd(ctx: commands.Context, args: commands.Args) -> Record:
-    """Return a uniform item with a grade (manager)."""
-    return return_uniform(
-        ctx.store,
-        commands.require_int(args, "issue_id"),
-        commands.require(args, "returned_at"),
-        commands.require(args, "grade"),
-        ctx.actor.name,
-    )
+return_cmd = commands.delegate(return_uniform, "issue_id:int", "returned_at", "grade", "@actor")
 
 
-@commands.options("staff_name")
-def position(ctx: commands.Context, args: commands.Args) -> Record:
-    """Uniform position for one staff member (manager)."""
-    return staff_position(ctx.store, commands.require(args, "staff_name"))
+position = commands.delegate(staff_position, "staff_name")
 
 
 @commands.options("item", "grade")
@@ -286,11 +265,7 @@ def quote(_ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Uniform summary over a window (manager)."""
-    start, end = commands.date_window(args)
-    return uniforms_summary(ctx.store, start, end)
+summary = commands.delegate(uniforms_summary, "window")
 
 
 COMMANDS = commands.registry(
