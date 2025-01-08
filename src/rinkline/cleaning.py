@@ -33,6 +33,7 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from functools import partial
 
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
@@ -369,49 +370,21 @@ def summary(ctx: commands.Context, args: commands.Args) -> Record:
     }
 
 
-@commands.options("id", "units")
-def stock_use(ctx: commands.Context, args: commands.Args) -> Record:
-    """Use consumable stock; never below zero."""
-    return move_stock(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require_int(args, "units"),
-        restock=False,
-    )
+stock_use = commands.delegate(partial(move_stock, restock=False), "id:int", "units:int")
 
 
-@commands.options("id", "units")
-def stock_restock(ctx: commands.Context, args: commands.Args) -> Record:
-    """Restock consumable units."""
-    return move_stock(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require_int(args, "units"),
-        restock=True,
-    )
+stock_restock = commands.delegate(partial(move_stock, restock=True), "id:int", "units:int")
 
 
-@commands.options()
-def low_stock_cmd(ctx: commands.Context, _args: commands.Args) -> list[Record]:
-    """Consumables at or under reorder level."""
-    return low_stock(ctx.store)
+low_stock_cmd = commands.delegate(low_stock)
 
 
-@commands.options("id", "at", "actual_minutes")
-def deep_clean_complete(ctx: commands.Context, args: commands.Args) -> Record:
-    """Complete a deep clean; variance named."""
-    return complete_deep_clean(
-        ctx.store,
-        commands.require_int(args, "id"),
-        commands.require_date(args, "at"),
-        commands.require_int(args, "actual_minutes"),
-    )
+deep_clean_complete = commands.delegate(
+    complete_deep_clean, "id:int", "at:date", "actual_minutes:int"
+)
 
 
-@commands.options("at")
-def deep_clean_due_cmd(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Deep cleans due at an explicit date."""
-    return deep_clean_due(ctx.store, commands.require_date(args, "at"))
+deep_clean_due_cmd = commands.delegate(deep_clean_due, "at:date")
 
 
 COMMANDS = commands.registry(
