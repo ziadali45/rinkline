@@ -175,6 +175,15 @@ _SLICE_NAMES = (
     "bootdrying",
     "sleds",
     "costumes",
+    # Ice depth: racing, dance, clinics, plant, and cover.
+    "speed_skating",
+    "ice_dance",
+    "power_skating",
+    "flood_water",
+    "subfloor",
+    "rink_lighting",
+    "mascot",
+    "insurance",
 )
 
 
