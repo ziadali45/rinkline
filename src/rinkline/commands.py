@@ -46,6 +46,7 @@ from rinkline.command_args import (
     total_cents,
     window_rows,
 )
+from rinkline.errors import ValidationError
 from rinkline.store import Record, Store
 
 __all__ = [
@@ -54,6 +55,7 @@ __all__ = [
     "Context",
     "Handler",
     "by_status",
+    "calculator",
     "cmd",
     "count_where",
     "counts_by",
@@ -275,7 +277,10 @@ def _delegate_values(ctx: Context, args: Args, specs: tuple[str, ...]) -> list[A
     actor (never argv, so attribution cannot be spoofed), ``window``
     expands to the validated ``--from``/``--to`` datetimes, and
     ``payment`` is a positive ``--amount-cents`` with its explicit
-    ``--at`` date. Anything else is a config error at import time
+    ``--at`` date, ``name:csv`` an optional comma list of names and
+    ``name:ints`` an optional comma list of integers (both empty
+    when absent; the service refuses an empty list where one is
+    required). Anything else is a config error at import time
     via :func:`delegate`, not a silent pass-through at runtime.
     """
     values: list[Any] = []
@@ -327,6 +332,18 @@ def _delegate_values(ctx: Context, args: Args, specs: tuple[str, ...]) -> list[A
                 values.append(args[name])
             elif kind == "flag":
                 values.append(flag_value(args, name))
+            elif kind == "csv":
+                values.append(
+                    tuple(part.strip() for part in optional(args, name).split(",") if part.strip())
+                )
+            elif kind == "ints":
+                raw = optional(args, name)
+                try:
+                    values.append(tuple(int(part) for part in raw.split(",") if part.strip()))
+                except ValueError:
+                    raise ValidationError(
+                        f"--{name} must be comma-separated integers: {raw!r}"
+                    ) from None
             else:
                 raise ValueError(f"unknown delegate spec {spec!r}")
     return values
@@ -344,10 +361,21 @@ def delegate(service: Callable[..., Any], *specs: str) -> Callable[[Context, Arg
     options are derived from the same specs that parse them.
     Handlers with a real branch keep writing a plain function.
     """
-    options = _delegate_options(specs)
-    # Validate the grammar now, at import time, not on first call:
-    # a malformed spec is a config error in the slice, and the CLI
-    # must refuse to start rather than fail one command later.
+    options = _checked_options(specs)
+
+    def handle(ctx: Context, args: Args) -> Any:
+        return service(ctx.store, *_delegate_values(ctx, args, specs))
+
+    handle.options = options  # type: ignore[attr-defined]
+    return handle
+
+
+def _checked_options(specs: tuple[str, ...]) -> tuple[str, ...]:
+    """Option names for specs, grammar validated at import time.
+
+    A malformed spec is a config error in the slice, and the CLI
+    must refuse to start rather than fail one command later.
+    """
     for spec in specs:
         if spec in ("@actor", "@role", "window", "payment"):
             continue
@@ -363,11 +391,25 @@ def delegate(service: Callable[..., Any], *specs: str) -> Callable[[Context, Arg
             "datestr?",
             "flag",
             "flag=true",
+            "csv",
+            "ints",
         ):
             raise ValueError(f"unknown delegate spec {spec!r}")
+    return _delegate_options(specs)
+
+
+def calculator(fn: Callable[..., Any], *specs: str) -> Callable[[Context, Args], Any]:
+    """Handler for a pure quote: convert argv, call ``fn`` (no store).
+
+    Quote commands kept hand-writing the same extraction around a
+    pure pricing or sizing function. The slice still names the
+    function and every argument spec explicitly, and the documented
+    options derive from those specs exactly as with ``delegate``.
+    """
+    options = _checked_options(specs)
 
     def handle(ctx: Context, args: Args) -> Any:
-        return service(ctx.store, *_delegate_values(ctx, args, specs))
+        return fn(*_delegate_values(ctx, args, specs))
 
     handle.options = options  # type: ignore[attr-defined]
     return handle
