@@ -181,6 +181,16 @@ MANAGER_GROUPS: dict[str, str] = {
     "sleds": "add fit fittings inspect inspections list position return summary",
     "costumes": "add alter alterations clean cleanings hire hires list return summary",
     "players": "check suspend suspension-overturn suspension-serve suspensions",
+    "speedskating": "best laps pairs races result summary transponder-add transponders",
+    "icedance": "end pairings partner-add partners position summary tests unpaired",
+    "powerskating": ("assessments cancel clinic-add clinics complete enrolments position summary"),
+    "floodwater": "batches discard stock summary tests unit-add unit-retire units",
+    "subfloor": "isolate loop-add loops position readings reinstate retire risks summary",
+    "lux": "measurements position rig-add rig-retire rigs scene-add scenes summary usages",
+    "mascot": ("appearances book cancel clean cleanings mascot-add mascots position rest summary"),
+    "insurance": (
+        "assess claims lapse policies policy-add position reject report settlements settle summary"
+    ),
 }
 
 
