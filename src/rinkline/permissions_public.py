@@ -120,6 +120,14 @@ VIEWER_GROUPS: dict[str, str] = {
     "costumes": "catalogue quote",
     "equipment": "warranties-expiring",
     "lost": "bins",
+    "speedskating": "catalogue quote",
+    "icedance": "catalogue quote",
+    "powerskating": "catalogue quote",
+    "floodwater": "catalogue quote",
+    "subfloor": "catalogue quote",
+    "lux": "catalogue quote",
+    "mascot": "catalogue quote",
+    "insurance": "catalogue quote",
 }
 
 
@@ -239,4 +247,11 @@ OPERATOR_GROUPS: dict[str, str] = {
     "rigging": "hang strike",
     "conversion": "check refreeze",
     "bootdrying": "cycle cycle-complete disinfect",
+    "speedskating": "battery lap race-add",
+    "icedance": "pair test",
+    "powerskating": "assess enrol withdraw",
+    "floodwater": "produce test use",
+    "subfloor": "reading",
+    "lux": "measure usage",
+    "mascot": "complete",
 }
