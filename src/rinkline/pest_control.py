@@ -287,26 +287,12 @@ def overdue_stations(store: Store, at: datetime) -> list[Record]:
 
 def pest_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Activity trend, station readings, and treatment cost."""
-    visits = store.list_between(
-        "pest_visits",
-        "visited_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
+    visits = store.between("pest_visits", "visited_at", start, end, where={"status": "recorded"})
+    readings = store.between(
+        "pest_station_readings", "read_at", start, end, where={"status": "recorded"}
     )
-    readings = store.list_between(
-        "pest_station_readings",
-        "read_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
-    treatments = store.list_between(
-        "pest_treatments",
-        "treated_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
+    treatments = store.between(
+        "pest_treatments", "treated_at", start, end, where={"status": "recorded"}
     )
     proofing_rows = store.list("pest_proofing")
     stations = store.list("pest_stations")
@@ -349,94 +335,47 @@ list_readings = commands.lister(
 )
 
 
-@commands.options(
-    "visited_at",
+visit = commands.delegate(
+    record_visit,
+    "visited_at:datestr",
     "technician",
-    "stations_checked",
-    "stations_with_take",
-    "take_grams",
-    "station_codes",
+    "stations_checked:int",
+    "stations_with_take:int=0",
+    "take_grams:int=0",
+    "station_codes:csv",
 )
-def visit(ctx: commands.Context, args: commands.Args) -> Record:
-    """Record a visit; checked stations get their clock restarted."""
-    commands.require_date(args, "visited_at")
-    codes = tuple(
-        code.strip() for code in commands.optional(args, "station_codes").split(",") if code.strip()
-    )
-    return record_visit(
-        ctx.store,
-        args["visited_at"],
-        commands.require(args, "technician"),
-        commands.require_int(args, "stations_checked"),
-        commands.optional_int(args, "stations_with_take", 0),
-        commands.optional_int(args, "take_grams", 0),
-        codes,
-    )
 
 
-@commands.options("station_id", "visit_id", "read_at", "take_grams", "bait_remaining_pct")
-def station_reading(ctx: commands.Context, args: commands.Args) -> Record:
-    """Read one bait station: take grams and bait remaining."""
-    commands.require_date(args, "read_at")
-    return record_station_reading(
-        ctx.store,
-        commands.require_int(args, "station_id"),
-        commands.require_int(args, "visit_id"),
-        args["read_at"],
-        commands.optional_int(args, "take_grams", 0),
-        commands.optional_int(args, "bait_remaining_pct", 100),
-    )
+station_reading = commands.delegate(
+    record_station_reading,
+    "station_id:int",
+    "visit_id:int",
+    "read_at:datestr",
+    "take_grams:int=0",
+    "bait_remaining_pct:int=100",
+)
 
 
-@commands.options("visit_id", "treated_at", "method", "justification", "cost_cents")
-def treat(ctx: commands.Context, args: commands.Args) -> Record:
-    """Treat only on evidence or a recorded justification."""
-    commands.require_date(args, "treated_at")
-    return record_treatment(
-        ctx.store,
-        commands.require_int(args, "visit_id"),
-        args["treated_at"],
-        commands.require(args, "method"),
-        commands.optional(args, "justification"),
-        commands.optional_int(args, "cost_cents", 0),
-    )
+treat = commands.delegate(
+    record_treatment,
+    "visit_id:int",
+    "treated_at:datestr",
+    "method",
+    "justification?",
+    "cost_cents:int=0",
+)
 
 
-@commands.options("area", "defect", "found_at")
-def proofing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Open a proofing defect with its remedy deadline computed."""
-    commands.require_date(args, "found_at")
-    return open_proofing(
-        ctx.store,
-        commands.require(args, "area"),
-        commands.require(args, "defect"),
-        args["found_at"],
-    )
+proofing = commands.delegate(open_proofing, "area", "defect", "found_at:datestr")
 
 
-@commands.options("id", "fix", "at")
-def close_proofing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Close a proofing defect with the fix recorded (manager)."""
-    commands.require_date(args, "at")
-    return ctx.store.transition(
-        "pest_proofing",
-        commands.require_int(args, "id"),
-        "closed",
-        {"fix": commands.require(args, "fix")},
-    )
+close_proofing = commands.dated_transitioner("pest_proofing", "closed", extra_keys=("fix",))
 
 
-@commands.options("at")
-def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Stations past their check interval at an explicit date."""
-    return overdue_stations(ctx.store, commands.require_date(args, "at"))
+overdue = commands.delegate(overdue_stations, "at:date")
 
 
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Activity trend and treatment cost over a window (manager)."""
-    start, end = commands.date_window(args)
-    return pest_summary(ctx.store, start, end)
+summary = commands.delegate(pest_summary, "window")
 
 
 COMMANDS = commands.registry(
