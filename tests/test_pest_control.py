@@ -37,7 +37,8 @@ def visit(ctx: Ctx, **over: str) -> Record:
         "station_codes": "PS-1",
     }
     values.update(over)
-    return pests.visit(ctx("operator"), values)
+    result: Record = pests.visit(ctx("operator"), values)
+    return result
 
 
 def test_activity_and_due_arithmetic_exact() -> None:
