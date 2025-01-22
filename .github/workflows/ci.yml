@@ -10,9 +10,18 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The package declares >=3.12; test the floor and the
+        # current release so a 3.13-only breakage is caught here,
+        # not on the rink machine.
+        python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v3
+        with:
+          python-version: ${{ matrix.python-version }}
       - name: Install
         run: pip install -e .
       - name: Lint
@@ -23,8 +32,13 @@ jobs:
         run: mypy
       - name: Duplication gate
         run: uv run python scripts/duplication.py
-      - name: Tests
-        run: pytest
+      - name: Tests with coverage
+        # Coverage is measured and reported (config in
+        # pyproject.toml); the suite itself is the gate, the
+        # percentage is evidence, not a target to game.
+        run: |
+          uv run --with coverage coverage run -m pytest
+          uv run --with coverage coverage report
       - name: Dependency audit
         run: uv run --with pip-audit pip-audit
   release:
