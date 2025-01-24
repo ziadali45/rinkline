@@ -1287,6 +1287,8 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline subfloor retire` | manager | `--id` | Retire a loop (manager). |
 | `rinkline subfloor risks` | manager | `--at` | Frost-risk and overdue loops (manager). |
 | `rinkline subfloor summary` | manager | `--from`, `--to` | Subfloor summary over a window (manager). |
+| `rinkline system audit` | admin | `--limit`, `--outcome`, `--actor-name`, `--command-name` | Audit log rows, newest first (admin). |
+| `rinkline system audit-prune` | admin | `--before`, `--at` | Prune audit rows past retention (admin). |
 | `rinkline system health` | viewer | — | Database and schema health. |
 | `rinkline system metrics` | manager | — | Prometheus metrics text. |
 | `rinkline teams add` | manager | `--league-id`, `--name`, `--captain-name`, `--roster-size` | Register a team in a league. |
