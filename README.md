@@ -52,7 +52,9 @@ config/migration 6.
 - **Timestamps** are stored as UTC ISO-8601 (`...Z`). Input may carry
   an offset; naive datetimes are rejected rather than guessed.
 - **Observability.** Structured JSON logs (structlog) to stderr with
-  credential-looking keys scrubbed, an audit row per command,
+  credential-looking keys scrubbed, an audit row per command
+  (including authentication and permission failures; read or prune
+  it with the admin-only `system audit` / `system audit-prune`),
   `system health`, and Prometheus text from `system metrics`.
   Sentry activates only when `SENTRY_DSN` is set in the environment
   and the optional `sentry` extra is installed; events are scrubbed
@@ -163,8 +165,11 @@ a tampered history.
 
 ## Contributing
 
-Add a slice as one module plus its migration, permission groups,
-tests, and a regenerated command reference. Keep files under 500
-lines, factor shared shapes into `commands` instead of copying
-them, never raise the duplication ceilings, and never edit a
-shipped migration — append the next version.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the slice contract and
+the gates, [SECURITY.md](SECURITY.md) for the threat model, and
+[CHANGELOG.md](CHANGELOG.md) for what changed per release. In
+short: add a slice as one module plus its migration, permission
+groups, tests, and a regenerated command reference; keep files
+under 500 lines, factor shared shapes into `commands` instead of
+copying them, never raise the duplication ceilings, and never
+edit a shipped migration — append the next version.
