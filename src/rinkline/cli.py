@@ -33,11 +33,19 @@ from rinkline.auth import (
 )
 from rinkline.commands import Args, Command, Context, require
 from rinkline.db import connect
-from rinkline.errors import ConfigError, RinklineError, StorageError, ValidationError
+from rinkline.errors import (
+    ConfigError,
+    InternalError,
+    RinklineError,
+    StorageError,
+    ValidationError,
+)
 from rinkline.observability import (
+    audit_rows,
     configure_logging,
     health,
     init_sentry,
+    prune_audit,
     record_audit,
     render_metrics,
 )
@@ -220,6 +228,26 @@ def _system_metrics(ctx: Context, _args: Args) -> str:
     return render_metrics(ctx.conn)
 
 
+def _system_audit(ctx: Context, args: Args) -> list[dict[str, Any]]:
+    limit = 100
+    if "limit" in args:
+        try:
+            limit = int(args["limit"])
+        except ValueError:
+            raise ValidationError(f"--limit must be an integer: {args['limit']!r}") from None
+    return audit_rows(
+        ctx.conn,
+        limit=limit,
+        outcome=args.get("outcome"),
+        actor=args.get("actor_name"),
+        command=args.get("command_name"),
+    )
+
+
+def _system_audit_prune(ctx: Context, args: Args) -> dict[str, Any]:
+    return prune_audit(ctx.conn, require(args, "before"), require(args, "at"))
+
+
 def _actors_add(ctx: Context, args: Args) -> dict[str, Any]:
     actor, token = create_actor(
         ctx.conn, require(args, "name"), require(args, "role"), args.get("new_token")
@@ -240,6 +268,18 @@ def _actors_deactivate(ctx: Context, args: Args) -> dict[str, str]:
 _SYSTEM_COMMANDS = (
     Command("system health", "Database and schema health.", _system_health),
     Command("system metrics", "Prometheus metrics text.", _system_metrics),
+    Command(
+        "system audit",
+        "Audit log rows, newest first (admin).",
+        _system_audit,
+        ("limit", "outcome", "actor_name", "command_name"),
+    ),
+    Command(
+        "system audit-prune",
+        "Prune audit rows past retention (admin).",
+        _system_audit_prune,
+        ("before", "at"),
+    ),
     Command(
         "actors add",
         "Register an actor; prints its token once.",
@@ -316,11 +356,20 @@ def run(argv: list[str]) -> Any:
     conn = connect(db_path)
     try:
         store = Store(conn, SPECS)
-        if _bootstrap_allowed(conn, command_name):
-            actor = Actor(id=0, name="bootstrap", role="admin")
-        else:
-            actor = authenticate(conn, actor_name, token)
-            require_permission(actor, command_name)
+        # Authentication and authorisation failures are audited too:
+        # a refused token or an under-privileged actor is exactly
+        # the event the log exists for. The claimed name is recorded
+        # (or "unauthenticated"), never the token.
+        claimed = actor_name or "unauthenticated"
+        try:
+            if _bootstrap_allowed(conn, command_name):
+                actor = Actor(id=0, name="bootstrap", role="admin")
+            else:
+                actor = authenticate(conn, actor_name, token)
+                require_permission(actor, command_name)
+        except RinklineError as exc:
+            record_audit(conn, claimed, command_name, "error", exc.code)
+            raise
         ctx = Context(conn=conn, store=store, actor=actor)
         try:
             result = command.handler(ctx, options)
@@ -332,6 +381,19 @@ def run(argv: list[str]) -> Any:
             # it must not escape as a bare traceback with no audit row.
             record_audit(conn, actor.name, command_name, "error", "storage")
             raise StorageError(f"database error during {command_name}: {exc}") from exc
+        except Exception as exc:
+            # Anything else is a bug, not an operator error: audit
+            # it, log the type for Sentry, and render a typed
+            # internal error instead of leaking a traceback (whose
+            # frames and values do not belong on a terminal).
+            record_audit(conn, actor.name, command_name, "error", "internal")
+            configure_logging().error(
+                "command_internal_error",
+                command=command_name,
+                actor=actor.name,
+                error_type=type(exc).__name__,
+            )
+            raise InternalError(f"internal error during {command_name}") from exc
         record_audit(conn, actor.name, command_name, "ok")
         configure_logging().info(
             "command_ok", command=command_name, actor=actor.name, role=actor.role
