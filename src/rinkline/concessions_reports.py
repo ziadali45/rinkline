@@ -7,7 +7,7 @@ blending arithmetic it shares with receiving) is one reviewable unit.
 from __future__ import annotations
 
 from rinkline import commands
-from rinkline.dates import parse_ts
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ValidationError
 from rinkline.store import Record
 
@@ -65,34 +65,50 @@ def write_off_expired(ctx: commands.Context, args: commands.Args) -> list[Record
 
 @commands.options("from", "to")
 def sales_summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Window totals by category and payment; margin is an estimate."""
+    """Window totals by category and payment; margin is an estimate.
+
+    Aggregated in SQL over the inclusive ``[from, to]`` window this
+    report has always used: identifiers are literals in this
+    module, every value (status, both bounds) is a bound
+    parameter, and no sale row is loaded to be summed in Python.
+    Categories and payments with no sale stay absent, as before.
+    """
     start, end = commands.date_window(args)
-    items = {int(item["id"]): item for item in ctx.store.list("concession_items")}
-    by_category: dict[str, Record] = {}
-    by_payment: dict[str, int] = {}
-    gross = 0
-    units = 0
-    estimated_margin = 0
-    for sale in ctx.store.list("concession_sales", where={"status": "completed"}):
-        sold_at = parse_ts(str(sale["sold_at"]))
-        if not start <= sold_at <= end:
-            continue
-        item = items[int(sale["item_id"])]
-        quantity = int(sale["quantity"])
-        gross += int(sale["total_cents"])
-        units += quantity
-        estimated_margin += quantity * (int(sale["unit_price_cents"]) - int(item["cost_cents"]))
-        bucket = by_category.setdefault(str(item["category"]), {"units": 0, "gross_cents": 0})
-        bucket["units"] += quantity
-        bucket["gross_cents"] += int(sale["total_cents"])
-        payment = str(sale["payment"])
-        by_payment[payment] = by_payment.get(payment, 0) + int(sale["total_cents"])
+    bounds = ("completed", format_ts(start), format_ts(end))
+    where = "s.status = ? AND s.sold_at >= ? AND s.sold_at <= ?"
+    totals = ctx.conn.execute(
+        "SELECT COALESCE(SUM(s.quantity), 0) AS units,"
+        " COALESCE(SUM(s.total_cents), 0) AS gross_cents,"
+        " COALESCE(SUM(s.quantity * (s.unit_price_cents - i.cost_cents)), 0)"
+        " AS estimated_margin_cents"
+        " FROM concession_sales s JOIN concession_items i ON i.id = s.item_id"
+        f" WHERE {where}",
+        bounds,
+    ).fetchone()
+    by_category: dict[str, Record] = {
+        str(row["category"]): {"units": int(row["units"]), "gross_cents": int(row["gross"])}
+        for row in ctx.conn.execute(
+            "SELECT i.category AS category, SUM(s.quantity) AS units,"
+            " SUM(s.total_cents) AS gross"
+            " FROM concession_sales s JOIN concession_items i ON i.id = s.item_id"
+            f" WHERE {where} GROUP BY i.category",
+            bounds,
+        )
+    }
+    by_payment: dict[str, int] = {
+        str(row["payment"]): int(row["gross"])
+        for row in ctx.conn.execute(
+            "SELECT s.payment AS payment, SUM(s.total_cents) AS gross"
+            f" FROM concession_sales s WHERE {where} GROUP BY s.payment",
+            bounds,
+        )
+    }
     return {
         "from": args["from"],
         "to": args["to"],
-        "units": units,
-        "gross_cents": gross,
-        "estimated_margin_cents": estimated_margin,
+        "units": int(totals["units"]),
+        "gross_cents": int(totals["gross_cents"]),
+        "estimated_margin_cents": int(totals["estimated_margin_cents"]),
         "by_category": by_category,
         "by_payment_cents": by_payment,
     }
