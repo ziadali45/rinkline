@@ -78,3 +78,16 @@ class MigrationError(RinklineError):
 
     code = "migration"
     exit_code = 6
+
+
+class InternalError(RinklineError):
+    """An unexpected failure, audited and rendered without a traceback.
+
+    The original exception is chained for logs and Sentry; the
+    operator sees a stable code and the command that failed, never
+    a bare stack trace and never the exception's raw message, which
+    may carry paths or values that do not belong on a terminal.
+    """
+
+    code = "internal"
+    exit_code = 6
