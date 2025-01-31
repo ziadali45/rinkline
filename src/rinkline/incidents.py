@@ -270,20 +270,32 @@ def overdue_actions(store: Store, at: datetime) -> list[Record]:
 
 
 def incident_summary(store: Store, start: datetime, end: datetime, at: datetime) -> Record:
-    """Incidents and actions over a window, overdue named at a date."""
-    rows = store.between("safety_incidents", "created_at", start, end)
-    actions = store.list("incident_actions")
+    """Incidents and actions over a window, overdue named at a date.
+
+    Every number is a bound-parameter SQL aggregate: the window
+    rows and the whole actions table are no longer loaded to be
+    counted in Python. Bands derive from the grouped severity
+    counts through the same thresholds ``severity_band`` applies.
+    """
+    window = ("created_at", start, end)
+    by_severity = store.group_counts("safety_incidents", "severity", window=window)
+    bands = {"minor": 0, "serious": 0, "major": 0}
+    for severity, n in by_severity.items():
+        bands[severity_band(int(severity))] += n
     return {
-        "incidents": len(rows),
-        "by_category": commands.counts_by(rows, "category", CATEGORIES),
-        "by_band": {
-            band: sum(1 for row in rows if severity_band(int(row["severity"])) == band)
-            for band in ("minor", "serious", "major")
-        },
-        "follow_up_required": sum(1 for row in rows if row["follow_up_required"]),
-        "resolved": commands.count_where(rows, "status", "resolved"),
-        "actions_open": commands.count_where(actions, "status", "open"),
-        "actions_verified": commands.count_where(actions, "status", "verified"),
+        "incidents": store.count_between("safety_incidents", "created_at", start, end),
+        "by_category": store.group_counts(
+            "safety_incidents", "category", window=window, choices=CATEGORIES
+        ),
+        "by_band": bands,
+        "follow_up_required": store.sum_between(
+            "safety_incidents", "follow_up_required", "created_at", start, end
+        ),
+        "resolved": store.count_between(
+            "safety_incidents", "created_at", start, end, {"status": "resolved"}
+        ),
+        "actions_open": store.count("incident_actions", {"status": "open"}),
+        "actions_verified": store.count("incident_actions", {"status": "verified"}),
         "actions_overdue": len(overdue_actions(store, at)),
         "witness_statements": store.count("incident_witnesses"),
     }
