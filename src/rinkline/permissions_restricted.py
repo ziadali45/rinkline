@@ -197,4 +197,7 @@ MANAGER_GROUPS: dict[str, str] = {
 ADMIN_GROUPS: dict[str, str] = {
     "actors": "add deactivate",
     "safeguarding": "bar bars cases close lift-bar",
+    # The audit log names actors and commands; reading or pruning
+    # it is admin-only, never manager.
+    "system": "audit audit-prune",
 }
