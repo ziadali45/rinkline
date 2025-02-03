@@ -111,10 +111,8 @@ def progress_report(student_name: str, milestones: list[Record]) -> Record:
 
 @commands.options("student_name")
 def progress(ctx: commands.Context, args: commands.Args) -> Record:
+    # Case-insensitive match in SQL; the milestones table is no
+    # longer loaded whole to find one student.
     name = commands.require(args, "student_name")
-    rows = [
-        row
-        for row in ctx.store.list("skill_milestones", order="achieved_at")
-        if str(row["student_name"]).lower() == name.lower()
-    ]
+    rows = ctx.store.list_lower("skill_milestones", "student_name", name, order="achieved_at")
     return progress_report(name, rows)
