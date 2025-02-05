@@ -305,22 +305,36 @@ def accept_waitlist_offer(store: Store, waitlist_id: int, at: datetime) -> Recor
 
 
 def session_summary(store: Store, start: datetime, end: datetime) -> Record:
-    """Admissions, revenue, and waitlist pressure over a window."""
-    sessions = store.between("sessions", "starts_at", start, end)
-    admissions = [
-        row
-        for session in sessions
-        for row in store.list("admissions", where={"session_id": session["id"]})
-    ]
-    live = [row for row in admissions if row["status"] == "admitted"]
+    """Admissions, revenue, and waitlist pressure over a window.
+
+    One bound-parameter join aggregate replaces the query per
+    session: identifiers are literals here, the window bounds are
+    bound, and no admission row is loaded to be summed in Python.
+    """
+    bounds = (format_ts(start), format_ts(end))
+    session_totals = store.conn.execute(
+        "SELECT COUNT(*) AS sessions, COALESCE(SUM(capacity), 0) AS capacity_places"
+        " FROM sessions WHERE starts_at >= ? AND starts_at < ?",
+        bounds,
+    ).fetchone()
+    admission_totals = store.conn.execute(
+        "SELECT"
+        " COALESCE(SUM(CASE WHEN a.status = 'admitted' THEN 1 ELSE 0 END), 0) AS admitted,"
+        " COALESCE(SUM(CASE WHEN a.status = 'admitted' THEN a.price_cents ELSE 0 END), 0)"
+        " AS revenue_cents,"
+        " COALESCE(SUM(CASE WHEN a.status = 'refunded' THEN 1 ELSE 0 END), 0) AS refunded"
+        " FROM admissions a JOIN sessions s ON s.id = a.session_id"
+        " WHERE s.starts_at >= ? AND s.starts_at < ?",
+        bounds,
+    ).fetchone()
     return {
-        "sessions": len(sessions),
-        "admissions": len(live),
-        "revenue_cents": commands.total_cents(live, "price_cents"),
-        "refunded": commands.count_where(admissions, "status", "refunded"),
+        "sessions": int(session_totals["sessions"]),
+        "admissions": int(admission_totals["admitted"]),
+        "revenue_cents": int(admission_totals["revenue_cents"]),
+        "refunded": int(admission_totals["refunded"]),
         "waitlist_waiting": store.count("session_waitlist", {"status": "waiting"}),
         "waitlist_converted": store.count("session_waitlist", {"status": "converted"}),
-        "capacity_places": sum(int(row["capacity"]) for row in sessions),
+        "capacity_places": int(session_totals["capacity_places"]),
     }
 
 
