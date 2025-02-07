@@ -1,0 +1,150 @@
+"""SQL aggregate reads for the store: counts, sums, grouping.
+
+Split from ``store`` so the transactional half stays reviewable.
+Summaries aggregate here with bound parameters instead of loading
+whole tables to filter or sum in Python. The mixin relies on the
+host store for ``conn``, ``spec`` and ``_where``; identifiers are
+checked against the declared spec and quoted, values are bound.
+"""
+
+from __future__ import annotations
+
+import builtins
+import sqlite3
+from collections.abc import Mapping
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from rinkline.dates import format_ts
+from rinkline.db import quote_identifier as _q
+from rinkline.errors import ValidationError
+from rinkline.store_spec import Record, Spec
+
+if TYPE_CHECKING:
+    pass
+
+
+class AggregateQueries:
+    """Bound-parameter aggregates mixed into :class:`rinkline.store.Store`."""
+
+    conn: sqlite3.Connection
+
+    def spec(self, table: str) -> Spec:  # pragma: no cover - host provides
+        raise NotImplementedError
+
+    def _where(
+        self,
+        table: str,
+        where: Mapping[str, Any] | None,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> tuple[builtins.list[str], builtins.list[Any]]:  # pragma: no cover
+        raise NotImplementedError
+
+    def _window_clauses(
+        self,
+        table: str,
+        window: tuple[str, str, str] | None,
+        where: Mapping[str, Any] | None,
+    ) -> tuple[builtins.list[str], builtins.list[Any]]:
+        """Equality clauses plus a half-open ``[start, end)`` window.
+
+        The window field is checked against the spec like every
+        other identifier; both bounds are bound parameters holding
+        explicit operator timestamps, never the clock.
+        """
+        clauses, params = self._where(table, where)
+        if window is not None:
+            field, start, end = window
+            if field not in self.spec(table).columns:
+                raise ValidationError(f"cannot window {table} by {field!r}")
+            clauses.append(f"{_q(field)} >= ?")
+            params.append(start)
+            clauses.append(f"{_q(field)} < ?")
+            params.append(end)
+        return clauses, params
+
+    def count_between(
+        self,
+        table: str,
+        field: str,
+        start: datetime,
+        end: datetime,
+        where: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Count rows in a half-open window, counted in SQL.
+
+        Summary services used to load a window of rows and call
+        ``len`` (or filter further in Python); the count is one
+        bound-parameter aggregate and no row leaves the database.
+        """
+        clauses, params = self._window_clauses(
+            table, (field, format_ts(start), format_ts(end)), where
+        )
+        sql = f"SELECT COUNT(*) FROM {_q(table)} WHERE " + " AND ".join(clauses)
+        return int(self.conn.execute(sql, params).fetchone()[0])
+
+    def sum_between(
+        self,
+        table: str,
+        field: str,
+        window_field: str,
+        start: datetime,
+        end: datetime,
+        where: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Exact integer sum of ``field`` over a half-open window."""
+        if field not in self.spec(table).columns:
+            raise ValidationError(f"cannot sum {table} by {field!r}")
+        clauses, params = self._window_clauses(
+            table, (window_field, format_ts(start), format_ts(end)), where
+        )
+        sql = f"SELECT COALESCE(SUM({_q(field)}), 0) FROM {_q(table)} WHERE " + " AND ".join(
+            clauses
+        )
+        return int(self.conn.execute(sql, params).fetchone()[0])
+
+    def group_counts(
+        self,
+        table: str,
+        field: str,
+        where: Mapping[str, Any] | None = None,
+        *,
+        window: tuple[str, datetime, datetime] | None = None,
+        choices: tuple[str, ...] = (),
+    ) -> dict[str, int]:
+        """Row counts per value of ``field``, grouped in SQL.
+
+        ``choices`` seeds every declared value at zero so a summary
+        reports the full catalogue, not only values that happened
+        to occur — the shape ``counts_by`` over loaded rows gave,
+        without loading the rows.
+        """
+        if field not in self.spec(table).columns:
+            raise ValidationError(f"cannot group {table} by {field!r}")
+        text_window = None
+        if window is not None:
+            text_window = (window[0], format_ts(window[1]), format_ts(window[2]))
+        clauses, params = self._window_clauses(table, text_window, where)
+        sql = f"SELECT {_q(field)} AS grp, COUNT(*) AS n FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += f" GROUP BY {_q(field)}"
+        counts = dict.fromkeys(choices, 0)
+        for row in self.conn.execute(sql, params):
+            counts[str(row["grp"])] = int(row["n"])
+        return counts
+
+    def list_lower(
+        self, table: str, field: str, value: str, order: str = "id"
+    ) -> builtins.list[Record]:
+        """Rows whose text ``field`` equals ``value``, case-insensitively.
+
+        The comparison runs in SQL (``LOWER`` on both sides, value
+        bound) instead of loading the table to fold case in Python;
+        the stored spelling is returned untouched.
+        """
+        spec = self.spec(table)
+        if field not in spec.columns or order not in spec.columns:
+            raise ValidationError(f"cannot match {table} by {field!r} ordered by {order!r}")
+        sql = f"SELECT * FROM {_q(table)} WHERE LOWER({_q(field)}) = LOWER(?) ORDER BY {_q(order)}"
+        return [dict(row) for row in self.conn.execute(sql, (value,))]
