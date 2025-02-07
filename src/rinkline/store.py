@@ -12,6 +12,7 @@ import builtins
 import sqlite3
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
@@ -19,6 +20,7 @@ from rinkline.dates import format_ts, now_text, overlaps, parse_ts
 from rinkline.db import all_table_columns
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import ConflictError, NotFoundError, TransitionError, ValidationError
+from rinkline.store_aggregates import AggregateQueries
 from rinkline.store_spec import (
     Field,
     Hook,
@@ -57,13 +59,19 @@ __all__ = [
 ]
 
 
-class Store:
+class Store(AggregateQueries):
     """Generic CRUD over spec'd tables on one SQLite connection."""
 
     def __init__(self, conn: sqlite3.Connection, specs: Mapping[str, Spec]) -> None:
         self.conn = conn
         self.specs = dict(specs)
-        self._depth = 0
+        # Nesting depth is per execution context, not plain instance
+        # state: two threads (or async tasks) sharing one Store must
+        # not mint the same savepoint name or commit each other's
+        # outermost transaction. The connection itself still belongs
+        # to one caller at a time; this removes the shared counter
+        # that made even sequential interleaving corrupt depth.
+        self._depth: ContextVar[int] = ContextVar(f"rinkline_depth_{id(self)}", default=0)
         # One schema query for every spec, not a PRAGMA per table.
         live = all_table_columns(conn)
         for table_spec in self.specs.values():
@@ -97,7 +105,7 @@ class Store:
         table: str,
         where: Mapping[str, Any] | None,
         exclude: Mapping[str, Any] | None = None,
-    ) -> tuple[list[str], list[Any]]:
+    ) -> tuple[builtins.list[str], builtins.list[Any]]:
         """Bound-parameter clauses; column names are whitelisted+quoted.
 
         Values are always bound parameters. Identifiers cannot be
@@ -259,21 +267,24 @@ class Store:
 
         Nested use (a handler wrapping several store writes, each of
         which transacts itself) rolls back to the innermost savepoint
-        on failure; only the outermost exit commits.
+        on failure; only the outermost exit commits. Depth lives in a
+        ContextVar (see ``__init__``) and is restored by token, so a
+        failed inner block cannot leave the counter inflated.
         """
-        self._depth += 1
-        name = f"rinkline_sp_{self._depth}"
+        depth = self._depth.get() + 1
+        token = self._depth.set(depth)
+        name = f"rinkline_sp_{depth}"
         self.conn.execute(f"SAVEPOINT {name}")
         try:
             yield
         except BaseException:
             self.conn.execute(f"ROLLBACK TO {name}")
             self.conn.execute(f"RELEASE {name}")
-            self._depth -= 1
+            self._depth.reset(token)
             raise
         self.conn.execute(f"RELEASE {name}")
-        self._depth -= 1
-        if self._depth == 0:
+        self._depth.reset(token)
+        if depth == 1:
             self.conn.commit()
 
     # -- writes --------------------------------------------------------
