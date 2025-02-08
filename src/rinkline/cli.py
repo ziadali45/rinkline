@@ -192,6 +192,22 @@ _SLICE_NAMES = (
     "rink_lighting",
     "mascot",
     "insurance",
+    # Matchday: cycle store, clocks, boards, box, physio, and the
+    # competition slices that were modelled before they were wired.
+    "cycle_store",
+    "game_clock",
+    "in_ice_ads",
+    "penalty_box",
+    "physio_room",
+    "ringette",
+    "skate_aids",
+    "skate_exchange",
+    "synchro",
+    "video_review",
+    "pucks",
+    "goal_frames",
+    "antidoping",
+    "press_box",
 )
 
 
