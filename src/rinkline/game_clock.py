@@ -30,6 +30,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
+from rinkline.store_spec import SERVICE_TRANSITIONS
 
 LEVEL_PERIOD_MINUTES = {"senior": 20, "junior": 15, "youth": 12, "mini": 10}
 LEVELS = tuple(LEVEL_PERIOD_MINUTES)
@@ -75,10 +76,7 @@ CLOCK_SPEC = spec(
     display_digits=count(minimum=3, maximum=6, default=4),
     status=status("in_service", ("in_service", "out_of_service", "retired")),
     unique=("code",),
-    transitions={
-        "in_service": ("out_of_service", "retired"),
-        "out_of_service": ("in_service", "retired"),
-    },
+    transitions=SERVICE_TRANSITIONS,
 )
 
 SYNC_SPEC = spec(
