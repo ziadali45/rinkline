@@ -92,7 +92,7 @@ LOGO_SPEC = spec(
     installed_at=stamp(),
     seal_layers=count(maximum=50, default=0),
     removed_at=stamp(required=False),
-    removal_condition=text(choices=REMOVAL_CONDITIONS, required=False, default=""),
+    removal_condition=text(choices=("", *REMOVAL_CONDITIONS), required=False, default=""),
     status=status("installed", ("installed", "sealed", "removed", "void")),
     transitions={"installed": ("sealed", "void"), "sealed": ("removed",)},
     validate=_validate_install,
