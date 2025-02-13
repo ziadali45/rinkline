@@ -106,7 +106,7 @@ SERVING_SPEC = spec(
     starts_at=stamp(),
     release_due_at=stamp(),
     released_at=stamp(required=False),
-    release_reason=text(choices=RELEASE_REASONS, required=False, default=""),
+    release_reason=text(choices=("", *RELEASE_REASONS), required=False, default=""),
     late_seconds=count(maximum=86_400, default=0),
     status=status("serving", ("serving", "released", "void")),
     transitions={"serving": ("released", "void")},
