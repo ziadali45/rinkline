@@ -191,6 +191,33 @@ MANAGER_GROUPS: dict[str, str] = {
     "insurance": (
         "assess claims lapse policies policy-add position reject report settlements settle summary"
     ),
+    # Matchday registers: owner, player, patient, and seller names,
+    # registration numbers, and money out stay manager-only.
+    "cyclestore": (
+        "dispose-abandoned permit permit-renew permits rack-add remove-abandoned summary"
+    ),
+    "gameclock": "clock-add clock-retire summary",
+    "iceads": "install remove summary",
+    "penalty-box": "box-add box-close box-reopen seated servings summary",
+    "physio": (
+        "book bookings cancel complete equipment-add no-show practitioner-add practitioners summary"
+    ),
+    "ringette": "game-add games result ring-add rings summary team-add",
+    "skateaids": "aid-add aid-retire damage repair-complete summary",
+    "exchange": "expire list listings sell summary withdraw",
+    "synchro": "performance summary team-add",
+    "replay": "camera-add decide due-deletion export export-delete exports summary",
+    "pucks": "buy summary",
+    "goalframes": "frame-add frame-retire net-replace nets-due summary",
+    # Sample codes and chain of custody: manager-only past the
+    # catalogue, with no athlete names stored anywhere to leak.
+    "antidoping": (
+        "handover kit-add kit-issue kit-void kits samples seal session-close "
+        "session-open station-check summary"
+    ),
+    "pressbox": (
+        "accredit accreditations bib-add bib-charge bibs collect game-add games no-shows summary"
+    ),
 }
 
 
