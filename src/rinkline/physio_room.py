@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, money, ref, spec, stamp, status, text
+from rinkline.store_spec import SERVICE_TRANSITIONS
 
 TREATMENT_KINDS = ("assessment", "manual_therapy", "rehab_exercise", "taping", "return_to_play")
 EQUIPMENT_KINDS = ("tens", "ultrasound", "exercise_bike", "treatment_couch", "ice_machine")
@@ -115,10 +116,7 @@ EQUIPMENT_SPEC = spec(
     last_serviced_at=stamp(),
     status=status("in_service", ("in_service", "out_of_service", "retired")),
     unique=("code",),
-    transitions={
-        "in_service": ("out_of_service", "retired"),
-        "out_of_service": ("in_service", "retired"),
-    },
+    transitions=SERVICE_TRANSITIONS,
 )
 
 SPECS = {s.table: s for s in (PRACTITIONER_SPEC, BOOKING_SPEC, ROOM_CHECK_SPEC, EQUIPMENT_SPEC)}
