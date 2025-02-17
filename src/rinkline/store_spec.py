@@ -189,6 +189,14 @@ def status(default: str, choices: tuple[str, ...]) -> Field:
 
 EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
 
+# The in-service lifecycle shared by equipment-like slices: a failed
+# check sidelines the unit, a passing one returns it, retirement is
+# final from either state. Declared once so slices stop copying it.
+SERVICE_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "in_service": ("out_of_service", "retired"),
+    "out_of_service": ("in_service", "retired"),
+}
+
 
 def email(name: str = "contact_email", *, required: bool = True) -> Field:
     """A contact email: one pattern, declared once for every slice."""
