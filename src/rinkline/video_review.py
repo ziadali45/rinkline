@@ -30,6 +30,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
+from rinkline.store_spec import SERVICE_TRANSITIONS
 
 CAMERA_ANGLES = ("goal_line", "overhead", "bench", "blue_line", "centre_ice", "penalty_box")
 CHALLENGE_KINDS = ("goal", "offside", "icing", "penalty", "goalie_interference")
@@ -83,10 +84,7 @@ CAMERA_SPEC = spec(
     installed_at=stamp(),
     status=status("in_service", ("in_service", "out_of_service", "retired")),
     unique=("code",),
-    transitions={
-        "in_service": ("out_of_service", "retired"),
-        "out_of_service": ("in_service", "retired"),
-    },
+    transitions=SERVICE_TRANSITIONS,
 )
 
 CHALLENGE_SPEC = spec(
@@ -96,7 +94,7 @@ CHALLENGE_SPEC = spec(
     kind=text(choices=CHALLENGE_KINDS),
     play_at=stamp(),
     lodged_at=stamp(),
-    decision=text(choices=DECISIONS, required=False, default=""),
+    decision=text(choices=("", *DECISIONS), required=False, default=""),
     evidence_angles=count(maximum=12, default=0),
     decided_by=text(max_length=80, required=False, default=""),
     decided_at=stamp(required=False),
