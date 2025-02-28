@@ -208,6 +208,23 @@ _SLICE_NAMES = (
     "goal_frames",
     "antidoping",
     "press_box",
+    # Kit room, plant depth, clubhouse, and governance.
+    "goalie_kit",
+    "stick_room",
+    "helmet_hire",
+    "ice_edger",
+    "heat_recovery",
+    "water_softener",
+    "air_handling",
+    "lightning",
+    "card_terminals",
+    "towel_service",
+    "recovery_room",
+    "boot_oven",
+    "bench_gates",
+    "stretcher",
+    "scouting",
+    "appeals",
 )
 
 
