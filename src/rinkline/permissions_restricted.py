@@ -218,6 +218,25 @@ MANAGER_GROUPS: dict[str, str] = {
     "pressbox": (
         "accredit accreditations bib-add bib-charge bibs collect game-add games no-shows summary"
     ),
+    # Kit room, plant, clubhouse, and governance registers: borrower,
+    # hirer, member, customer, casualty, player, and money records
+    # stay manager-only past the viewer catalogue.
+    "goaliekit": "add summary",
+    "sticks": "buy settle summary",
+    "helmets": "add summary",
+    "edger": "add blade-change summary",
+    "heatrecovery": "commission summary",
+    "softener": "commission salt-deliver summary",
+    "ahu": "commission filter-change summary",
+    "lightning": "add repair summary",
+    "terminals": "list register settle summary",
+    "towels": "buy summary",
+    "recovery": "add screen summary",
+    "bootoven": "add summary",
+    "benches": "add grease-overdue repair summary",
+    "stretchers": "add deploy summary",
+    "scouting": "add consent expense players report summary viewing",
+    "appeals": "convene decide list lodge summary withdraw",
 }
 
 
