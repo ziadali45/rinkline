@@ -309,6 +309,14 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline complaints resolve` | manager | `--complaint-id`, `--resolved-at`, `--outcome`, `--compensation-cents`, `--complainant-told-at` | Resolve and close (manager). |
 | `rinkline complaints show` | manager | `--id` | Show one complaint (manager). |
 | `rinkline complaints summary` | manager | `--from`, `--to` | Complaint summary over a window (manager). |
+| `rinkline compressoroil catalogue` | viewer | — | Oil grades, nominal viscosity, limits. |
+| `rinkline compressoroil change` | manager | `--stock-id`, `--compressor-code`, `--changed-at`, `--drained-ml`, `--filled-ml`, `--disposal-cost-cents`, `--contractor-name` | Change compressor oil (manager). |
+| `rinkline compressoroil deliver` | manager | `--stock-id`, `--delivered-at`, `--millilitres`, `--cost-cents` | Deliver oil into stock (manager). |
+| `rinkline compressoroil register` | manager | `--code`, `--grade`, `--stock-ml` | Register an oil drum (manager). |
+| `rinkline compressoroil sample` | operator | `--compressor-code`, `--grade`, `--sampled-at`, `--viscosity-tenths-cst`, `--acid-tenths`, `--water-ppm`, `--operator-name` | Record an oil analysis sample. |
+| `rinkline compressoroil stocks` | viewer | `--grade`, `--status` | Oil stock drums. |
+| `rinkline compressoroil summary` | manager | `--from`, `--to` | Compressor oil summary (manager). |
+| `rinkline compressoroil top-up` | operator | `--stock-id`, `--compressor-code`, `--grade`, `--topped-at`, `--millilitres`, `--operator-name` | Top a compressor up from stock. |
 | `rinkline concessions add` | manager | `--sku`, `--name`, `--category`, `--price-cents`, `--cost-cents`, `--stock`, `--reorder-level`, `--expires-at` | Add a concession item. |
 | `rinkline concessions list` | viewer | `--category`, `--status` | List items with margin and stock value. |
 | `rinkline concessions low-stock` | operator | — | Items at or under reorder level. |
@@ -359,6 +367,15 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline conversion refreezes` | manager | `--conversion-id` | Refreeze register (manager). |
 | `rinkline conversion summary` | manager | `--from`, `--to` | Conversion summary over a window (manager). |
 | `rinkline conversion uncover` | manager | `--id`, `--at` | Mark the floor uncovered (manager). |
+| `rinkline coolingtower blowdown-quote` | viewer | `--evaporation-litres`, `--target-cycles-tenths` | Blowdown litres for a target cycle count. |
+| `rinkline coolingtower catalogue` | viewer | — | Tower kinds, cycle and approach limits. |
+| `rinkline coolingtower clean` | manager | `--tower-id`, `--cleaned-at`, `--sediment-kg`, `--contractor-name`, `--cost-cents` | Clean a drained basin (manager). |
+| `rinkline coolingtower commission` | manager | `--code`, `--kind`, `--basin-litres`, `--design-flow-litres-min` | Commission a tower (manager). |
+| `rinkline coolingtower dose` | manager | `--tower-id`, `--dosed-at`, `--chemical`, `--millilitres`, `--cost-cents` | Dose treatment chemical (manager). |
+| `rinkline coolingtower reading` | operator | `--tower-id`, `--read-at`, `--basin-us-cm`, `--makeup-us-cm`, `--leaving-tenths-c`, `--wet-bulb-tenths-c`, `--blowdown` | Record conductivities and approach. |
+| `rinkline coolingtower summary` | manager | `--from`, `--to` | Cooling tower summary (manager). |
+| `rinkline coolingtower tower-status` | operator | `--id`, `--target`, `--at` | Out of service, return, or retire. |
+| `rinkline coolingtower towers` | viewer | `--kind`, `--status` | Cooling towers. |
 | `rinkline corporate account-add` | manager | `--company-name`, `--contact-email`, `--credit-limit-cents`, `--terms-days` | Add a company account (manager). |
 | `rinkline corporate accounts` | manager | `--status` | List accounts (manager). |
 | `rinkline corporate ageing` | manager | `--at` | Ageing buckets (manager). |
@@ -942,6 +959,24 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline memberships usage` | manager | `--from`, `--to` | Visits and renewal revenue (manager). |
 | `rinkline memberships visits` | operator | `--entry-type`, `--status`, `--membership-id` | List member visits. |
 | `rinkline memberships void-visit` | manager | `--id` | Void a recorded visit. |
+| `rinkline mixingvalves catalogue` | viewer | — | Valve kinds and the safe blend band. |
+| `rinkline mixingvalves isolate` | operator | `--valve-id`, `--isolated-at`, `--reason`, `--operator-name` | Isolate a valve. |
+| `rinkline mixingvalves register` | manager | `--code`, `--kind`, `--location`, `--setpoint-tenths-c` | Register a valve (manager). |
+| `rinkline mixingvalves retire` | manager | `--id`, `--at` | Retire an isolated valve (manager). |
+| `rinkline mixingvalves service` | manager | `--valve-id`, `--serviced-at`, `--cartridge-kind`, `--cost-cents`, `--next-service-at` | Replace a cartridge (manager). |
+| `rinkline mixingvalves summary` | manager | `--from`, `--to` | Mixing valve summary (manager). |
+| `rinkline mixingvalves test` | operator | `--valve-id`, `--tested-at`, `--hot-tenths-c`, `--cold-tenths-c`, `--mixed-tenths-c`, `--shutoff-seconds`, `--operator-name` | Test blend and fail-safe shutoff. |
+| `rinkline mixingvalves valves` | viewer | `--kind`, `--status` | Thermostatic mixing valves. |
+| `rinkline mouthguards catalogue` | viewer | — | Guard kinds, thickness floors, prices. |
+| `rinkline mouthguards collect` | operator | `--order-id`, `--collected-at` | Collect a fitted guard. |
+| `rinkline mouthguards dispatch` | manager | `--order-id`, `--dispatched-at`, `--lab-name`, `--cost-cents` | Dispatch to the lab (manager). |
+| `rinkline mouthguards fitting` | operator | `--order-id`, `--fitted-at`, `--thickness-tenths-mm`, `--operator-name` | Fit a returned guard. |
+| `rinkline mouthguards impression` | operator | `--order-id`, `--taken-at`, `--tray-size`, `--operator-name` | Take a dental impression. |
+| `rinkline mouthguards order` | manager | `--player-name`, `--kind`, `--ordered-at`, `--rush`, `--deposit-cents` | Place a mouthguard order (manager). |
+| `rinkline mouthguards orders` | manager | `--kind`, `--status` | Mouthguard orders (manager). |
+| `rinkline mouthguards pay` | manager | `--order-id`, `--paid-at`, `--amount-cents` | Pay toward an order (manager). |
+| `rinkline mouthguards quote` | viewer | `--kind`, `--rush` | Quote a guard by kind and rush. |
+| `rinkline mouthguards summary` | manager | `--from`, `--to` | Mouthguard summary (manager). |
 | `rinkline music catalogue` | viewer | — | Licence kinds and volume cap. |
 | `rinkline music expiring` | manager | `--at`, `--days` | Licences expiring soon (manager). |
 | `rinkline music licence-add` | manager | `--kind`, `--capacity`, `--fee-cents`, `--starts-at`, `--expires-at`, `--reference` | Add a licence (manager). |
@@ -1577,6 +1612,14 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline towels return` | operator | `--id`, `--returned`, `--returned-at` | Return towels; loss is charged. |
 | `rinkline towels summary` | manager | `--from`, `--to` | Towel service summary (manager). |
 | `rinkline towels wash` | operator | `--batch-id`, `--washed-at`, `--towels`, `--weighed-grams`, `--wash-tenths-c` | Wash a laundry load. |
+| `rinkline travel book` | manager | `--trip-id`, `--booked-at`, `--carrier-name`, `--vehicle-kind`, `--driver-name`, `--cost-cents` | Book the coach (manager). |
+| `rinkline travel catalogue` | viewer | — | Vehicle and expense kinds, driver limits. |
+| `rinkline travel expense` | manager | `--trip-id`, `--spent-at`, `--kind`, `--amount-cents`, `--note` | Record a trip expense (manager). |
+| `rinkline travel finish` | operator | `--id`, `--target`, `--at` | Complete or cancel a trip. |
+| `rinkline travel leg` | operator | `--trip-id`, `--started-at`, `--distance-km-tenths`, `--fuel-litres-tenths`, `--drive-minutes`, `--rest-before-minutes` | Record a driven leg. |
+| `rinkline travel plan` | operator | `--team-name`, `--destination`, `--departs-at`, `--returns-at`, `--seats` | Plan an away trip. |
+| `rinkline travel summary` | manager | `--from`, `--to` | Team travel summary (manager). |
+| `rinkline travel trips` | viewer | `--status` | Away trips. |
 | `rinkline trophies add` | manager | `--name`, `--competition`, `--material`, `--insurance-value-cents`, `--valued-at`, `--cabinet-position` | Register a trophy (manager). |
 | `rinkline trophies catalogue` | viewer | — | Materials, engraving price, custody limit. |
 | `rinkline trophies custody` | manager | `--status`, `--trophy-id` | Custody register (manager). |
