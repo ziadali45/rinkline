@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 FILTER_GRADES = ("g4_panel", "m5_bag", "f7_bag", "f9_compact", "h13_hepa")
 ZONES = ("ice_hall", "changing_rooms", "cafe", "plant_room", "offices")
@@ -73,7 +74,7 @@ AHU_SPEC = spec(
     },
 )
 
-READING_SPEC = spec(
+READING_SPEC = recorded_spec(
     "ahu_readings",
     ahu_id=ref(),
     read_at=stamp(),
@@ -83,22 +84,18 @@ READING_SPEC = spec(
     fan_speed_bps=count(maximum=10_000),
     damper_bps=count(maximum=10_000),
     co2_ppm=count(maximum=5000),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-FILTER_SPEC = spec(
+FILTER_SPEC = recorded_spec(
     "ahu_filter_changes",
     ahu_id=ref(),
     changed_at=stamp(),
     grade=text(choices=FILTER_GRADES),
     cost_cents=money(),
     fitter_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (AHU_SPEC, READING_SPEC, FILTER_SPEC)}
+SPECS = specs_of(AHU_SPEC, READING_SPEC, FILTER_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -106,15 +103,13 @@ def commission_ahu(
     store: Store, code: str, zone: str, rated_fan_watts: int, clean_drop_pa: int, filter_grade: str
 ) -> Record:
     """Commission an air handler with its clean-filter baseline."""
-    return store.create(
+    return store.add(
         "air_handlers",
-        {
-            "code": code,
-            "zone": zone,
-            "rated_fan_watts": rated_fan_watts,
-            "clean_drop_pa": clean_drop_pa,
-            "filter_grade": filter_grade,
-        },
+        code=code,
+        zone=zone,
+        rated_fan_watts=rated_fan_watts,
+        clean_drop_pa=clean_drop_pa,
+        filter_grade=filter_grade,
     )
 
 
@@ -135,22 +130,20 @@ def record_reading(
         unit = store.get("air_handlers", ahu_id)
         if unit["status"] in ("stopped", "retired"):
             raise ConflictError(f"air handler {unit['code']} is {unit['status']}")
-        entry = store.create(
+        entry = store.add(
             "ahu_readings",
-            {
-                "ahu_id": ahu_id,
-                "read_at": read_at,
-                "dew_point_tenths_c": dew_point_tenths_c,
-                "ice_tenths_c": ice_tenths_c,
-                "drop_pa": drop_pa,
-                "fan_speed_bps": fan_speed_bps,
-                "damper_bps": damper_bps,
-                "co2_ppm": co2_ppm,
-            },
+            ahu_id=ahu_id,
+            read_at=read_at,
+            dew_point_tenths_c=dew_point_tenths_c,
+            ice_tenths_c=ice_tenths_c,
+            drop_pa=drop_pa,
+            fan_speed_bps=fan_speed_bps,
+            damper_bps=damper_bps,
+            co2_ppm=co2_ppm,
         )
         spent = filter_spent(int(unit["clean_drop_pa"]), drop_pa)
         if spent and unit["status"] == "running":
-            store.update("air_handlers", ahu_id, {"status": "filter_due"})
+            store.patch("air_handlers", ahu_id, status="filter_due")
     entry["fog_risk"] = fog_risk(dew_point_tenths_c, ice_tenths_c)
     entry["filter_spent"] = spent
     entry["expected_fan_watts"] = fan_power_watts(int(unit["rated_fan_watts"]), fan_speed_bps)
@@ -167,17 +160,15 @@ def change_filter(
         unit = store.get("air_handlers", ahu_id)
         if unit["status"] == "retired":
             raise ConflictError(f"air handler {unit['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "ahu_filter_changes",
-            {
-                "ahu_id": ahu_id,
-                "changed_at": changed_at,
-                "grade": grade,
-                "cost_cents": cost_cents,
-                "fitter_name": fitter_name,
-            },
+            ahu_id=ahu_id,
+            changed_at=changed_at,
+            grade=grade,
+            cost_cents=cost_cents,
+            fitter_name=fitter_name,
         )
-        store.update("air_handlers", ahu_id, {"filter_grade": grade, "status": "running"})
+        store.patch("air_handlers", ahu_id, filter_grade=grade, status="running")
     entry["clean_drop_pa"] = int(unit["clean_drop_pa"])
     return entry
 
@@ -193,6 +184,7 @@ def set_ahu_status(store: Store, ahu_id: int, target: str, at: str) -> Record:
 def ahu_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Readings, fog warnings, and filter money over a window."""
     readings = store.between("ahu_readings", "read_at", start, end)
+    w = store.window(start, end)
     return {
         "readings": len(readings),
         "fog_warnings": sum(
@@ -201,14 +193,10 @@ def ahu_summary(store: Store, start: datetime, end: datetime) -> Record:
             if fog_risk(int(row["dew_point_tenths_c"]), int(row["ice_tenths_c"]))
         ),
         "high_co2_readings": sum(1 for row in readings if int(row["co2_ppm"]) > 1000),
-        "filter_changes": store.count_between("ahu_filter_changes", "changed_at", start, end),
-        "filter_cost_cents": store.sum_between(
-            "ahu_filter_changes", "cost_cents", "changed_at", start, end
-        ),
-        "changes_by_grade": store.group_counts(
-            "ahu_filter_changes", "grade", window=("changed_at", start, end), choices=FILTER_GRADES
-        ),
-        "units_by_zone": store.group_counts("air_handlers", "zone", choices=ZONES),
+        "filter_changes": w.count("ahu_filter_changes", "changed_at"),
+        "filter_cost_cents": w.total("ahu_filter_changes", "cost_cents", "changed_at"),
+        "changes_by_grade": w.groups("ahu_filter_changes", "grade", FILTER_GRADES, "changed_at"),
+        "units_by_zone": w.groups("air_handlers", "zone", ZONES),
         "units_filter_due": store.count("air_handlers", {"status": "filter_due"}),
     }
 
