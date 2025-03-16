@@ -34,6 +34,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 SAMPLE_KINDS = ("urine", "blood", "dried_blood_spot")
 VOID_REASONS = ("seal_broken", "kit_damaged", "insufficient_volume", "athlete_unavailable")
@@ -93,17 +94,15 @@ SAMPLE_SPEC = spec(
     validate=_validate_sample,
 )
 
-HANDOVER_SPEC = spec(
+HANDOVER_SPEC = recorded_spec(
     "sample_handovers",
     sample_id=ref(),
     courier_name=text(max_length=80),
     seal_number=text(max_length=KIT_CODE_MAX_LENGTH),
     handed_over_at=stamp(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-STATION_CHECK_SPEC = spec(
+STATION_CHECK_SPEC = recorded_spec(
     "doping_station_checks",
     checked_at=stamp(),
     private_room_ok=flag(),
@@ -111,13 +110,9 @@ STATION_CHECK_SPEC = spec(
     forms_ok=flag(),
     passed=flag(),
     checker_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {
-    s.table: s for s in (SESSION_SPEC, KIT_SPEC, SAMPLE_SPEC, HANDOVER_SPEC, STATION_CHECK_SPEC)
-}
+SPECS = specs_of(SESSION_SPEC, KIT_SPEC, SAMPLE_SPEC, HANDOVER_SPEC, STATION_CHECK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -132,16 +127,14 @@ def record_station_check(
     """Check the station; the verdict is all three, never two."""
     parse_ts(checked_at, "checked_at")
     passed = private_room_ok and sealed_drinks_ok and forms_ok
-    entry = store.create(
+    entry = store.add(
         "doping_station_checks",
-        {
-            "checked_at": checked_at,
-            "private_room_ok": 1 if private_room_ok else 0,
-            "sealed_drinks_ok": 1 if sealed_drinks_ok else 0,
-            "forms_ok": 1 if forms_ok else 0,
-            "passed": 1 if passed else 0,
-            "checker_name": checker_name,
-        },
+        checked_at=checked_at,
+        private_room_ok=1 if private_room_ok else 0,
+        sealed_drinks_ok=1 if sealed_drinks_ok else 0,
+        forms_ok=1 if forms_ok else 0,
+        passed=1 if passed else 0,
+        checker_name=checker_name,
     )
     entry["station_open"] = passed
     return entry
@@ -164,14 +157,12 @@ def open_session(
         raise ConflictError("no station check recorded before this session")
     if not int(checks[-1]["passed"]):
         raise ConflictError("the station failed its check today and is closed")
-    return store.create(
+    return store.add(
         "doping_sessions",
-        {
-            "event_label": event_label,
-            "authority": authority,
-            "starts_at": starts_at,
-            "chaperone_name": chaperone_name,
-        },
+        event_label=event_label,
+        authority=authority,
+        starts_at=starts_at,
+        chaperone_name=chaperone_name,
     )
 
 
@@ -203,16 +194,14 @@ def seal_sample(
         kit = store.get("sample_kits", kit_id)
         if kit["status"] != "issued":
             raise ConflictError(f"kit {kit['kit_code']} is {kit['status']}, not issued")
-        entry = store.create(
+        entry = store.add(
             "doping_samples",
-            {
-                "session_id": session_id,
-                "kit_id": kit_id,
-                "sample_code": sample_code,
-                "notified_at": notified_at,
-                "sealed_at": sealed_at,
-                "gap_minutes": gap,
-            },
+            session_id=session_id,
+            kit_id=kit_id,
+            sample_code=sample_code,
+            notified_at=notified_at,
+            sealed_at=sealed_at,
+            gap_minutes=gap,
         )
         store.transition("sample_kits", kit_id, "sealed")
     entry["gap_flagged"] = gap > MAX_OBSERVED_GAP_MINUTES
@@ -248,14 +237,12 @@ def hand_over(
             raise ConflictError(f"seal {seal_number} does not match kit seal {kit['seal_number']}")
         if parse_ts(handed_over_at) < parse_ts(str(sample["sealed_at"])):
             raise ValidationError("handed_over_at is before the sample was sealed")
-        entry = store.create(
+        entry = store.add(
             "sample_handovers",
-            {
-                "sample_id": sample_id,
-                "courier_name": courier_name,
-                "seal_number": seal_number,
-                "handed_over_at": handed_over_at,
-            },
+            sample_id=sample_id,
+            courier_name=courier_name,
+            seal_number=seal_number,
+            handed_over_at=handed_over_at,
         )
         store.transition("doping_samples", sample_id, "handed_over")
     entry["sample_code"] = sample["sample_code"]
@@ -265,23 +252,20 @@ def hand_over(
 def antidoping_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Sessions, samples, gaps, kits, and handovers, counts only."""
     samples = store.between("doping_samples", "sealed_at", start, end)
+    w = store.window(start, end)
     return {
-        "sessions": store.count_between("doping_sessions", "starts_at", start, end),
+        "sessions": w.count("doping_sessions", "starts_at"),
         "samples_sealed": len(samples),
         "gaps_flagged": sum(
             1 for row in samples if int(row["gap_minutes"]) > MAX_OBSERVED_GAP_MINUTES
         ),
-        "gap_minutes_total": store.sum_between(
-            "doping_samples", "gap_minutes", "sealed_at", start, end
+        "gap_minutes_total": w.total("doping_samples", "gap_minutes", "sealed_at"),
+        "handovers": w.count("sample_handovers", "handed_over_at"),
+        "kits_by_status": w.groups(
+            "sample_kits", "status", ("in_stock", "issued", "sealed", "void")
         ),
-        "handovers": store.count_between("sample_handovers", "handed_over_at", start, end),
-        "kits_by_status": store.group_counts(
-            "sample_kits", "status", choices=("in_stock", "issued", "sealed", "void")
-        ),
-        "station_checks": store.count_between("doping_station_checks", "checked_at", start, end),
-        "station_checks_failed": store.count_between(
-            "doping_station_checks", "checked_at", start, end, {"passed": 0}
-        ),
+        "station_checks": w.count("doping_station_checks", "checked_at"),
+        "station_checks_failed": w.count("doping_station_checks", "checked_at", passed=0),
     }
 
 
