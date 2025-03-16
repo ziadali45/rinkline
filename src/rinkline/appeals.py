@@ -27,6 +27,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 SANCTIONS = ("match_ban", "fine", "points_deduction", "registration_suspension")
 OUTCOMES = ("upheld", "reduced", "overturned")
@@ -81,18 +82,16 @@ PANEL_SPEC = spec(
     transitions={"convened": ("sat", "void")},
 )
 
-DECISION_SPEC = spec(
+DECISION_SPEC = recorded_spec(
     "appeal_decisions",
     appeal_id=ref(),
     outcome=text(choices=OUTCOMES),
     decided_at=stamp(),
     refund_cents=money(default=0),
     reasons=text(max_length=240),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (APPEAL_SPEC, PANEL_SPEC, DECISION_SPEC)}
+SPECS = specs_of(APPEAL_SPEC, PANEL_SPEC, DECISION_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -112,17 +111,15 @@ def lodge_appeal(
         raise ConflictError(f"appeal window closed at {format_ts(deadline)}")
     if lodged < parse_ts(sanctioned_at, "sanctioned_at"):
         raise ValidationError("lodged_at cannot precede sanctioned_at")
-    entry = store.create(
+    entry = store.add(
         "disciplinary_appeals",
-        {
-            "player_name": player_name,
-            "club": club,
-            "sanction": sanction,
-            "sanctioned_at": sanctioned_at,
-            "lodged_at": lodged_at,
-            "stayed": 1 if stayed else 0,
-            "fee_cents": APPEAL_FEE_CENTS,
-        },
+        player_name=player_name,
+        club=club,
+        sanction=sanction,
+        sanctioned_at=sanctioned_at,
+        lodged_at=lodged_at,
+        stayed=1 if stayed else 0,
+        fee_cents=APPEAL_FEE_CENTS,
     )
     entry["deadline_at"] = format_ts(deadline)
     entry["days_to_spare"] = (deadline - lodged).days
@@ -149,15 +146,13 @@ def convene_panel(
         earliest = parse_ts(str(appeal["lodged_at"])) + timedelta(days=HEARING_NOTICE_DAYS)
         if hearing < earliest:
             raise ConflictError(f"hearing needs {HEARING_NOTICE_DAYS} days notice")
-        entry = store.create(
+        entry = store.add(
             "appeal_panels",
-            {
-                "appeal_id": appeal_id,
-                "member_one": member_one,
-                "member_two": member_two,
-                "member_three": member_three,
-                "hearing_at": hearing_at,
-            },
+            appeal_id=appeal_id,
+            member_one=member_one,
+            member_two=member_two,
+            member_three=member_three,
+            hearing_at=hearing_at,
         )
         store.transition("disciplinary_appeals", appeal_id, "hearing_set")
     entry["panel_size"] = PANEL_SIZE
@@ -174,15 +169,13 @@ def decide_appeal(
         appeal = store.get("disciplinary_appeals", appeal_id)
         if appeal["status"] != "hearing_set":
             raise ConflictError(f"appeal #{appeal_id} is {appeal['status']}")
-        entry = store.create(
+        entry = store.add(
             "appeal_decisions",
-            {
-                "appeal_id": appeal_id,
-                "outcome": outcome,
-                "decided_at": decided_at,
-                "refund_cents": refund,
-                "reasons": reasons,
-            },
+            appeal_id=appeal_id,
+            outcome=outcome,
+            decided_at=decided_at,
+            refund_cents=refund,
+            reasons=reasons,
         )
         store.transition("disciplinary_appeals", appeal_id, "decided")
         panels = store.list("appeal_panels", where={"appeal_id": appeal_id, "status": "convened"})
@@ -200,24 +193,15 @@ def withdraw_appeal(store: Store, appeal_id: int, withdrawn_at: str) -> Record:
 
 def appeals_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Appeals, outcomes, and fee money over a window."""
+    w = store.window(start, end)
     return {
-        "appeals_lodged": store.count_between("disciplinary_appeals", "lodged_at", start, end),
-        "fees_cents": store.sum_between(
-            "disciplinary_appeals", "fee_cents", "lodged_at", start, end
-        ),
-        "stayed": store.count_between(
-            "disciplinary_appeals", "lodged_at", start, end, {"stayed": 1}
-        ),
-        "decisions": store.count_between("appeal_decisions", "decided_at", start, end),
-        "decisions_by_outcome": store.group_counts(
-            "appeal_decisions", "outcome", window=("decided_at", start, end), choices=OUTCOMES
-        ),
-        "refunds_cents": store.sum_between(
-            "appeal_decisions", "refund_cents", "decided_at", start, end
-        ),
-        "appeals_by_sanction": store.group_counts(
-            "disciplinary_appeals", "sanction", choices=SANCTIONS
-        ),
+        "appeals_lodged": w.count("disciplinary_appeals", "lodged_at"),
+        "fees_cents": w.total("disciplinary_appeals", "fee_cents", "lodged_at"),
+        "stayed": w.count("disciplinary_appeals", "lodged_at", stayed=1),
+        "decisions": w.count("appeal_decisions", "decided_at"),
+        "decisions_by_outcome": w.groups("appeal_decisions", "outcome", OUTCOMES, "decided_at"),
+        "refunds_cents": w.total("appeal_decisions", "refund_cents", "decided_at"),
+        "appeals_by_sanction": w.groups("disciplinary_appeals", "sanction", SANCTIONS),
     }
 
 
