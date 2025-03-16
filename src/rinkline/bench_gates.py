@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 BENCH_SIDES = ("home", "away", "penalty_adjacent", "officials")
 MIN_THROW_MM = 8
@@ -72,39 +73,33 @@ BENCH_SPEC = spec(
     },
 )
 
-CHECK_SPEC = spec(
+CHECK_SPEC = recorded_spec(
     "bench_gate_checks",
     bench_id=ref(),
     checked_at=stamp(),
     throw_mm=count(maximum=60),
     passed=count(maximum=1, default=0),
     checker_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-ALLOCATION_SPEC = spec(
+ALLOCATION_SPEC = recorded_spec(
     "bench_allocations",
     bench_id=ref(),
     game_label=text(max_length=80),
     roster=count(minimum=1, maximum=60),
     bottles_present=count(maximum=100),
     allocated_at=stamp(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-REPAIR_SPEC = spec(
+REPAIR_SPEC = recorded_spec(
     "bench_repairs",
     bench_id=ref(),
     repaired_at=stamp(),
     work=text(max_length=120),
     cost_cents=money(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (BENCH_SPEC, CHECK_SPEC, ALLOCATION_SPEC, REPAIR_SPEC)}
+SPECS = specs_of(BENCH_SPEC, CHECK_SPEC, ALLOCATION_SPEC, REPAIR_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -113,15 +108,13 @@ def add_bench(
 ) -> Record:
     """Add a bench with seated capacity and bottle rack slots."""
     parse_ts(last_greased_at, "last_greased_at")
-    entry = store.create(
+    entry = store.add(
         "team_benches",
-        {
-            "code": code,
-            "side": side,
-            "capacity": capacity,
-            "bottle_slots": bottle_slots,
-            "last_greased_at": last_greased_at,
-        },
+        code=code,
+        side=side,
+        capacity=capacity,
+        bottle_slots=bottle_slots,
+        last_greased_at=last_greased_at,
     )
     entry["grease_due_at"] = grease_due_at(last_greased_at)
     return entry
@@ -137,20 +130,18 @@ def check_gate(
         bench = store.get("team_benches", bench_id)
         if bench["status"] == "retired":
             raise ConflictError(f"bench {bench['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "bench_gate_checks",
-            {
-                "bench_id": bench_id,
-                "checked_at": checked_at,
-                "throw_mm": throw_mm,
-                "passed": 1 if passed else 0,
-                "checker_name": checker_name,
-            },
+            bench_id=bench_id,
+            checked_at=checked_at,
+            throw_mm=throw_mm,
+            passed=1 if passed else 0,
+            checker_name=checker_name,
         )
         if not passed and bench["status"] == "in_service":
-            store.update("team_benches", bench_id, {"status": "gate_chained"})
+            store.patch("team_benches", bench_id, status="gate_chained")
         elif passed and bench["status"] == "gate_chained":
-            store.update("team_benches", bench_id, {"status": "in_service"})
+            store.patch("team_benches", bench_id, status="in_service")
     entry["min_throw_mm"] = MIN_THROW_MM
     return entry
 
@@ -171,15 +162,13 @@ def allocate_bench(
             raise ConflictError(
                 f"roster {roster} passes bench {bench['code']} capacity {bench['capacity']}"
             )
-        entry = store.create(
+        entry = store.add(
             "bench_allocations",
-            {
-                "bench_id": bench_id,
-                "game_label": game_label,
-                "roster": roster,
-                "bottles_present": bottles_present,
-                "allocated_at": allocated_at,
-            },
+            bench_id=bench_id,
+            game_label=game_label,
+            roster=roster,
+            bottles_present=bottles_present,
+            allocated_at=allocated_at,
         )
     entry["bottles_missing"] = bottles_missing(int(bench["bottle_slots"]), bottles_present)
     entry["seats_spare"] = int(bench["capacity"]) - roster
@@ -192,7 +181,7 @@ def grease_hinges(store: Store, bench_id: int, greased_at: str) -> Record:
     bench = store.get("team_benches", bench_id)
     if bench["status"] == "retired":
         raise ConflictError(f"bench {bench['code']} is retired")
-    entry = store.update("team_benches", bench_id, {"last_greased_at": greased_at})
+    entry = store.patch("team_benches", bench_id, last_greased_at=greased_at)
     entry["grease_due_at"] = grease_due_at(greased_at)
     return entry
 
@@ -224,35 +213,28 @@ def record_repair(
         bench = store.get("team_benches", bench_id)
         if bench["status"] == "retired":
             raise ConflictError(f"bench {bench['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "bench_repairs",
-            {
-                "bench_id": bench_id,
-                "repaired_at": repaired_at,
-                "work": work,
-                "cost_cents": cost_cents,
-            },
+            bench_id=bench_id,
+            repaired_at=repaired_at,
+            work=work,
+            cost_cents=cost_cents,
         )
-        store.update("team_benches", bench_id, {"status": "in_service"})
+        store.patch("team_benches", bench_id, status="in_service")
     return entry
 
 
 def bench_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Checks, allocations, and repair money over a window."""
+    w = store.window(start, end)
     return {
-        "gate_checks": store.count_between("bench_gate_checks", "checked_at", start, end),
-        "gate_failures": store.count_between(
-            "bench_gate_checks", "checked_at", start, end, {"passed": 0}
-        ),
-        "allocations": store.count_between("bench_allocations", "allocated_at", start, end),
-        "players_seated": store.sum_between(
-            "bench_allocations", "roster", "allocated_at", start, end
-        ),
-        "repairs": store.count_between("bench_repairs", "repaired_at", start, end),
-        "repair_cost_cents": store.sum_between(
-            "bench_repairs", "cost_cents", "repaired_at", start, end
-        ),
-        "benches_by_side": store.group_counts("team_benches", "side", choices=BENCH_SIDES),
+        "gate_checks": w.count("bench_gate_checks", "checked_at"),
+        "gate_failures": w.count("bench_gate_checks", "checked_at", passed=0),
+        "allocations": w.count("bench_allocations", "allocated_at"),
+        "players_seated": w.total("bench_allocations", "roster", "allocated_at"),
+        "repairs": w.count("bench_repairs", "repaired_at"),
+        "repair_cost_cents": w.total("bench_repairs", "cost_cents", "repaired_at"),
+        "benches_by_side": w.groups("team_benches", "side", BENCH_SIDES),
         "gates_chained": store.count("team_benches", {"status": "gate_chained"}),
     }
 
