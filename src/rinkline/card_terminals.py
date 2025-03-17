@@ -27,6 +27,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 LOCATIONS = ("front_desk", "cafe", "proshop", "box_office", "skate_hire")
 FIRMWARE_FLOOR = (4, 2, 0)
@@ -77,7 +78,7 @@ TERMINAL_SPEC = spec(
     },
 )
 
-INSPECTION_SPEC = spec(
+INSPECTION_SPEC = recorded_spec(
     "terminal_inspections",
     terminal_id=ref(),
     inspected_at=stamp(),
@@ -85,8 +86,6 @@ INSPECTION_SPEC = spec(
     firmware_seen=text(max_length=20),
     passed=count(maximum=1, default=0),
     inspector_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
 SETTLEMENT_SPEC = spec(
@@ -112,7 +111,7 @@ OFFLINE_SPEC = spec(
     transitions={"stored": ("uploaded", "void")},
 )
 
-SPECS = {s.table: s for s in (TERMINAL_SPEC, INSPECTION_SPEC, SETTLEMENT_SPEC, OFFLINE_SPEC)}
+SPECS = specs_of(TERMINAL_SPEC, INSPECTION_SPEC, SETTLEMENT_SPEC, OFFLINE_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -122,14 +121,12 @@ def register_terminal(
     """Register a terminal; stale firmware cannot enter service."""
     if not firmware_current(firmware):
         raise ConflictError(f"firmware {firmware} is below the floor {FIRMWARE_FLOOR}")
-    return store.create(
+    return store.add(
         "card_terminals",
-        {
-            "serial": serial,
-            "location": location,
-            "firmware": firmware,
-            "seal_number": seal_number,
-        },
+        serial=serial,
+        location=location,
+        firmware=firmware,
+        seal_number=seal_number,
     )
 
 
@@ -148,21 +145,19 @@ def inspect_terminal(
         if terminal["status"] == "retired":
             raise ConflictError(f"terminal {terminal['serial']} is retired")
         passed = seal_seen == terminal["seal_number"] and firmware_current(firmware_seen)
-        entry = store.create(
+        entry = store.add(
             "terminal_inspections",
-            {
-                "terminal_id": terminal_id,
-                "inspected_at": inspected_at,
-                "seal_seen": seal_seen,
-                "firmware_seen": firmware_seen,
-                "passed": 1 if passed else 0,
-                "inspector_name": inspector_name,
-            },
+            terminal_id=terminal_id,
+            inspected_at=inspected_at,
+            seal_seen=seal_seen,
+            firmware_seen=firmware_seen,
+            passed=1 if passed else 0,
+            inspector_name=inspector_name,
         )
         if not passed:
-            store.update("card_terminals", terminal_id, {"status": "quarantined"})
+            store.patch("card_terminals", terminal_id, status="quarantined")
         elif terminal["status"] == "quarantined":
-            store.update("card_terminals", terminal_id, {"status": "in_service"})
+            store.patch("card_terminals", terminal_id, status="in_service")
     entry["seal_match"] = seal_seen == terminal["seal_number"]
     entry["firmware_current"] = firmware_current(firmware_seen)
     return entry
@@ -184,18 +179,16 @@ def settle_batch(
         terminal = store.get("card_terminals", terminal_id)
         if terminal["status"] == "quarantined":
             raise ConflictError(f"terminal {terminal['serial']} is quarantined")
-        entry = store.create(
+        entry = store.add(
             "terminal_settlements",
-            {
-                "terminal_id": terminal_id,
-                "settled_at": settled_at,
-                "gross_cents": gross_cents,
-                "refunds_cents": refunds_cents,
-                "fee_bps": fee_bps,
-                "banked_cents": banked_cents,
-                "reconciled": 1 if banked_cents == expected else 0,
-                "status": "recorded" if banked_cents == expected else "flagged",
-            },
+            terminal_id=terminal_id,
+            settled_at=settled_at,
+            gross_cents=gross_cents,
+            refunds_cents=refunds_cents,
+            fee_bps=fee_bps,
+            banked_cents=banked_cents,
+            reconciled=1 if banked_cents == expected else 0,
+            status="recorded" if banked_cents == expected else "flagged",
         )
     entry["expected_net_cents"] = expected
     entry["variance_cents"] = banked_cents - expected
@@ -216,17 +209,15 @@ def offline_sale(
         terminal = store.get("card_terminals", terminal_id)
         if terminal["status"] == "quarantined":
             raise ConflictError(f"terminal {terminal['serial']} is quarantined")
-        entry = store.create(
+        entry = store.add(
             "terminal_offline_sales",
-            {
-                "terminal_id": terminal_id,
-                "sold_at": sold_at,
-                "amount_cents": amount_cents,
-                "stored_count": stored_count,
-            },
+            terminal_id=terminal_id,
+            sold_at=sold_at,
+            amount_cents=amount_cents,
+            stored_count=stored_count,
         )
         if terminal["status"] == "in_service":
-            store.update("card_terminals", terminal_id, {"status": "offline"})
+            store.patch("card_terminals", terminal_id, status="offline")
     entry["ceiling_cents"] = OFFLINE_CEILING_CENTS
     return entry
 
@@ -239,31 +230,24 @@ def upload_offline(store: Store, sale_id: int, uploaded_at: str) -> Record:
         entry = store.transition("terminal_offline_sales", sale_id, "uploaded")
         terminal = store.get("card_terminals", int(sale["terminal_id"]))
         if terminal["status"] == "offline":
-            store.update("card_terminals", int(terminal["id"]), {"status": "in_service"})
+            store.patch("card_terminals", int(terminal["id"]), status="in_service")
     return entry
 
 
 def terminal_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Inspections, settlements, and offline risk over a window."""
+    w = store.window(start, end)
     return {
-        "inspections": store.count_between("terminal_inspections", "inspected_at", start, end),
-        "inspection_failures": store.count_between(
-            "terminal_inspections", "inspected_at", start, end, {"passed": 0}
-        ),
-        "settlements": store.count_between("terminal_settlements", "settled_at", start, end),
-        "gross_cents": store.sum_between(
-            "terminal_settlements", "gross_cents", "settled_at", start, end
-        ),
-        "banked_cents": store.sum_between(
-            "terminal_settlements", "banked_cents", "settled_at", start, end
-        ),
+        "inspections": w.count("terminal_inspections", "inspected_at"),
+        "inspection_failures": w.count("terminal_inspections", "inspected_at", passed=0),
+        "settlements": w.count("terminal_settlements", "settled_at"),
+        "gross_cents": w.total("terminal_settlements", "gross_cents", "settled_at"),
+        "banked_cents": w.total("terminal_settlements", "banked_cents", "settled_at"),
         "flagged_batches": store.count("terminal_settlements", {"status": "flagged"}),
         "offline_stored_cents": store.sum_field(
             "terminal_offline_sales", "amount_cents", {"status": "stored"}
         ),
-        "terminals_by_location": store.group_counts(
-            "card_terminals", "location", choices=LOCATIONS
-        ),
+        "terminals_by_location": w.groups("card_terminals", "location", LOCATIONS),
     }
 
 
