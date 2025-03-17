@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 SHELL_MATERIALS = ("carbon", "composite", "thermoplastic", "leather")
 # Bake recipe by material: (tenths of a degree C, minutes).
@@ -92,24 +93,22 @@ BAKE_SPEC = spec(
     transitions={"cooling": ("fitted", "void")},
 )
 
-PUNCH_SPEC = spec(
+PUNCH_SPEC = recorded_spec(
     "boot_punches",
     customer_name=text(max_length=80),
     spot=text(choices=PUNCH_SPOTS),
     millimetres=count(minimum=1, maximum=20),
     pressed_at=stamp(),
     fee_cents=money(default=PUNCH_FEE_CENTS),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (OVEN_SPEC, BAKE_SPEC, PUNCH_SPEC)}
+SPECS = specs_of(OVEN_SPEC, BAKE_SPEC, PUNCH_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def add_oven(store: Store, code: str, max_tenths_c: int) -> Record:
     """Add a boot oven with its stated ceiling temperature."""
-    return store.create("boot_ovens", {"code": code, "max_tenths_c": max_tenths_c})
+    return store.add("boot_ovens", code=code, max_tenths_c=max_tenths_c)
 
 
 def bake_boots(
@@ -129,18 +128,16 @@ def bake_boots(
         oven = store.get_in("boot_ovens", oven_id, ("ready",), "boot oven")
         if temp > int(oven["max_tenths_c"]):
             raise ConflictError(f"oven {oven['code']} cannot reach {temp} tenths C")
-        entry = store.create(
+        entry = store.add(
             "boot_bakes",
-            {
-                "oven_id": oven_id,
-                "customer_name": customer_name,
-                "material": material,
-                "bake_number": bake_number,
-                "temp_tenths_c": temp,
-                "minutes": minutes,
-                "baked_at": baked_at,
-                "fee_cents": BAKE_FEE_CENTS,
-            },
+            oven_id=oven_id,
+            customer_name=customer_name,
+            material=material,
+            bake_number=bake_number,
+            temp_tenths_c=temp,
+            minutes=minutes,
+            baked_at=baked_at,
+            fee_cents=BAKE_FEE_CENTS,
         )
     entry["ready_at"] = ready_at(baked_at)
     entry["bakes_remaining"] = MAX_BAKES - bake_number
@@ -163,15 +160,13 @@ def punch_boot(
     parse_ts(pressed_at, "pressed_at")
     if not punch_ok(spot, millimetres):
         raise ConflictError(f"punch of {millimetres} mm passes the {MAX_PUNCH_MM} mm shell limit")
-    entry = store.create(
+    entry = store.add(
         "boot_punches",
-        {
-            "customer_name": customer_name,
-            "spot": spot,
-            "millimetres": millimetres,
-            "pressed_at": pressed_at,
-            "fee_cents": PUNCH_FEE_CENTS,
-        },
+        customer_name=customer_name,
+        spot=spot,
+        millimetres=millimetres,
+        pressed_at=pressed_at,
+        fee_cents=PUNCH_FEE_CENTS,
     )
     entry["max_punch_mm"] = MAX_PUNCH_MM
     return entry
@@ -179,19 +174,14 @@ def punch_boot(
 
 def oven_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Bakes, punches, and fees over a window."""
+    w = store.window(start, end)
     return {
-        "bakes": store.count_between("boot_bakes", "baked_at", start, end),
-        "bake_fees_cents": store.sum_between("boot_bakes", "fee_cents", "baked_at", start, end),
-        "bakes_by_material": store.group_counts(
-            "boot_bakes", "material", window=("baked_at", start, end), choices=SHELL_MATERIALS
-        ),
-        "punches": store.count_between("boot_punches", "pressed_at", start, end),
-        "punch_fees_cents": store.sum_between(
-            "boot_punches", "fee_cents", "pressed_at", start, end
-        ),
-        "punches_by_spot": store.group_counts(
-            "boot_punches", "spot", window=("pressed_at", start, end), choices=PUNCH_SPOTS
-        ),
+        "bakes": w.count("boot_bakes", "baked_at"),
+        "bake_fees_cents": w.total("boot_bakes", "fee_cents", "baked_at"),
+        "bakes_by_material": w.groups("boot_bakes", "material", SHELL_MATERIALS, "baked_at"),
+        "punches": w.count("boot_punches", "pressed_at"),
+        "punch_fees_cents": w.total("boot_punches", "fee_cents", "pressed_at"),
+        "punches_by_spot": w.groups("boot_punches", "spot", PUNCH_SPOTS, "pressed_at"),
         "ovens_ready": store.count("boot_ovens", {"status": "ready"}),
     }
 
