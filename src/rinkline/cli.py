@@ -225,6 +225,12 @@ _SLICE_NAMES = (
     "stretcher",
     "scouting",
     "appeals",
+    # Depth: guards, tower, oil, travel, and blended water.
+    "mouthguards",
+    "cooling_tower",
+    "compressor_oil",
+    "team_travel",
+    "mixing_valves",
 )
 
 
