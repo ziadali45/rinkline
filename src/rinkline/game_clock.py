@@ -30,7 +30,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS
+from rinkline.store_spec import SERVICE_TRANSITIONS, recorded_spec, specs_of
 
 LEVEL_PERIOD_MINUTES = {"senior": 20, "junior": 15, "youth": 12, "mini": 10}
 LEVELS = tuple(LEVEL_PERIOD_MINUTES)
@@ -79,18 +79,16 @@ CLOCK_SPEC = spec(
     transitions=SERVICE_TRANSITIONS,
 )
 
-SYNC_SPEC = spec(
+SYNC_SPEC = recorded_spec(
     "clock_sync_checks",
     clock_id=ref(),
     checked_at=stamp(),
     drift_ms=count(minimum=-60_000, maximum=60_000, default=0),
     passed=flag(),
     checker_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-PERIOD_SPEC = spec(
+PERIOD_SPEC = recorded_spec(
     "period_timings",
     clock_id=ref(),
     game_label=text(max_length=80),
@@ -102,23 +100,19 @@ PERIOD_SPEC = spec(
     stoppages=count(maximum=500, default=0),
     stoppage_seconds=count(maximum=7_200, default=0),
     recorded_at=stamp(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
     validate=_validate_period,
 )
 
-HORN_SPEC = spec(
+HORN_SPEC = recorded_spec(
     "horn_tests",
     clock_id=ref(),
     tested_at=stamp(),
     decibels=count(maximum=140),
     passed=flag(),
     tester_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (CLOCK_SPEC, SYNC_SPEC, PERIOD_SPEC, HORN_SPEC)}
+SPECS = specs_of(CLOCK_SPEC, SYNC_SPEC, PERIOD_SPEC, HORN_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -130,15 +124,13 @@ def record_sync(
     clock = store.get("game_clocks", clock_id)
     if clock["status"] == "retired":
         raise ConflictError(f"clock {clock['code']} is retired")
-    entry = store.create(
+    entry = store.add(
         "clock_sync_checks",
-        {
-            "clock_id": clock_id,
-            "checked_at": checked_at,
-            "drift_ms": drift_ms,
-            "passed": 1 if sync_ok(drift_ms) else 0,
-            "checker_name": checker_name,
-        },
+        clock_id=clock_id,
+        checked_at=checked_at,
+        drift_ms=drift_ms,
+        passed=1 if sync_ok(drift_ms) else 0,
+        checker_name=checker_name,
     )
     entry["drift_limit_ms"] = DRIFT_LIMIT_MS
     entry["valid_until"] = format_ts(parse_ts(checked_at) + timedelta(days=SYNC_VALID_DAYS))
@@ -188,20 +180,18 @@ def record_period(
     """Record a played period against its regulation length."""
     parse_ts(recorded_at, "recorded_at")
     regulation = period_seconds(level)
-    entry = store.create(
+    entry = store.add(
         "period_timings",
-        {
-            "clock_id": clock_id,
-            "game_label": game_label,
-            "level": level,
-            "period_number": period_number,
-            "played_seconds": played_seconds,
-            "regulation_seconds": regulation,
-            "variance_seconds": played_seconds - regulation,
-            "stoppages": stoppages,
-            "stoppage_seconds": stoppage_seconds,
-            "recorded_at": recorded_at,
-        },
+        clock_id=clock_id,
+        game_label=game_label,
+        level=level,
+        period_number=period_number,
+        played_seconds=played_seconds,
+        regulation_seconds=regulation,
+        variance_seconds=played_seconds - regulation,
+        stoppages=stoppages,
+        stoppage_seconds=stoppage_seconds,
+        recorded_at=recorded_at,
     )
     entry["within_tolerance"] = (
         abs(played_seconds - regulation) <= PERIOD_VARIANCE_TOLERANCE_SECONDS
@@ -217,15 +207,13 @@ def record_horn_test(
     passed = horn_ok(decibels)
     with store.transaction():
         clock = store.get("game_clocks", clock_id)
-        entry = store.create(
+        entry = store.add(
             "horn_tests",
-            {
-                "clock_id": clock_id,
-                "tested_at": tested_at,
-                "decibels": decibels,
-                "passed": 1 if passed else 0,
-                "tester_name": tester_name,
-            },
+            clock_id=clock_id,
+            tested_at=tested_at,
+            decibels=decibels,
+            passed=1 if passed else 0,
+            tester_name=tester_name,
         )
         if not passed and clock["status"] == "in_service":
             store.transition("game_clocks", clock_id, "out_of_service")
@@ -237,21 +225,16 @@ def record_horn_test(
 
 def clock_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Sync, period variance, stoppages, and horn results."""
+    w = store.window(start, end)
     return {
-        "sync_checks": store.count_between("clock_sync_checks", "checked_at", start, end),
-        "sync_failed": store.count_between(
-            "clock_sync_checks", "checked_at", start, end, {"passed": 0}
-        ),
-        "periods": store.count_between("period_timings", "recorded_at", start, end),
-        "periods_by_level": store.group_counts(
-            "period_timings", "level", window=("recorded_at", start, end), choices=LEVELS
-        ),
-        "stoppages": store.sum_between("period_timings", "stoppages", "recorded_at", start, end),
-        "stoppage_seconds": store.sum_between(
-            "period_timings", "stoppage_seconds", "recorded_at", start, end
-        ),
-        "horn_tests": store.count_between("horn_tests", "tested_at", start, end),
-        "horn_failed": store.count_between("horn_tests", "tested_at", start, end, {"passed": 0}),
+        "sync_checks": w.count("clock_sync_checks", "checked_at"),
+        "sync_failed": w.count("clock_sync_checks", "checked_at", passed=0),
+        "periods": w.count("period_timings", "recorded_at"),
+        "periods_by_level": w.groups("period_timings", "level", LEVELS, "recorded_at"),
+        "stoppages": w.total("period_timings", "stoppages", "recorded_at"),
+        "stoppage_seconds": w.total("period_timings", "stoppage_seconds", "recorded_at"),
+        "horn_tests": w.count("horn_tests", "tested_at"),
+        "horn_failed": w.count("horn_tests", "tested_at", passed=0),
         "clocks_in_service": store.count("game_clocks", {"status": "in_service"}),
         "clocks_out_of_service": store.count("game_clocks", {"status": "out_of_service"}),
     }
