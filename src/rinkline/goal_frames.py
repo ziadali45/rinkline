@@ -31,7 +31,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS
+from rinkline.store_spec import SERVICE_TRANSITIONS, recorded_spec, specs_of
 
 FRAME_SIZES = {"senior": (183, 122), "junior": (170, 115), "youth": (150, 100), "mini": (120, 90)}
 PEG_KINDS = ("flexible", "breakaway", "rigid")
@@ -82,7 +82,7 @@ FRAME_SPEC = spec(
     validate=_validate_frame,
 )
 
-INSPECTION_SPEC = spec(
+INSPECTION_SPEC = recorded_spec(
     "goal_frame_inspections",
     frame_id=ref(),
     inspected_at=stamp(),
@@ -91,32 +91,26 @@ INSPECTION_SPEC = spec(
     padding_ok=flag(),
     passed=flag(),
     inspector_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-DISPLACEMENT_SPEC = spec(
+DISPLACEMENT_SPEC = recorded_spec(
     "goal_displacements",
     frame_id=ref(),
     game_label=text(max_length=80),
     period_number=count(minimum=1, maximum=6),
     occurred_at=stamp(),
     play_stopped=flag(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-NET_SPEC = spec(
+NET_SPEC = recorded_spec(
     "goal_net_replacements",
     frame_id=ref(),
     replaced_at=stamp(),
     cost_cents=money(default=0),
     fitter_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (FRAME_SPEC, INSPECTION_SPEC, DISPLACEMENT_SPEC, NET_SPEC)}
+SPECS = specs_of(FRAME_SPEC, INSPECTION_SPEC, DISPLACEMENT_SPEC, NET_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -125,15 +119,13 @@ def add_frame(
 ) -> Record:
     """Add a frame; mouth area derives from the stated size."""
     parse_ts(net_installed_at, "net_installed_at")
-    entry = store.create(
+    entry = store.add(
         "goal_frames",
-        {
-            "code": code,
-            "sheet_label": sheet_label,
-            "size": size,
-            "mouth_area_cm2": frame_area_cm2(size),
-            "net_installed_at": net_installed_at,
-        },
+        code=code,
+        sheet_label=sheet_label,
+        size=size,
+        mouth_area_cm2=frame_area_cm2(size),
+        net_installed_at=net_installed_at,
     )
     entry["net_due_at"] = net_due_at(net_installed_at)
     return entry
@@ -155,17 +147,15 @@ def inspect_frame(
         frame = store.get("goal_frames", frame_id)
         if frame["status"] == "retired":
             raise ConflictError(f"frame {frame['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "goal_frame_inspections",
-            {
-                "frame_id": frame_id,
-                "inspected_at": inspected_at,
-                "mesh_mm": mesh_mm,
-                "peg_kind": peg_kind,
-                "padding_ok": 1 if padding_ok else 0,
-                "passed": 1 if passed else 0,
-                "inspector_name": inspector_name,
-            },
+            frame_id=frame_id,
+            inspected_at=inspected_at,
+            mesh_mm=mesh_mm,
+            peg_kind=peg_kind,
+            padding_ok=1 if padding_ok else 0,
+            passed=1 if passed else 0,
+            inspector_name=inspector_name,
         )
         if not passed and frame["status"] == "in_service":
             store.transition("goal_frames", frame_id, "out_of_service")
@@ -188,15 +178,13 @@ def record_displacement(
     frame = store.get("goal_frames", frame_id)
     if frame["status"] != "in_service":
         raise ConflictError(f"frame {frame['code']} is {frame['status']}")
-    entry = store.create(
+    entry = store.add(
         "goal_displacements",
-        {
-            "frame_id": frame_id,
-            "game_label": game_label,
-            "period_number": period_number,
-            "occurred_at": occurred_at,
-            "play_stopped": 1 if play_stopped else 0,
-        },
+        frame_id=frame_id,
+        game_label=game_label,
+        period_number=period_number,
+        occurred_at=occurred_at,
+        play_stopped=1 if play_stopped else 0,
     )
     in_game = store.count(
         "goal_displacements",
@@ -216,16 +204,14 @@ def replace_net(
         frame = store.get("goal_frames", frame_id)
         if frame["status"] == "retired":
             raise ConflictError(f"frame {frame['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "goal_net_replacements",
-            {
-                "frame_id": frame_id,
-                "replaced_at": replaced_at,
-                "cost_cents": cost_cents,
-                "fitter_name": fitter_name,
-            },
+            frame_id=frame_id,
+            replaced_at=replaced_at,
+            cost_cents=cost_cents,
+            fitter_name=fitter_name,
         )
-        store.update("goal_frames", frame_id, {"net_installed_at": replaced_at})
+        store.patch("goal_frames", frame_id, net_installed_at=replaced_at)
     entry["net_due_at"] = net_due_at(replaced_at)
     return entry
 
@@ -252,19 +238,14 @@ def nets_due(store: Store, at: datetime) -> list[Record]:
 
 def goal_frames_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Inspections, displacements, nets, and frames in service."""
+    w = store.window(start, end)
     return {
-        "inspections": store.count_between("goal_frame_inspections", "inspected_at", start, end),
-        "inspections_failed": store.count_between(
-            "goal_frame_inspections", "inspected_at", start, end, {"passed": 0}
-        ),
-        "displacements": store.count_between("goal_displacements", "occurred_at", start, end),
-        "play_stopped": store.count_between(
-            "goal_displacements", "occurred_at", start, end, {"play_stopped": 1}
-        ),
-        "nets_replaced": store.count_between("goal_net_replacements", "replaced_at", start, end),
-        "net_cost_cents": store.sum_between(
-            "goal_net_replacements", "cost_cents", "replaced_at", start, end
-        ),
+        "inspections": w.count("goal_frame_inspections", "inspected_at"),
+        "inspections_failed": w.count("goal_frame_inspections", "inspected_at", passed=0),
+        "displacements": w.count("goal_displacements", "occurred_at"),
+        "play_stopped": w.count("goal_displacements", "occurred_at", play_stopped=1),
+        "nets_replaced": w.count("goal_net_replacements", "replaced_at"),
+        "net_cost_cents": w.total("goal_net_replacements", "cost_cents", "replaced_at"),
         "frames_in_service": store.count("goal_frames", {"status": "in_service"}),
         "frames_out_of_service": store.count("goal_frames", {"status": "out_of_service"}),
         "frames_by_size": store.group_counts(
