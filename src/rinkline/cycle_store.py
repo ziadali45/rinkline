@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 
 RACK_KINDS = ("hoop", "two_tier", "locker", "hanging")
 PERMIT_MONTH_CENTS = 600
@@ -100,7 +100,7 @@ REPAIR_SPEC = spec(
     transitions={"open": ("completed", "void")},
 )
 
-SPECS = {s.table: s for s in (RACK_SPEC, PERMIT_SPEC, ABANDONED_SPEC, REPAIR_SPEC)}
+SPECS = specs_of(RACK_SPEC, PERMIT_SPEC, ABANDONED_SPEC, REPAIR_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -119,17 +119,15 @@ def issue_permit(
         clash = store.find("cycle_permits", frame_number=frame_number, status="live")
         if clash is not None:
             raise ConflictError(f"frame {frame_number} already holds permit #{clash['id']}")
-        entry = store.create(
+        entry = store.add(
             "cycle_permits",
-            {
-                "rack_id": rack_id,
-                "owner_name": owner_name,
-                "frame_number": frame_number,
-                "starts_at": starts_at,
-                "ends_at": permit_end(starts_at, months),
-                "months": months,
-                "price_cents": permit_price_cents(months),
-            },
+            rack_id=rack_id,
+            owner_name=owner_name,
+            frame_number=frame_number,
+            starts_at=starts_at,
+            ends_at=permit_end(starts_at, months),
+            months=months,
+            price_cents=permit_price_cents(months),
         )
     entry["rack_places_left"] = int(rack["capacity"]) - live - 1
     return entry
@@ -142,17 +140,15 @@ def renew_permit(store: Store, permit_id: int, months: int) -> Record:
         raise ConflictError(f"permit #{permit_id} is {old['status']}")
     with store.transaction():
         store.transition("cycle_permits", permit_id, "expired")
-        entry = store.create(
+        entry = store.add(
             "cycle_permits",
-            {
-                "rack_id": old["rack_id"],
-                "owner_name": old["owner_name"],
-                "frame_number": old["frame_number"],
-                "starts_at": old["ends_at"],
-                "ends_at": permit_end(str(old["ends_at"]), months),
-                "months": months,
-                "price_cents": permit_price_cents(months),
-            },
+            rack_id=old["rack_id"],
+            owner_name=old["owner_name"],
+            frame_number=old["frame_number"],
+            starts_at=old["ends_at"],
+            ends_at=permit_end(str(old["ends_at"]), months),
+            months=months,
+            price_cents=permit_price_cents(months),
         )
     entry["renewed_from"] = permit_id
     return entry
@@ -161,14 +157,12 @@ def renew_permit(store: Store, permit_id: int, months: int) -> Record:
 def notice_abandoned(store: Store, rack_id: int, description: str, noticed_at: str) -> Record:
     """Notice an abandoned bike with its removal date computed."""
     store.get("cycle_racks", rack_id)
-    return store.create(
+    return store.add(
         "abandoned_cycles",
-        {
-            "rack_id": rack_id,
-            "description": description,
-            "noticed_at": noticed_at,
-            "remove_after_at": removal_date(noticed_at),
-        },
+        rack_id=rack_id,
+        description=description,
+        noticed_at=noticed_at,
+        remove_after_at=removal_date(noticed_at),
     )
 
 
@@ -226,20 +220,15 @@ def occupancy(store: Store) -> list[Record]:
 
 def cycle_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Permits, revenue, abandoned bikes, and rack repairs."""
+    w = store.window(start, end)
     return {
-        "permits_issued": store.count_between("cycle_permits", "starts_at", start, end),
-        "permit_revenue_cents": store.sum_between(
-            "cycle_permits", "price_cents", "starts_at", start, end
-        ),
+        "permits_issued": w.count("cycle_permits", "starts_at"),
+        "permit_revenue_cents": w.total("cycle_permits", "price_cents", "starts_at"),
         "permits_live": store.count("cycle_permits", {"status": "live"}),
-        "abandoned_noticed": store.count_between("abandoned_cycles", "noticed_at", start, end),
-        "abandoned_removed": store.count_between(
-            "abandoned_cycles", "noticed_at", start, end, {"status": "removed"}
-        ),
+        "abandoned_noticed": w.count("abandoned_cycles", "noticed_at"),
+        "abandoned_removed": w.count("abandoned_cycles", "noticed_at", status="removed"),
         "repairs_open": store.count("cycle_rack_repairs", {"status": "open"}),
-        "repair_cost_cents": store.sum_between(
-            "cycle_rack_repairs", "cost_cents", "reported_at", start, end
-        ),
+        "repair_cost_cents": w.total("cycle_rack_repairs", "cost_cents", "reported_at"),
         "racks_by_kind": store.group_counts(
             "cycle_racks", "kind", where={"status": "in_use"}, choices=RACK_KINDS
         ),
