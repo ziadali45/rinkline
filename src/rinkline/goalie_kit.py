@@ -27,6 +27,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 PIECES = ("leg_pads", "mask", "blocker", "catcher", "chest_protector", "goalie_skates")
 DAMAGE_KINDS = ("torn_strap", "cracked_shell", "cut_palm", "bent_cage", "worn_toe")
@@ -120,18 +121,16 @@ LOAN_SPEC = spec(
     transitions={"out": ("returned", "overdue_written_off")},
 )
 
-DAMAGE_SPEC = spec(
+DAMAGE_SPEC = recorded_spec(
     "goalie_kit_damage",
     loan_id=ref(),
     kind=text(choices=DAMAGE_KINDS),
     charge_cents=money(),
     found_at=stamp(),
     waived=flag(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (KIT_SPEC, LOAN_SPEC, DAMAGE_SPEC)}
+SPECS = specs_of(KIT_SPEC, LOAN_SPEC, DAMAGE_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -144,16 +143,14 @@ def add_kit(
     manufactured_at: str | None,
 ) -> Record:
     """Add one piece; the deposit derives from the catalogue."""
-    entry = store.create(
+    entry = store.add(
         "goalie_kit_items",
-        {
-            "code": code,
-            "piece": piece,
-            "size_label": size_label,
-            "pad_length_mm": pad_length_mm,
-            "manufactured_at": manufactured_at,
-            "deposit_cents": deposit_for(piece),
-        },
+        code=code,
+        piece=piece,
+        size_label=size_label,
+        pad_length_mm=pad_length_mm,
+        manufactured_at=manufactured_at,
+        deposit_cents=deposit_for(piece),
     )
     entry["mask_expires_at"] = mask_expires_at(manufactured_at) if manufactured_at else None
     return entry
@@ -185,18 +182,16 @@ def loan_kit(
             mask_expires_at(str(kit["manufactured_at"]))
         ):
             raise ConflictError(f"mask {kit['code']} certification has expired")
-        entry = store.create(
+        entry = store.add(
             "goalie_kit_loans",
-            {
-                "kit_id": kit_id,
-                "borrower_name": borrower_name,
-                "ankle_knee_mm": ankle_knee_mm,
-                "loaned_at": loaned_at,
-                "due_at": due_at,
-                "deposit_held_cents": int(kit["deposit_cents"]),
-            },
+            kit_id=kit_id,
+            borrower_name=borrower_name,
+            ankle_knee_mm=ankle_knee_mm,
+            loaned_at=loaned_at,
+            due_at=due_at,
+            deposit_held_cents=int(kit["deposit_cents"]),
         )
-        store.update("goalie_kit_items", kit_id, {"status": "on_loan"})
+        store.patch("goalie_kit_items", kit_id, status="on_loan")
     entry["covered_span_mm"] = (
         covered_span_mm(ankle_knee_mm, str(kit["size_label"]))
         if kit["piece"] == "leg_pads"
@@ -226,11 +221,7 @@ def return_kit(store: Store, loan_id: int, returned_at: str) -> Record:
             {"returned_at": returned_at, "damage_cents": damage},
         )
         ready = format_ts(returned + timedelta(hours=DRYING_HOURS))
-        store.update(
-            "goalie_kit_items",
-            int(loan["kit_id"]),
-            {"status": "drying", "available_from": ready},
-        )
+        store.patch("goalie_kit_items", int(loan["kit_id"]), status="drying", available_from=ready)
     entry["deposit_refund_cents"] = max(0, int(loan["deposit_held_cents"]) - damage)
     entry["available_from"] = ready
     entry["late_minutes"] = max(
@@ -253,9 +244,12 @@ def record_damage(
         )
         if already + charge_cents > int(loan["deposit_held_cents"]):
             raise ConflictError("damage charges cannot pass the deposit held")
-        entry = store.create(
+        entry = store.add(
             "goalie_kit_damage",
-            {"loan_id": loan_id, "kind": kind, "charge_cents": charge_cents, "found_at": found_at},
+            loan_id=loan_id,
+            kind=kind,
+            charge_cents=charge_cents,
+            found_at=found_at,
         )
     entry["damage_total_cents"] = already + charge_cents
     return entry
@@ -269,27 +263,20 @@ def release_dried(store: Store, kit_id: int, at: str) -> Record:
         raise ConflictError(f"kit {kit['code']} is {kit['status']}, not drying")
     if kit["available_from"] and moment < parse_ts(str(kit["available_from"])):
         raise ConflictError(f"kit {kit['code']} dries until {kit['available_from']}")
-    return store.update("goalie_kit_items", kit_id, {"status": "available"})
+    return store.patch("goalie_kit_items", kit_id, status="available")
 
 
 def goalie_kit_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Loans, damage, and deposits over a window, in SQL."""
+    w = store.window(start, end)
     return {
-        "loans": store.count_between("goalie_kit_loans", "loaned_at", start, end),
-        "deposits_held_cents": store.sum_between(
-            "goalie_kit_loans", "deposit_held_cents", "loaned_at", start, end
-        ),
-        "damage_cents": store.sum_between(
-            "goalie_kit_damage", "charge_cents", "found_at", start, end, {"waived": 0}
-        ),
-        "damage_by_kind": store.group_counts(
-            "goalie_kit_damage", "kind", window=("found_at", start, end), choices=DAMAGE_KINDS
-        ),
-        "kit_by_piece": store.group_counts("goalie_kit_items", "piece", choices=PIECES),
-        "kit_by_status": store.group_counts(
-            "goalie_kit_items",
-            "status",
-            choices=("available", "on_loan", "drying", "repair", "retired"),
+        "loans": w.count("goalie_kit_loans", "loaned_at"),
+        "deposits_held_cents": w.total("goalie_kit_loans", "deposit_held_cents", "loaned_at"),
+        "damage_cents": w.total("goalie_kit_damage", "charge_cents", "found_at", waived=0),
+        "damage_by_kind": w.groups("goalie_kit_damage", "kind", DAMAGE_KINDS, "found_at"),
+        "kit_by_piece": w.groups("goalie_kit_items", "piece", PIECES),
+        "kit_by_status": w.groups(
+            "goalie_kit_items", "status", ("available", "on_loan", "drying", "repair", "retired")
         ),
         "out_now": store.count("goalie_kit_loans", {"status": "out"}),
     }
