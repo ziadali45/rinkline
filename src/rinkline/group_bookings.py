@@ -32,19 +32,8 @@ from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.refunds import notice_refund_cents
 from rinkline.sheets import open_sheet_window, sheet_area_m2
-from rinkline.store import (
-    Record,
-    Spec,
-    Store,
-    clash_in,
-    count,
-    email,
-    money,
-    ref,
-    stamp,
-    status,
-    text,
-)
+from rinkline.store import Record, Store, clash_in
+from rinkline.store_spec import Spec, count, email, money, ref, stamp, status, text
 
 M2_PER_SKATER = 8.0
 MIN_SESSION_MINUTES = 30.0
