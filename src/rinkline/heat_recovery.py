@@ -27,6 +27,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 LOOP_KINDS = ("desuperheater", "condenser_reclaim", "oil_cooler", "ice_melt_return")
 MIN_LIFT_TENTHS_C = 50
@@ -74,7 +75,7 @@ LOOP_SPEC = spec(
     },
 )
 
-READING_SPEC = spec(
+READING_SPEC = recorded_spec(
     "heat_recovery_readings",
     loop_id=ref(),
     read_at=stamp(),
@@ -84,22 +85,18 @@ READING_SPEC = spec(
     pump_kwh_tenths=count(maximum=1_000_000),
     counted=count(maximum=1, default=0),
     net_saving_cents=money(default=0),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-PASTEURISE_SPEC = spec(
+PASTEURISE_SPEC = recorded_spec(
     "tank_pasteurisations",
     run_at=stamp(),
     peak_tenths_c=count(minimum=0, maximum=1000),
     held_minutes=count(maximum=600),
     passed=count(maximum=1, default=0),
     operator_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (LOOP_SPEC, READING_SPEC, PASTEURISE_SPEC)}
+SPECS = specs_of(LOOP_SPEC, READING_SPEC, PASTEURISE_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -107,14 +104,12 @@ def commission_loop(
     store: Store, code: str, kind: str, gas_cents_per_kwh: int, pump_cents_per_kwh: int
 ) -> Record:
     """Commission a recovery loop with its stated tariffs."""
-    return store.create(
+    return store.add(
         "heat_recovery_loops",
-        {
-            "code": code,
-            "kind": kind,
-            "gas_cents_per_kwh": gas_cents_per_kwh,
-            "pump_cents_per_kwh": pump_cents_per_kwh,
-        },
+        code=code,
+        kind=kind,
+        gas_cents_per_kwh=gas_cents_per_kwh,
+        pump_cents_per_kwh=pump_cents_per_kwh,
     )
 
 
@@ -144,18 +139,16 @@ def record_reading(
         )
         if saving < 0:
             raise ConflictError("pump electricity outweighs the heat captured")
-        entry = store.create(
+        entry = store.add(
             "heat_recovery_readings",
-            {
-                "loop_id": loop_id,
-                "read_at": read_at,
-                "outlet_tenths_c": outlet_tenths_c,
-                "tank_tenths_c": tank_tenths_c,
-                "captured_kwh_tenths": captured_kwh_tenths if counted else 0,
-                "pump_kwh_tenths": pump_kwh_tenths,
-                "counted": 1 if counted else 0,
-                "net_saving_cents": saving,
-            },
+            loop_id=loop_id,
+            read_at=read_at,
+            outlet_tenths_c=outlet_tenths_c,
+            tank_tenths_c=tank_tenths_c,
+            captured_kwh_tenths=captured_kwh_tenths if counted else 0,
+            pump_kwh_tenths=pump_kwh_tenths,
+            counted=1 if counted else 0,
+            net_saving_cents=saving,
         )
     entry["lift_tenths_c"] = lift_tenths_c(outlet_tenths_c, tank_tenths_c)
     return entry
@@ -167,15 +160,13 @@ def pasteurise_tank(
     """Weekly tank pasteurisation: 60.0 C held for thirty minutes."""
     parse_ts(run_at, "run_at")
     passed = peak_tenths_c >= PASTEURISE_TENTHS_C and held_minutes >= 30
-    entry = store.create(
+    entry = store.add(
         "tank_pasteurisations",
-        {
-            "run_at": run_at,
-            "peak_tenths_c": peak_tenths_c,
-            "held_minutes": held_minutes,
-            "passed": 1 if passed else 0,
-            "operator_name": operator_name,
-        },
+        run_at=run_at,
+        peak_tenths_c=peak_tenths_c,
+        held_minutes=held_minutes,
+        passed=1 if passed else 0,
+        operator_name=operator_name,
     )
     entry["required_tenths_c"] = PASTEURISE_TENTHS_C
     entry["shortfall_tenths_c"] = max(0, PASTEURISE_TENTHS_C - peak_tenths_c)
@@ -192,25 +183,16 @@ def set_loop_status(store: Store, loop_id: int, target: str, at: str) -> Record:
 
 def heat_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Captured energy, net saving, and pasteurisation verdicts."""
+    w = store.window(start, end)
     return {
-        "readings": store.count_between("heat_recovery_readings", "read_at", start, end),
-        "counted_readings": store.count_between(
-            "heat_recovery_readings", "read_at", start, end, {"counted": 1}
-        ),
-        "captured_kwh_tenths": store.sum_between(
-            "heat_recovery_readings", "captured_kwh_tenths", "read_at", start, end
-        ),
-        "pump_kwh_tenths": store.sum_between(
-            "heat_recovery_readings", "pump_kwh_tenths", "read_at", start, end
-        ),
-        "net_saving_cents": store.sum_between(
-            "heat_recovery_readings", "net_saving_cents", "read_at", start, end
-        ),
-        "pasteurisations": store.count_between("tank_pasteurisations", "run_at", start, end),
-        "pasteurisation_failures": store.count_between(
-            "tank_pasteurisations", "run_at", start, end, {"passed": 0}
-        ),
-        "loops_by_kind": store.group_counts("heat_recovery_loops", "kind", choices=LOOP_KINDS),
+        "readings": w.count("heat_recovery_readings", "read_at"),
+        "counted_readings": w.count("heat_recovery_readings", "read_at", counted=1),
+        "captured_kwh_tenths": w.total("heat_recovery_readings", "captured_kwh_tenths", "read_at"),
+        "pump_kwh_tenths": w.total("heat_recovery_readings", "pump_kwh_tenths", "read_at"),
+        "net_saving_cents": w.total("heat_recovery_readings", "net_saving_cents", "read_at"),
+        "pasteurisations": w.count("tank_pasteurisations", "run_at"),
+        "pasteurisation_failures": w.count("tank_pasteurisations", "run_at", passed=0),
+        "loops_by_kind": w.groups("heat_recovery_loops", "kind", LOOP_KINDS),
     }
 
 
