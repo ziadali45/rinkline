@@ -27,6 +27,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 SHELL_SIZES = ("xs", "s", "m", "l", "xl")
 # Largest head circumference each shell fits, millimetres.
@@ -100,26 +101,26 @@ HIRE_SPEC = spec(
     transitions={"out": ("returned", "lost")},
 )
 
-WASH_SPEC = spec(
+WASH_SPEC = recorded_spec(
     "helmet_liner_washes",
     helmet_id=ref(),
     washed_at=stamp(),
     liner_replaced=count(maximum=1, default=0),
     washer_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (HELMET_SPEC, HIRE_SPEC, WASH_SPEC)}
+SPECS = specs_of(HELMET_SPEC, HIRE_SPEC, WASH_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def add_helmet(store: Store, code: str, shell_size: str, manufactured_at: str) -> Record:
     """Add a helmet; its retirement date derives from manufacture."""
     parse_ts(manufactured_at, "manufactured_at")
-    entry = store.create(
+    entry = store.add(
         "hire_helmets",
-        {"code": code, "shell_size": shell_size, "manufactured_at": manufactured_at},
+        code=code,
+        shell_size=shell_size,
+        manufactured_at=manufactured_at,
     )
     entry["shell_expires_at"] = shell_expires_at(manufactured_at)
     entry["fits_up_to_mm"] = SHELL_MAX_MM[shell_size]
@@ -140,21 +141,15 @@ def hire_helmet(
             raise ConflictError(f"helmet {helmet['code']} shell has aged out")
         if int(helmet["liner_washes"]) >= LINER_WASH_LIMIT:
             raise ConflictError(f"helmet {helmet['code']} liner is due replacement")
-        entry = store.create(
+        entry = store.add(
             "helmet_hires",
-            {
-                "helmet_id": helmet_id,
-                "hirer_name": hirer_name,
-                "head_mm": head_mm,
-                "hired_at": hired_at,
-                "fee_cents": HIRE_FEE_CENTS,
-            },
+            helmet_id=helmet_id,
+            hirer_name=hirer_name,
+            head_mm=head_mm,
+            hired_at=hired_at,
+            fee_cents=HIRE_FEE_CENTS,
         )
-        store.update(
-            "hire_helmets",
-            helmet_id,
-            {"status": "on_hire", "hires": int(helmet["hires"]) + 1},
-        )
+        store.patch("hire_helmets", helmet_id, status="on_hire", hires=int(helmet["hires"]) + 1)
     entry["recommended_shell"] = shell_for(head_mm)
     return entry
 
@@ -172,10 +167,10 @@ def return_helmet(store: Store, hire_id: int, returned_at: str, impact: bool) ->
             "returned",
             {"returned_at": returned_at, "impact": 1 if impact else 0},
         )
-        store.update(
+        store.patch(
             "hire_helmets",
             int(hire["helmet_id"]),
-            {"status": "retired" if impact else "washing"},
+            status="retired" if impact else "washing",
         )
     entry["helmet_status"] = "retired" if impact else "washing"
     return entry
@@ -190,17 +185,15 @@ def wash_liner(
         helmet = store.get("hire_helmets", helmet_id)
         if helmet["status"] not in ("washing", "available"):
             raise ConflictError(f"helmet {helmet['code']} is {helmet['status']}")
-        entry = store.create(
+        entry = store.add(
             "helmet_liner_washes",
-            {
-                "helmet_id": helmet_id,
-                "washed_at": washed_at,
-                "liner_replaced": 1 if liner_replaced else 0,
-                "washer_name": washer_name,
-            },
+            helmet_id=helmet_id,
+            washed_at=washed_at,
+            liner_replaced=1 if liner_replaced else 0,
+            washer_name=washer_name,
         )
         washes = 0 if liner_replaced else int(helmet["liner_washes"]) + 1
-        store.update("hire_helmets", helmet_id, {"status": "available", "liner_washes": washes})
+        store.patch("hire_helmets", helmet_id, status="available", liner_washes=washes)
     entry["liner_washes_after"] = washes
     entry["liner_due"] = washes >= LINER_WASH_LIMIT
     return entry
@@ -216,25 +209,24 @@ def mark_lost(store: Store, hire_id: int, at: str) -> Record:
         entry = store.transition(
             "helmet_hires", hire_id, "lost", {"returned_at": at, "fee_cents": LOSS_FEE_CENTS}
         )
-        store.update("hire_helmets", int(hire["helmet_id"]), {"status": "retired"})
+        store.patch("hire_helmets", int(hire["helmet_id"]), status="retired")
     entry["loss_fee_cents"] = LOSS_FEE_CENTS
     return entry
 
 
 def helmet_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Hires, fees, impacts, and washes over a window."""
+    w = store.window(start, end)
     return {
-        "hires": store.count_between("helmet_hires", "hired_at", start, end),
-        "fees_cents": store.sum_between("helmet_hires", "fee_cents", "hired_at", start, end),
-        "impacts": store.count_between("helmet_hires", "hired_at", start, end, {"impact": 1}),
-        "lost": store.count_between("helmet_hires", "hired_at", start, end, {"status": "lost"}),
-        "washes": store.count_between("helmet_liner_washes", "washed_at", start, end),
-        "liners_replaced": store.count_between(
-            "helmet_liner_washes", "washed_at", start, end, {"liner_replaced": 1}
-        ),
-        "fleet_by_size": store.group_counts("hire_helmets", "shell_size", choices=SHELL_SIZES),
-        "fleet_by_status": store.group_counts(
-            "hire_helmets", "status", choices=("available", "on_hire", "washing", "retired")
+        "hires": w.count("helmet_hires", "hired_at"),
+        "fees_cents": w.total("helmet_hires", "fee_cents", "hired_at"),
+        "impacts": w.count("helmet_hires", "hired_at", impact=1),
+        "lost": w.count("helmet_hires", "hired_at", status="lost"),
+        "washes": w.count("helmet_liner_washes", "washed_at"),
+        "liners_replaced": w.count("helmet_liner_washes", "washed_at", liner_replaced=1),
+        "fleet_by_size": w.groups("hire_helmets", "shell_size", SHELL_SIZES),
+        "fleet_by_status": w.groups(
+            "hire_helmets", "status", ("available", "on_hire", "washing", "retired")
         ),
     }
 
