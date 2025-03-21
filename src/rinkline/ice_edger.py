@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 CORNERS = ("north_east", "north_west", "south_east", "south_west", "players_gate", "zamboni_gate")
 MAX_PASS_MM = 3
@@ -75,7 +76,7 @@ EDGER_SPEC = spec(
     },
 )
 
-RUN_SPEC = spec(
+RUN_SPEC = recorded_spec(
     "edger_runs",
     edger_id=ref(),
     corner=text(choices=CORNERS),
@@ -85,37 +86,31 @@ RUN_SPEC = spec(
     minutes=count(minimum=1, maximum=240),
     started_at=stamp(),
     operator_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SURVEY_SPEC = spec(
+SURVEY_SPEC = recorded_spec(
     "corner_surveys",
     corner=text(choices=CORNERS),
     proud_mm=count(maximum=60),
     surveyed_at=stamp(),
     surveyor_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-BLADE_SPEC = spec(
+BLADE_SPEC = recorded_spec(
     "edger_blade_changes",
     edger_id=ref(),
     changed_at=stamp(),
     cost_cents=money(),
     fitter_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (EDGER_SPEC, RUN_SPEC, SURVEY_SPEC, BLADE_SPEC)}
+SPECS = specs_of(EDGER_SPEC, RUN_SPEC, SURVEY_SPEC, BLADE_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def add_edger(store: Store, code: str, charge_bps: int) -> Record:
     """Add an edger with a fresh blade and a stated charge."""
-    entry = store.create("ice_edgers", {"code": code, "charge_bps": charge_bps})
+    entry = store.add("ice_edgers", code=code, charge_bps=charge_bps)
     entry["blade_life_minutes"] = BLADE_LIFE_MINUTES
     return entry
 
@@ -141,28 +136,24 @@ def run_edger(
             )
         if int(edger["blade_used_minutes"]) + minutes > BLADE_LIFE_MINUTES:
             raise ConflictError(f"edger {edger['code']} blade would cross its life mid-run")
-        entry = store.create(
+        entry = store.add(
             "edger_runs",
-            {
-                "edger_id": edger_id,
-                "corner": corner,
-                "proud_before_mm": proud_before_mm,
-                "passes": passes,
-                "shaved_mm": shaved,
-                "minutes": minutes,
-                "started_at": started_at,
-                "operator_name": operator_name,
-            },
+            edger_id=edger_id,
+            corner=corner,
+            proud_before_mm=proud_before_mm,
+            passes=passes,
+            shaved_mm=shaved,
+            minutes=minutes,
+            started_at=started_at,
+            operator_name=operator_name,
         )
         used = int(edger["blade_used_minutes"]) + minutes
-        store.update(
+        store.patch(
             "ice_edgers",
             edger_id,
-            {
-                "blade_used_minutes": used,
-                "charge_bps": max(0, int(edger["charge_bps"]) - minutes * 25),
-                "status": "blade_due" if used >= BLADE_LIFE_MINUTES else "ready",
-            },
+            blade_used_minutes=used,
+            charge_bps=max(0, int(edger["charge_bps"]) - minutes * 25),
+            status="blade_due" if used >= BLADE_LIFE_MINUTES else "ready",
         )
     entry["proud_after_mm"] = proud_before_mm - shaved
     entry["verdict_after"] = corner_verdict(proud_before_mm - shaved)
@@ -175,14 +166,12 @@ def survey_corner(
 ) -> Record:
     """Survey one corner against the sheet datum."""
     parse_ts(surveyed_at, "surveyed_at")
-    entry = store.create(
+    entry = store.add(
         "corner_surveys",
-        {
-            "corner": corner,
-            "proud_mm": proud_mm,
-            "surveyed_at": surveyed_at,
-            "surveyor_name": surveyor_name,
-        },
+        corner=corner,
+        proud_mm=proud_mm,
+        surveyed_at=surveyed_at,
+        surveyor_name=surveyor_name,
     )
     entry["verdict"] = corner_verdict(proud_mm)
     entry["passes_needed"] = passes_needed(proud_mm)
@@ -198,16 +187,14 @@ def change_blade(
         edger = store.get("ice_edgers", edger_id)
         if edger["status"] == "retired":
             raise ConflictError(f"edger {edger['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "edger_blade_changes",
-            {
-                "edger_id": edger_id,
-                "changed_at": changed_at,
-                "cost_cents": cost_cents,
-                "fitter_name": fitter_name,
-            },
+            edger_id=edger_id,
+            changed_at=changed_at,
+            cost_cents=cost_cents,
+            fitter_name=fitter_name,
         )
-        store.update("ice_edgers", edger_id, {"blade_used_minutes": 0, "status": "ready"})
+        store.patch("ice_edgers", edger_id, blade_used_minutes=0, status="ready")
     entry["blade_life_minutes"] = BLADE_LIFE_MINUTES
     return entry
 
@@ -218,28 +205,25 @@ def charge_edger(store: Store, edger_id: int, charge_bps: int, at: str) -> Recor
     edger = store.get("ice_edgers", edger_id)
     if edger["status"] == "retired":
         raise ConflictError(f"edger {edger['code']} is retired")
-    return store.update("ice_edgers", edger_id, {"charge_bps": charge_bps})
+    return store.patch("ice_edgers", edger_id, charge_bps=charge_bps)
 
 
 def edger_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Runs, shaved millimetres, and blade money over a window."""
+    w = store.window(start, end)
     return {
-        "runs": store.count_between("edger_runs", "started_at", start, end),
-        "shaved_mm": store.sum_between("edger_runs", "shaved_mm", "started_at", start, end),
-        "working_minutes": store.sum_between("edger_runs", "minutes", "started_at", start, end),
-        "runs_by_corner": store.group_counts(
-            "edger_runs", "corner", window=("started_at", start, end), choices=CORNERS
-        ),
-        "surveys": store.count_between("corner_surveys", "surveyed_at", start, end),
+        "runs": w.count("edger_runs", "started_at"),
+        "shaved_mm": w.total("edger_runs", "shaved_mm", "started_at"),
+        "working_minutes": w.total("edger_runs", "minutes", "started_at"),
+        "runs_by_corner": w.groups("edger_runs", "corner", CORNERS, "started_at"),
+        "surveys": w.count("corner_surveys", "surveyed_at"),
         "dangerous_surveys": sum(
             1
             for row in store.between("corner_surveys", "surveyed_at", start, end)
             if int(row["proud_mm"]) > PROUD_LIMIT_MM
         ),
-        "blade_changes": store.count_between("edger_blade_changes", "changed_at", start, end),
-        "blade_cost_cents": store.sum_between(
-            "edger_blade_changes", "cost_cents", "changed_at", start, end
-        ),
+        "blade_changes": w.count("edger_blade_changes", "changed_at"),
+        "blade_cost_cents": w.total("edger_blade_changes", "cost_cents", "changed_at"),
     }
 
 
