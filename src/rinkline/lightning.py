@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 ROOF_ZONES = ("main_hall", "plant_annex", "cafe_block", "entrance_canopy", "mast")
 EARTH_LIMIT_TENTHS_OHM = 100
@@ -73,15 +74,13 @@ TERMINAL_SPEC = spec(
     },
 )
 
-TEST_SPEC = spec(
+TEST_SPEC = recorded_spec(
     "earth_resistance_tests",
     terminal_id=ref(),
     tested_at=stamp(),
     resistance_tenths_ohm=count(maximum=10_000),
     passed=count(maximum=1, default=0),
     tester_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
 STRIKE_SPEC = spec(
@@ -95,27 +94,22 @@ STRIKE_SPEC = spec(
     transitions={"recorded": ("inspected", "void")},
 )
 
-REPAIR_SPEC = spec(
+REPAIR_SPEC = recorded_spec(
     "lightning_repairs",
     terminal_id=ref(),
     repaired_at=stamp(),
     work=text(max_length=120),
     cost_cents=money(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (TERMINAL_SPEC, TEST_SPEC, STRIKE_SPEC, REPAIR_SPEC)}
+SPECS = specs_of(TERMINAL_SPEC, TEST_SPEC, STRIKE_SPEC, REPAIR_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def add_terminal(store: Store, code: str, roof_zone: str, radius_m: int) -> Record:
     """Add an air terminal with its rolling-sphere radius."""
     area = protected_area_m2(radius_m)
-    entry = store.create(
-        "lightning_terminals",
-        {"code": code, "roof_zone": roof_zone, "radius_m": radius_m},
-    )
+    entry = store.add("lightning_terminals", code=code, roof_zone=roof_zone, radius_m=radius_m)
     entry["protected_area_m2"] = area
     return entry
 
@@ -130,19 +124,17 @@ def test_earth(
         terminal = store.get("lightning_terminals", terminal_id)
         if terminal["status"] == "retired":
             raise ConflictError(f"terminal {terminal['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "earth_resistance_tests",
-            {
-                "terminal_id": terminal_id,
-                "tested_at": tested_at,
-                "resistance_tenths_ohm": resistance_tenths_ohm,
-                "passed": 1 if passed else 0,
-                "tester_name": tester_name,
-            },
+            terminal_id=terminal_id,
+            tested_at=tested_at,
+            resistance_tenths_ohm=resistance_tenths_ohm,
+            passed=1 if passed else 0,
+            tester_name=tester_name,
         )
         target = "in_service" if passed else "inspection_due"
         if terminal["status"] != target and terminal["status"] != "damaged":
-            store.update("lightning_terminals", terminal_id, {"status": target})
+            store.patch("lightning_terminals", terminal_id, status=target)
     entry["limit_tenths_ohm"] = EARTH_LIMIT_TENTHS_OHM
     return entry
 
@@ -164,23 +156,19 @@ def record_strike(
             raise ConflictError(f"terminal {terminal['code']} is retired")
         if counter_after <= int(terminal["strike_counter"]):
             raise ConflictError("strike counter must move forward to record a strike")
-        entry = store.create(
+        entry = store.add(
             "lightning_strikes",
-            {
-                "terminal_id": terminal_id,
-                "struck_at": struck_at,
-                "counter_after": counter_after,
-                "surge_rating_ka": surge_rating_ka,
-                "surge_strike_ka": surge_strike_ka,
-            },
+            terminal_id=terminal_id,
+            struck_at=struck_at,
+            counter_after=counter_after,
+            surge_rating_ka=surge_rating_ka,
+            surge_strike_ka=surge_strike_ka,
         )
-        store.update(
+        store.patch(
             "lightning_terminals",
             terminal_id,
-            {
-                "strike_counter": counter_after,
-                "status": "inspection_due" if survived else "damaged",
-            },
+            strike_counter=counter_after,
+            status="inspection_due" if survived else "damaged",
         )
     entry["surge_survived"] = survived
     entry["new_strikes"] = counter_after - int(terminal["strike_counter"])
@@ -195,7 +183,7 @@ def inspect_strike(store: Store, strike_id: int, inspected_at: str) -> Record:
         entry = store.transition("lightning_strikes", strike_id, "inspected")
         terminal = store.get("lightning_terminals", int(strike["terminal_id"]))
         if terminal["status"] == "inspection_due":
-            store.update("lightning_terminals", int(terminal["id"]), {"status": "in_service"})
+            store.patch("lightning_terminals", int(terminal["id"]), status="in_service")
     entry["terminal_status"] = store.get("lightning_terminals", int(strike["terminal_id"]))[
         "status"
     ]
@@ -211,35 +199,28 @@ def record_repair(
         terminal = store.get("lightning_terminals", terminal_id)
         if terminal["status"] == "retired":
             raise ConflictError(f"terminal {terminal['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "lightning_repairs",
-            {
-                "terminal_id": terminal_id,
-                "repaired_at": repaired_at,
-                "work": work,
-                "cost_cents": cost_cents,
-            },
+            terminal_id=terminal_id,
+            repaired_at=repaired_at,
+            work=work,
+            cost_cents=cost_cents,
         )
-        store.update("lightning_terminals", terminal_id, {"status": "in_service"})
+        store.patch("lightning_terminals", terminal_id, status="in_service")
     return entry
 
 
 def lightning_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Tests, strikes, and repair money over a window."""
+    w = store.window(start, end)
     return {
-        "earth_tests": store.count_between("earth_resistance_tests", "tested_at", start, end),
-        "earth_failures": store.count_between(
-            "earth_resistance_tests", "tested_at", start, end, {"passed": 0}
-        ),
-        "strikes": store.count_between("lightning_strikes", "struck_at", start, end),
+        "earth_tests": w.count("earth_resistance_tests", "tested_at"),
+        "earth_failures": w.count("earth_resistance_tests", "tested_at", passed=0),
+        "strikes": w.count("lightning_strikes", "struck_at"),
         "strikes_uninspected": store.count("lightning_strikes", {"status": "recorded"}),
-        "repairs": store.count_between("lightning_repairs", "repaired_at", start, end),
-        "repair_cost_cents": store.sum_between(
-            "lightning_repairs", "cost_cents", "repaired_at", start, end
-        ),
-        "terminals_by_zone": store.group_counts(
-            "lightning_terminals", "roof_zone", choices=ROOF_ZONES
-        ),
+        "repairs": w.count("lightning_repairs", "repaired_at"),
+        "repair_cost_cents": w.total("lightning_repairs", "cost_cents", "repaired_at"),
+        "terminals_by_zone": w.groups("lightning_terminals", "roof_zone", ROOF_ZONES),
         "total_strike_counter": store.sum_field("lightning_terminals", "strike_counter"),
     }
 
