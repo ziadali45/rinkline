@@ -31,6 +31,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 ZONES = ("centre_ice", "faceoff_circle", "blue_line", "goal_crease", "neutral_zone")
 ZONE_CAPACITY = {
@@ -98,28 +99,24 @@ LOGO_SPEC = spec(
     validate=_validate_install,
 )
 
-SEAL_SPEC = spec(
+SEAL_SPEC = recorded_spec(
     "logo_seal_layers",
     logo_id=ref(),
     sealed_at=stamp(),
     layers=count(minimum=1, maximum=50),
     flood_litres=count(maximum=100_000, default=0),
     operator_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-INSPECTION_SPEC = spec(
+INSPECTION_SPEC = recorded_spec(
     "logo_inspections",
     logo_id=ref(),
     inspected_at=stamp(),
     clarity_pct=count(maximum=100),
     inspector_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (LOGO_SPEC, SEAL_SPEC, INSPECTION_SPEC)}
+SPECS = specs_of(LOGO_SPEC, SEAL_SPEC, INSPECTION_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -135,18 +132,16 @@ def install_logo(
 ) -> Record:
     """Install at a build; price and zone capacity are computed."""
     parse_ts(installed_at, "installed_at")
-    entry = store.create(
+    entry = store.add(
         "in_ice_logos",
-        {
-            "sponsor_name": sponsor_name,
-            "zone": zone,
-            "area_tenths_sqm": area_tenths_sqm,
-            "months": months,
-            "price_cents": logo_price_cents(area_tenths_sqm, months),
-            "build_thickness_mm": build_thickness_mm,
-            "depth_mm": depth_mm,
-            "installed_at": installed_at,
-        },
+        sponsor_name=sponsor_name,
+        zone=zone,
+        area_tenths_sqm=area_tenths_sqm,
+        months=months,
+        price_cents=logo_price_cents(area_tenths_sqm, months),
+        build_thickness_mm=build_thickness_mm,
+        depth_mm=depth_mm,
+        installed_at=installed_at,
     )
     entry["zone_capacity"] = zone_capacity(zone)
     return entry
@@ -163,15 +158,13 @@ def seal_logo(
         logo = store.get("in_ice_logos", logo_id)
         if logo["status"] != "installed":
             raise ConflictError(f"logo #{logo_id} is {logo['status']}")
-        entry = store.create(
+        entry = store.add(
             "logo_seal_layers",
-            {
-                "logo_id": logo_id,
-                "sealed_at": sealed_at,
-                "layers": layers,
-                "flood_litres": flood_litres,
-                "operator_name": operator_name,
-            },
+            logo_id=logo_id,
+            sealed_at=sealed_at,
+            layers=layers,
+            flood_litres=flood_litres,
+            operator_name=operator_name,
         )
         store.transition("in_ice_logos", logo_id, "sealed", {"seal_layers": layers})
     entry["logo_status"] = "sealed"
@@ -203,14 +196,12 @@ def record_inspection(
     logo = store.get("in_ice_logos", logo_id)
     if logo["status"] not in ("installed", "sealed"):
         raise ConflictError(f"logo #{logo_id} is {logo['status']}")
-    entry = store.create(
+    entry = store.add(
         "logo_inspections",
-        {
-            "logo_id": logo_id,
-            "inspected_at": inspected_at,
-            "clarity_pct": clarity_pct,
-            "inspector_name": inspector_name,
-        },
+        logo_id=logo_id,
+        inspected_at=inspected_at,
+        clarity_pct=clarity_pct,
+        inspector_name=inspector_name,
     )
     entry["readable"] = clarity_pct >= 60
     return entry
@@ -218,24 +209,19 @@ def record_inspection(
 
 def ice_ads_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Installations, sealed value, zones, and clarity."""
+    w = store.window(start, end)
     return {
-        "installed": store.count_between("in_ice_logos", "installed_at", start, end),
-        "contract_value_cents": store.sum_between(
-            "in_ice_logos", "price_cents", "installed_at", start, end
-        ),
+        "installed": w.count("in_ice_logos", "installed_at"),
+        "contract_value_cents": w.total("in_ice_logos", "price_cents", "installed_at"),
         "live_by_zone": {
             zone: store.count("in_ice_logos", {"zone": zone, "status": "sealed"})
             + store.count("in_ice_logos", {"zone": zone, "status": "installed"})
             for zone in ZONES
         },
-        "seal_events": store.count_between("logo_seal_layers", "sealed_at", start, end),
-        "flood_litres": store.sum_between(
-            "logo_seal_layers", "flood_litres", "sealed_at", start, end
-        ),
-        "inspections": store.count_between("logo_inspections", "inspected_at", start, end),
-        "removed": store.count_between(
-            "in_ice_logos", "installed_at", start, end, {"status": "removed"}
-        ),
+        "seal_events": w.count("logo_seal_layers", "sealed_at"),
+        "flood_litres": w.total("logo_seal_layers", "flood_litres", "sealed_at"),
+        "inspections": w.count("logo_inspections", "inspected_at"),
+        "removed": w.count("in_ice_logos", "installed_at", status="removed"),
     }
 
 
