@@ -1,0 +1,77 @@
+"""Table declarations for append-only migrations, rendered exactly.
+
+Every slice table shares the same frame — surrogate ``id`` first,
+``created_at``/``updated_at`` last, one lookup index — and spelling
+that frame out per table buried the columns that actually differ.
+``table`` states the differing columns once, in spec order, and
+renders the frame around them; ``migration`` joins tables into the
+SQL text a migration row carries.
+
+The rendering is byte-for-byte the hand-written SQL it replaced, so
+checksums pinned in ``schema_migrations`` for already-applied
+migrations still match and existing databases open unchanged. A
+test pins that equivalence for every shipped row. Identifiers are
+checked against the same shape the store demands, so a typo in a
+table or index name fails at import instead of at first connect.
+"""
+
+from __future__ import annotations
+
+import re
+
+_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+# A plain declaration, optionally wrapping a REFERENCES clause onto
+# its own indented line exactly as the shipped SQL spelled it.
+_COLUMN = re.compile(
+    r"^[a-z][a-z0-9_]* (TEXT|INTEGER|REAL)( .+)?"
+    r"(\n                REFERENCES [a-z][a-z0-9_]*\(id\))?$"
+)
+
+
+def _check(name: str, what: str) -> str:
+    if not _IDENTIFIER.fullmatch(name):
+        raise ValueError(f"{what} name {name!r} is not a safe SQL identifier")
+    return name
+
+
+def table(
+    name: str,
+    *columns: str,
+    index: tuple[str, str] | None = None,
+    extra_indexes: tuple[tuple[str, str], ...] = (),
+) -> str:
+    """One ``CREATE TABLE`` plus its lookup indexes, frame included.
+
+    ``columns`` are full declarations (``"code TEXT NOT NULL
+    UNIQUE"``) in spec order, without ``id`` or the audit stamps —
+    those are the frame. ``index`` is ``(index_name, "col, col")``
+    for the lookup the slice's services run; omit it only for a
+    table always read whole. ``extra_indexes`` carries the rare
+    second lookup (a frame-number search beside the status one)
+    in the order the shipped SQL declared them.
+    """
+    _check(name, "table")
+    if not columns:
+        raise ValueError(f"table {name} declares no columns")
+    for column in columns:
+        if not _COLUMN.fullmatch(column):
+            raise ValueError(f"table {name} column {column!r} is not a plain declaration")
+    lines = [f"        CREATE TABLE {name} (", "            id INTEGER PRIMARY KEY,"]
+    lines.extend(f"            {column}," for column in columns)
+    lines.append("            created_at TEXT NOT NULL, updated_at TEXT NOT NULL")
+    lines.append("        );")
+    indexes = ([index] if index is not None else []) + list(extra_indexes)
+    for index_name, index_columns in indexes:
+        _check(index_name, "index")
+        for part in index_columns.split(", "):
+            _check(part, "index column")
+        lines.append(f"        CREATE INDEX {index_name}")
+        lines.append(f"            ON {name} ({index_columns});")
+    return "\n".join(lines) + "\n"
+
+
+def migration(*tables: str) -> str:
+    """Join table declarations into one migration's SQL text."""
+    if not tables:
+        raise ValueError("a migration must declare at least one table")
+    return "\n" + "".join(tables) + "        "
