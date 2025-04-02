@@ -253,16 +253,9 @@ def complete_mitigation(store: Store, mitigation_id: int, completed_at: str) -> 
 
 def noise_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Breaches, complaints, mitigations, and licence escalation."""
-    readings = store.list_between(
-        "noise_readings",
-        "recorded_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
-    complaints = store.list_between(
-        "noise_complaints", "received_at", format_ts(start), format_ts(end)
-    )
+    w = store.window(start, end)
+    readings = w.rows("noise_readings", "recorded_at", status="recorded")
+    complaints = w.rows("noise_complaints", "received_at")
     mitigations = store.list("noise_mitigations")
     breaches = commands.count_where(readings, "verdict", "breach")
     return {
