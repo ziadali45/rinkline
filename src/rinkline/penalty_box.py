@@ -31,6 +31,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 OFFENCES = (
     "tripping",
@@ -114,18 +115,16 @@ SERVING_SPEC = spec(
     before_update=_validate_release,
 )
 
-CLOCK_CHECK_SPEC = spec(
+CLOCK_CHECK_SPEC = recorded_spec(
     "penalty_clock_checks",
     box_id=ref(),
     checked_at=stamp(),
     drift_seconds=count(minimum=-3_600, maximum=3_600, default=0),
     checker_name=text(max_length=80),
     passed=flag(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (BOX_SPEC, SERVING_SPEC, CLOCK_CHECK_SPEC)}
+SPECS = specs_of(BOX_SPEC, SERVING_SPEC, CLOCK_CHECK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -151,17 +150,15 @@ def serve_penalty(
         ]
         if len(seated) >= int(box["seats"]):
             raise ConflictError(f"box {box['code']} seats {box['seats']} and is full")
-        entry = store.create(
+        entry = store.add(
             "penalty_servings",
-            {
-                "box_id": box_id,
-                "player_name": player_name,
-                "team_name": team_name,
-                "offence": offence,
-                "minutes": minutes,
-                "starts_at": starts_at,
-                "release_due_at": due,
-            },
+            box_id=box_id,
+            player_name=player_name,
+            team_name=team_name,
+            offence=offence,
+            minutes=minutes,
+            starts_at=starts_at,
+            release_due_at=due,
         )
     entry["minor"] = is_minor(minutes)
     return entry
@@ -199,15 +196,13 @@ def record_clock_check(
 ) -> Record:
     """Check the box clock; the verdict derives from the drift."""
     parse_ts(checked_at, "checked_at")
-    entry = store.create(
+    entry = store.add(
         "penalty_clock_checks",
-        {
-            "box_id": box_id,
-            "checked_at": checked_at,
-            "drift_seconds": drift_seconds,
-            "passed": 1 if clock_drift_ok(drift_seconds) else 0,
-            "checker_name": checker_name,
-        },
+        box_id=box_id,
+        checked_at=checked_at,
+        drift_seconds=drift_seconds,
+        passed=1 if clock_drift_ok(drift_seconds) else 0,
+        checker_name=checker_name,
     )
     entry["drift_limit_seconds"] = CLOCK_DRIFT_LIMIT_SECONDS
     return entry
@@ -230,31 +225,20 @@ def seated_now(store: Store, at: datetime) -> list[Record]:
 def penalty_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Servings, releases, lateness, and clock drift over a window."""
     window = ("starts_at", start, end)
+    w = store.window(start, end)
     return {
-        "servings": store.count_between("penalty_servings", "starts_at", start, end),
-        "penalty_minutes": store.sum_between(
-            "penalty_servings", "minutes", "starts_at", start, end
-        ),
+        "servings": w.count("penalty_servings", "starts_at"),
+        "penalty_minutes": w.total("penalty_servings", "minutes", "starts_at"),
         "by_offence": store.group_counts(
             "penalty_servings", "offence", window=window, choices=OFFENCES
         ),
-        "released": store.count_between(
-            "penalty_servings", "starts_at", start, end, {"status": "released"}
+        "released": w.count("penalty_servings", "starts_at", status="released"),
+        "early_powerplay_releases": w.count(
+            "penalty_servings", "starts_at", status="released", release_reason="powerplay_goal"
         ),
-        "early_powerplay_releases": store.count_between(
-            "penalty_servings",
-            "starts_at",
-            start,
-            end,
-            {"status": "released", "release_reason": "powerplay_goal"},
-        ),
-        "late_seconds_total": store.sum_between(
-            "penalty_servings", "late_seconds", "starts_at", start, end
-        ),
-        "clock_checks": store.count_between("penalty_clock_checks", "checked_at", start, end),
-        "clock_checks_failed": store.count_between(
-            "penalty_clock_checks", "checked_at", start, end, {"passed": 0}
-        ),
+        "late_seconds_total": w.total("penalty_servings", "late_seconds", "starts_at"),
+        "clock_checks": w.count("penalty_clock_checks", "checked_at"),
+        "clock_checks_failed": w.count("penalty_clock_checks", "checked_at", passed=0),
         "boxes_in_use": store.count("penalty_boxes", {"status": "in_use"}),
     }
 
