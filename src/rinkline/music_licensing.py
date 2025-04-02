@@ -225,13 +225,7 @@ def expiring_licences(store: Store, at: datetime, days: int) -> list[Record]:
 
 def society_report(store: Store, start: datetime, end: datetime) -> Record:
     """Reported airtime and its exact value over a half-open window."""
-    tracks = store.list_between(
-        "music_track_reports",
-        "played_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
+    tracks = store.window(start, end).rows("music_track_reports", "played_at", status="recorded")
     licences = {int(row["id"]): row for row in store.list("music_licences")}
     seconds = commands.total_cents(tracks, "seconds")
     return {
@@ -255,27 +249,10 @@ def licensing_summary(
     store: Store, start: datetime, end: datetime, sessions_with_music: int | None
 ) -> Record:
     """Playlist compliance, volume, and licence state for a window."""
-    playlists = store.list_between(
-        "music_playlists",
-        "played_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
-    readings = store.list_between(
-        "music_volume_readings",
-        "recorded_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
-    tracks = store.list_between(
-        "music_track_reports",
-        "played_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
+    w = store.window(start, end)
+    playlists = w.rows("music_playlists", "played_at", status="recorded")
+    readings = w.rows("music_volume_readings", "recorded_at", status="recorded")
+    tracks = w.rows("music_track_reports", "played_at", status="recorded")
     licences = store.list("music_licences")
     sessions = len(playlists) if sessions_with_music is None else sessions_with_music
     return {
