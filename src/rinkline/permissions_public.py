@@ -158,6 +158,11 @@ VIEWER_GROUPS: dict[str, str] = {
     "stretchers": "boards catalogue",
     "scouting": "catalogue",
     "appeals": "catalogue",
+    "mouthguards": "catalogue quote",
+    "coolingtower": "blowdown-quote catalogue towers",
+    "compressoroil": "catalogue stocks",
+    "travel": "catalogue trips",
+    "mixingvalves": "catalogue valves",
 }
 
 
@@ -311,4 +316,9 @@ OPERATOR_GROUPS: dict[str, str] = {
     "bootoven": "bake fit punch",
     "benches": "allocate gate-check grease",
     "stretchers": "decontaminate drill inspect",
+    "mouthguards": "collect fitting impression",
+    "coolingtower": "reading tower-status",
+    "compressoroil": "sample top-up",
+    "travel": "finish leg plan",
+    "mixingvalves": "isolate test",
 }
