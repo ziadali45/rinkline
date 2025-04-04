@@ -237,6 +237,13 @@ MANAGER_GROUPS: dict[str, str] = {
     "stretchers": "add deploy summary",
     "scouting": "add consent expense players report summary viewing",
     "appeals": "convene decide list lodge summary withdraw",
+    # Player names, driver names, contractor costs, and every
+    # summary's money stay manager-only past the catalogue.
+    "mouthguards": "dispatch order orders pay summary",
+    "coolingtower": "clean commission dose summary",
+    "compressoroil": "change deliver register summary",
+    "travel": "book expense summary",
+    "mixingvalves": "register retire service summary",
 }
 
 
