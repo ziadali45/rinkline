@@ -28,7 +28,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS
+from rinkline.store_spec import SERVICE_TRANSITIONS, recorded_spec, specs_of
 
 TREATMENT_KINDS = ("assessment", "manual_therapy", "rehab_exercise", "taping", "return_to_play")
 EQUIPMENT_KINDS = ("tens", "ultrasound", "exercise_bike", "treatment_couch", "ice_machine")
@@ -97,7 +97,7 @@ BOOKING_SPEC = spec(
     validate=_validate_booking,
 )
 
-ROOM_CHECK_SPEC = spec(
+ROOM_CHECK_SPEC = recorded_spec(
     "physio_room_checks",
     checked_at=stamp(),
     couch_paper_ok=flag(),
@@ -105,8 +105,6 @@ ROOM_CHECK_SPEC = spec(
     handwash_ok=flag(),
     passed=flag(),
     checker_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
 EQUIPMENT_SPEC = spec(
@@ -119,7 +117,7 @@ EQUIPMENT_SPEC = spec(
     transitions=SERVICE_TRANSITIONS,
 )
 
-SPECS = {s.table: s for s in (PRACTITIONER_SPEC, BOOKING_SPEC, ROOM_CHECK_SPEC, EQUIPMENT_SPEC)}
+SPECS = specs_of(PRACTITIONER_SPEC, BOOKING_SPEC, ROOM_CHECK_SPEC, EQUIPMENT_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -150,18 +148,16 @@ def book_treatment(
         ]
         if checks and not int(checks[-1]["passed"]):
             raise ConflictError("the room failed its check today and is closed")
-        entry = store.create(
+        entry = store.add(
             "physio_bookings",
-            {
-                "practitioner_id": practitioner_id,
-                "patient_name": patient_name,
-                "kind": kind,
-                "starts_at": starts_at,
-                "ends_at": ends_at,
-                "minutes": minutes,
-                "consent_recorded": 1 if consent_recorded else 0,
-                "fee_cents": fee_cents,
-            },
+            practitioner_id=practitioner_id,
+            patient_name=patient_name,
+            kind=kind,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            minutes=minutes,
+            consent_recorded=1 if consent_recorded else 0,
+            fee_cents=fee_cents,
         )
     entry["clinical_notes_stored"] = False
     return entry
@@ -178,16 +174,14 @@ def record_room_check(
     """Daily room check; the verdict is all three, never two."""
     parse_ts(checked_at, "checked_at")
     passed = couch_paper_ok and sharps_bin_ok and handwash_ok
-    entry = store.create(
+    entry = store.add(
         "physio_room_checks",
-        {
-            "checked_at": checked_at,
-            "couch_paper_ok": 1 if couch_paper_ok else 0,
-            "sharps_bin_ok": 1 if sharps_bin_ok else 0,
-            "handwash_ok": 1 if handwash_ok else 0,
-            "passed": 1 if passed else 0,
-            "checker_name": checker_name,
-        },
+        checked_at=checked_at,
+        couch_paper_ok=1 if couch_paper_ok else 0,
+        sharps_bin_ok=1 if sharps_bin_ok else 0,
+        handwash_ok=1 if handwash_ok else 0,
+        passed=1 if passed else 0,
+        checker_name=checker_name,
     )
     entry["room_open"] = passed
     return entry
@@ -214,32 +208,23 @@ def equipment_due_list(store: Store, at: datetime) -> list[Record]:
 def service_equipment(store: Store, equipment_id: int, serviced_at: str) -> Record:
     """Record a service; the next due date derives from it."""
     parse_ts(serviced_at, "serviced_at")
-    entry = store.update("physio_equipment", equipment_id, {"last_serviced_at": serviced_at})
+    entry = store.patch("physio_equipment", equipment_id, last_serviced_at=serviced_at)
     entry["next_due_at"] = equipment_due(serviced_at)
     return entry
 
 
 def physio_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Bookings, minutes, fees, room checks, and equipment."""
+    w = store.window(start, end)
     return {
-        "bookings": store.count_between("physio_bookings", "starts_at", start, end),
-        "completed": store.count_between(
-            "physio_bookings", "starts_at", start, end, {"status": "completed"}
-        ),
-        "no_shows": store.count_between(
-            "physio_bookings", "starts_at", start, end, {"status": "no_show"}
-        ),
-        "treatment_minutes": store.sum_between(
-            "physio_bookings", "minutes", "starts_at", start, end
-        ),
-        "fees_cents": store.sum_between("physio_bookings", "fee_cents", "starts_at", start, end),
-        "by_kind": store.group_counts(
-            "physio_bookings", "kind", window=("starts_at", start, end), choices=TREATMENT_KINDS
-        ),
-        "room_checks": store.count_between("physio_room_checks", "checked_at", start, end),
-        "room_checks_failed": store.count_between(
-            "physio_room_checks", "checked_at", start, end, {"passed": 0}
-        ),
+        "bookings": w.count("physio_bookings", "starts_at"),
+        "completed": w.count("physio_bookings", "starts_at", status="completed"),
+        "no_shows": w.count("physio_bookings", "starts_at", status="no_show"),
+        "treatment_minutes": w.total("physio_bookings", "minutes", "starts_at"),
+        "fees_cents": w.total("physio_bookings", "fee_cents", "starts_at"),
+        "by_kind": w.groups("physio_bookings", "kind", TREATMENT_KINDS, "starts_at"),
+        "room_checks": w.count("physio_room_checks", "checked_at"),
+        "room_checks_failed": w.count("physio_room_checks", "checked_at", passed=0),
         "practitioners_active": store.count("physio_practitioners", {"status": "active"}),
     }
 
