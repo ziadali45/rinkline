@@ -32,7 +32,7 @@ from datetime import datetime
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 
 ACCESS_KINDS = ("press_box", "mixed_zone", "photo_position", "press_conference")
 BIB_DEPOSIT_CENTS = 2_500
@@ -104,7 +104,7 @@ BIB_ISSUE_SPEC = spec(
     transitions={"out": ("returned", "charged")},
 )
 
-SPECS = {s.table: s for s in (GAME_SPEC, ACCREDITATION_SPEC, BIB_SPEC, BIB_ISSUE_SPEC)}
+SPECS = specs_of(GAME_SPEC, ACCREDITATION_SPEC, BIB_SPEC, BIB_ISSUE_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -190,9 +190,11 @@ def issue_bib(store: Store, bib_id: int, accreditation_id: int, issued_at: str) 
             )
         if accreditation["access"] != "photo_position":
             raise ValidationError("bibs go to photo-position accreditation only")
-        entry = store.create(
+        entry = store.add(
             "bib_issues",
-            {"bib_id": bib_id, "accreditation_id": accreditation_id, "issued_at": issued_at},
+            bib_id=bib_id,
+            accreditation_id=accreditation_id,
+            issued_at=issued_at,
         )
         store.transition("photo_bibs", bib_id, "issued")
     entry["bib_number"] = bib["bib_number"]
@@ -235,19 +237,18 @@ def press_summary(store: Store, start: datetime, end: datetime) -> Record:
     by_outlet: dict[str, int] = {}
     for row in no_shows:
         by_outlet[str(row["outlet"])] = by_outlet.get(str(row["outlet"]), 0) + 1
+    w = store.window(start, end)
     return {
-        "games": store.count_between("press_games", "starts_at", start, end),
+        "games": w.count("press_games", "starts_at"),
         "accreditations": store.count("press_accreditations"),
-        "by_access": store.group_counts("press_accreditations", "access", choices=ACCESS_KINDS),
+        "by_access": w.groups("press_accreditations", "access", ACCESS_KINDS),
         "collected": store.count("press_accreditations", {"status": "collected"}),
         "no_shows": len(no_shows),
         "outlets_flagged": sorted(
-            outlet for outlet, total in by_outlet.items() if total >= NO_SHOW_FLAG_COUNT
+            (outlet for outlet, total in by_outlet.items() if total >= NO_SHOW_FLAG_COUNT)
         ),
         "bibs_out": store.count("bib_issues", {"status": "out"}),
-        "bib_charges_cents": store.sum_between(
-            "bib_issues", "charged_cents", "issued_at", start, end
-        ),
+        "bib_charges_cents": w.total("bib_issues", "charged_cents", "issued_at"),
     }
 
 
