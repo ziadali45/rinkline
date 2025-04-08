@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 DIVISIONS = ("u12", "u14", "u16", "u19", "open")
 SHOT_CLOCK_SECONDS = 30
@@ -101,27 +102,23 @@ GAME_SPEC = spec(
     validate=_validate_game,
 )
 
-VIOLATION_SPEC = spec(
+VIOLATION_SPEC = recorded_spec(
     "shot_clock_violations",
     game_id=ref(),
     team_name=text(max_length=80),
     occurred_at=stamp(),
     period_number=count(minimum=1, maximum=6),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-CLOCK_CHECK_SPEC = spec(
+CLOCK_CHECK_SPEC = recorded_spec(
     "shot_clock_checks",
     checked_at=stamp(),
     drift_tenths=count(minimum=-600, maximum=600, default=0),
     checker_name=text(max_length=80),
     passed=flag(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (TEAM_SPEC, RING_SPEC, GAME_SPEC, VIOLATION_SPEC, CLOCK_CHECK_SPEC)}
+SPECS = specs_of(TEAM_SPEC, RING_SPEC, GAME_SPEC, VIOLATION_SPEC, CLOCK_CHECK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -153,14 +150,12 @@ def record_violation(
     game = store.get("ringette_games", game_id)
     if team_name not in (game["home_team"], game["away_team"]):
         raise ValidationError(f"{team_name!r} is not playing in game #{game_id}")
-    entry = store.create(
+    entry = store.add(
         "shot_clock_violations",
-        {
-            "game_id": game_id,
-            "team_name": team_name,
-            "occurred_at": occurred_at,
-            "period_number": period_number,
-        },
+        game_id=game_id,
+        team_name=team_name,
+        occurred_at=occurred_at,
+        period_number=period_number,
     )
     entry["team_violations"] = store.count(
         "shot_clock_violations", {"game_id": game_id, "team_name": team_name, "status": "recorded"}
@@ -174,14 +169,12 @@ def record_clock_check(
     """Check the shot clock against a stopwatch, exact tenths."""
     parse_ts(checked_at, "checked_at")
     passed = abs(drift_tenths) <= CLOCK_DRIFT_LIMIT_TENTHS
-    entry = store.create(
+    entry = store.add(
         "shot_clock_checks",
-        {
-            "checked_at": checked_at,
-            "drift_tenths": drift_tenths,
-            "passed": 1 if passed else 0,
-            "checker_name": checker_name,
-        },
+        checked_at=checked_at,
+        drift_tenths=drift_tenths,
+        passed=1 if passed else 0,
+        checker_name=checker_name,
     )
     entry["shot_clock_seconds"] = SHOT_CLOCK_SECONDS
     return entry
@@ -226,21 +219,14 @@ def standings(store: Store, division: str) -> list[Record]:
 
 def ringette_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Games, goals, violations, clock checks, and rings."""
+    w = store.window(start, end)
     return {
-        "games_played": store.count_between(
-            "ringette_games", "played_at", start, end, {"status": "played"}
-        ),
-        "home_goals": store.sum_between(
-            "ringette_games", "home_goals", "played_at", start, end, {"status": "played"}
-        ),
-        "away_goals": store.sum_between(
-            "ringette_games", "away_goals", "played_at", start, end, {"status": "played"}
-        ),
-        "violations": store.count_between("shot_clock_violations", "occurred_at", start, end),
-        "clock_checks": store.count_between("shot_clock_checks", "checked_at", start, end),
-        "clock_checks_failed": store.count_between(
-            "shot_clock_checks", "checked_at", start, end, {"passed": 0}
-        ),
+        "games_played": w.count("ringette_games", "played_at", status="played"),
+        "home_goals": w.total("ringette_games", "home_goals", "played_at", status="played"),
+        "away_goals": w.total("ringette_games", "away_goals", "played_at", status="played"),
+        "violations": w.count("shot_clock_violations", "occurred_at"),
+        "clock_checks": w.count("shot_clock_checks", "checked_at"),
+        "clock_checks_failed": w.count("shot_clock_checks", "checked_at", passed=0),
         "rings_in_use": store.count("ringette_rings", {"status": "in_use"}),
         "teams_by_division": store.group_counts(
             "ringette_teams", "division", where={"status": "active"}, choices=DIVISIONS
