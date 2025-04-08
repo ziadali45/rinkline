@@ -29,6 +29,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 FACILITIES = ("sauna", "cold_plunge", "steam_room", "contrast_shower")
 BAND_TENTHS_C = {
@@ -87,7 +88,7 @@ SESSION_SPEC = spec(
     transitions={"booked": ("completed", "refused", "cancelled")},
 )
 
-SCREENING_SPEC = spec(
+SCREENING_SPEC = recorded_spec(
     "recovery_screenings",
     member_name=text(max_length=80),
     screened_at=stamp(),
@@ -97,28 +98,24 @@ SCREENING_SPEC = spec(
     alcohol=flag(),
     cleared=count(maximum=1, default=0),
     screener_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-WATER_SPEC = spec(
+WATER_SPEC = recorded_spec(
     "plunge_water_tests",
     facility_id=ref(),
     tested_at=stamp(),
     free_chlorine_tenths=count(maximum=200),
     passed=count(maximum=1, default=0),
     tester_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (FACILITY_SPEC, SESSION_SPEC, SCREENING_SPEC, WATER_SPEC)}
+SPECS = specs_of(FACILITY_SPEC, SESSION_SPEC, SCREENING_SPEC, WATER_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def add_facility(store: Store, code: str, kind: str, capacity: int) -> Record:
     """Add a recovery facility with its dose band attached."""
-    entry = store.create("recovery_facilities", {"code": code, "kind": kind, "capacity": capacity})
+    entry = store.add("recovery_facilities", code=code, kind=kind, capacity=capacity)
     entry["band_tenths_c"] = list(BAND_TENTHS_C[kind])
     entry["max_minutes"] = MAX_MINUTES[kind]
     return entry
@@ -137,18 +134,16 @@ def screen_member(
     """Record screening answers; any yes refuses clearance."""
     parse_ts(screened_at, "screened_at")
     cleared = screening_clears(heart, pregnancy, open_wounds, alcohol)
-    return store.create(
+    return store.add(
         "recovery_screenings",
-        {
-            "member_name": member_name,
-            "screened_at": screened_at,
-            "heart": 1 if heart else 0,
-            "pregnancy": 1 if pregnancy else 0,
-            "open_wounds": 1 if open_wounds else 0,
-            "alcohol": 1 if alcohol else 0,
-            "cleared": 1 if cleared else 0,
-            "screener_name": screener_name,
-        },
+        member_name=member_name,
+        screened_at=screened_at,
+        heart=1 if heart else 0,
+        pregnancy=1 if pregnancy else 0,
+        open_wounds=1 if open_wounds else 0,
+        alcohol=1 if alcohol else 0,
+        cleared=1 if cleared else 0,
+        screener_name=screener_name,
     )
 
 
@@ -175,16 +170,14 @@ def book_session(
             )
             if latest is None or not int(latest["cleared"]):
                 raise ConflictError(f"{member_name} has no cleared screening for the plunge")
-        entry = store.create(
+        entry = store.add(
             "recovery_sessions",
-            {
-                "facility_id": facility_id,
-                "member_name": member_name,
-                "starts_at": starts_at,
-                "minutes": minutes,
-                "temp_tenths_c": temp_tenths_c,
-                "fee_cents": SESSION_FEE_CENTS,
-            },
+            facility_id=facility_id,
+            member_name=member_name,
+            starts_at=starts_at,
+            minutes=minutes,
+            temp_tenths_c=temp_tenths_c,
+            fee_cents=SESSION_FEE_CENTS,
         )
     entry["band_tenths_c"] = list(BAND_TENTHS_C[kind])
     return entry
@@ -210,39 +203,34 @@ def test_water(
         facility = store.get("recovery_facilities", facility_id)
         if facility["kind"] != "cold_plunge":
             raise ConflictError("only the cold plunge carries a chlorine band")
-        entry = store.create(
+        entry = store.add(
             "plunge_water_tests",
-            {
-                "facility_id": facility_id,
-                "tested_at": tested_at,
-                "free_chlorine_tenths": free_chlorine_tenths,
-                "passed": 1 if passed else 0,
-                "tester_name": tester_name,
-            },
+            facility_id=facility_id,
+            tested_at=tested_at,
+            free_chlorine_tenths=free_chlorine_tenths,
+            passed=1 if passed else 0,
+            tester_name=tester_name,
         )
         if not passed and facility["status"] == "open":
-            store.update("recovery_facilities", facility_id, {"status": "closed_water"})
+            store.patch("recovery_facilities", facility_id, status="closed_water")
         elif passed and facility["status"] == "closed_water":
-            store.update("recovery_facilities", facility_id, {"status": "open"})
+            store.patch("recovery_facilities", facility_id, status="open")
     entry["band_tenths"] = list(CHLORINE_BAND_TENTHS)
     return entry
 
 
 def recovery_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Sessions, fees, screenings, and water verdicts."""
+    w = store.window(start, end)
     return {
-        "sessions": store.count_between("recovery_sessions", "starts_at", start, end),
-        "fees_cents": store.sum_between("recovery_sessions", "fee_cents", "starts_at", start, end),
-        "minutes": store.sum_between("recovery_sessions", "minutes", "starts_at", start, end),
-        "screenings": store.count_between("recovery_screenings", "screened_at", start, end),
-        "screenings_refused": store.count_between(
-            "recovery_screenings", "screened_at", start, end, {"cleared": 0}
-        ),
-        "water_tests": store.count_between("plunge_water_tests", "tested_at", start, end),
-        "water_failures": store.count_between(
-            "plunge_water_tests", "tested_at", start, end, {"passed": 0}
-        ),
-        "facilities_by_kind": store.group_counts("recovery_facilities", "kind", choices=FACILITIES),
+        "sessions": w.count("recovery_sessions", "starts_at"),
+        "fees_cents": w.total("recovery_sessions", "fee_cents", "starts_at"),
+        "minutes": w.total("recovery_sessions", "minutes", "starts_at"),
+        "screenings": w.count("recovery_screenings", "screened_at"),
+        "screenings_refused": w.count("recovery_screenings", "screened_at", cleared=0),
+        "water_tests": w.count("plunge_water_tests", "tested_at"),
+        "water_failures": w.count("plunge_water_tests", "tested_at", passed=0),
+        "facilities_by_kind": w.groups("recovery_facilities", "kind", FACILITIES),
     }
 
 
