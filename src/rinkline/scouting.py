@@ -26,6 +26,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 POSITIONS = ("goaltender", "defence", "centre", "wing")
 RECOMMENDATIONS = ("sign", "watch", "pass")
@@ -86,17 +87,15 @@ CONSENT_SPEC = spec(
     transitions={"recorded": ("withdrawn",)},
 )
 
-VIEWING_SPEC = spec(
+VIEWING_SPEC = recorded_spec(
     "scout_viewings",
     player_id=ref(),
     scout_name=text(max_length=80),
     viewed_at=stamp(),
     game_label=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-REPORT_SPEC = spec(
+REPORT_SPEC = recorded_spec(
     "scout_reports",
     player_id=ref(),
     scout_name=text(max_length=80),
@@ -107,8 +106,6 @@ REPORT_SPEC = spec(
     compete_bps=count(maximum=10_000),
     composite_bps=count(maximum=10_000),
     recommendation=text(choices=RECOMMENDATIONS),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
 EXPENSE_SPEC = spec(
@@ -122,20 +119,18 @@ EXPENSE_SPEC = spec(
     transitions={"claimed": ("paid", "refused")},
 )
 
-SPECS = {s.table: s for s in (PLAYER_SPEC, CONSENT_SPEC, VIEWING_SPEC, REPORT_SPEC, EXPENSE_SPEC)}
+SPECS = specs_of(PLAYER_SPEC, CONSENT_SPEC, VIEWING_SPEC, REPORT_SPEC, EXPENSE_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def add_player(store: Store, player_name: str, position: str, birth_year: int, club: str) -> Record:
     """Add a scouted player to the watching register."""
-    return store.create(
+    return store.add(
         "scouted_players",
-        {
-            "player_name": player_name,
-            "position": position,
-            "birth_year": birth_year,
-            "club": club,
-        },
+        player_name=player_name,
+        position=position,
+        birth_year=birth_year,
+        club=club,
     )
 
 
@@ -143,9 +138,11 @@ def record_consent(store: Store, player_id: int, guardian_name: str, granted_at:
     """Record guardian consent with its season expiry attached."""
     parse_ts(granted_at, "granted_at")
     store.get("scouted_players", player_id)
-    entry = store.create(
+    entry = store.add(
         "scouting_consents",
-        {"player_id": player_id, "guardian_name": guardian_name, "granted_at": granted_at},
+        player_id=player_id,
+        guardian_name=guardian_name,
+        granted_at=granted_at,
     )
     entry["expires_at"] = consent_expires_at(granted_at)
     return entry
@@ -177,14 +174,12 @@ def record_viewing(
             store, player_id, viewed
         ):
             raise ConflictError(f"no live guardian consent for {player['player_name']}")
-        entry = store.create(
+        entry = store.add(
             "scout_viewings",
-            {
-                "player_id": player_id,
-                "scout_name": scout_name,
-                "viewed_at": viewed_at,
-                "game_label": game_label,
-            },
+            player_id=player_id,
+            scout_name=scout_name,
+            viewed_at=viewed_at,
+            game_label=game_label,
         )
     entry["viewings_total"] = store.count("scout_viewings", {"player_id": player_id})
     return entry
@@ -214,22 +209,20 @@ def file_report(
             )
         if recommendation == "sign" and composite < SIGN_THRESHOLD_BPS:
             raise ConflictError(f"composite {composite} bps is below signing grade")
-        entry = store.create(
+        entry = store.add(
             "scout_reports",
-            {
-                "player_id": player_id,
-                "scout_name": scout_name,
-                "reported_at": reported_at,
-                "skating_bps": skating_bps,
-                "puck_skill_bps": puck_skill_bps,
-                "hockey_sense_bps": hockey_sense_bps,
-                "compete_bps": compete_bps,
-                "composite_bps": composite,
-                "recommendation": recommendation,
-            },
+            player_id=player_id,
+            scout_name=scout_name,
+            reported_at=reported_at,
+            skating_bps=skating_bps,
+            puck_skill_bps=puck_skill_bps,
+            hockey_sense_bps=hockey_sense_bps,
+            compete_bps=compete_bps,
+            composite_bps=composite,
+            recommendation=recommendation,
         )
         if recommendation == "sign" and player["status"] == "watching":
-            store.update("scouted_players", player_id, {"status": "recommended"})
+            store.patch("scouted_players", player_id, status="recommended")
     entry["grade_band"] = grade_band(composite)
     entry["viewings"] = viewings
     return entry
@@ -247,15 +240,13 @@ def claim_expense(
     parse_ts(claimed_at, "claimed_at")
     if claimed_cents > budget_cents:
         raise ConflictError("claim passes the stated trip budget")
-    entry = store.create(
+    entry = store.add(
         "scout_expenses",
-        {
-            "scout_name": scout_name,
-            "trip_label": trip_label,
-            "claimed_at": claimed_at,
-            "budget_cents": budget_cents,
-            "claimed_cents": claimed_cents,
-        },
+        scout_name=scout_name,
+        trip_label=trip_label,
+        claimed_at=claimed_at,
+        budget_cents=budget_cents,
+        claimed_cents=claimed_cents,
     )
     entry["budget_remaining_cents"] = budget_cents - claimed_cents
     return entry
@@ -263,18 +254,15 @@ def claim_expense(
 
 def scouting_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Viewings, reports, and expenses over a window."""
+    w = store.window(start, end)
     return {
         "players_watching": store.count("scouted_players", {"status": "watching"}),
         "players_recommended": store.count("scouted_players", {"status": "recommended"}),
-        "viewings": store.count_between("scout_viewings", "viewed_at", start, end),
-        "reports": store.count_between("scout_reports", "reported_at", start, end),
-        "sign_recommendations": store.count_between(
-            "scout_reports", "reported_at", start, end, {"recommendation": "sign"}
-        ),
-        "expenses_claimed_cents": store.sum_between(
-            "scout_expenses", "claimed_cents", "claimed_at", start, end
-        ),
-        "players_by_position": store.group_counts("scouted_players", "position", choices=POSITIONS),
+        "viewings": w.count("scout_viewings", "viewed_at"),
+        "reports": w.count("scout_reports", "reported_at"),
+        "sign_recommendations": w.count("scout_reports", "reported_at", recommendation="sign"),
+        "expenses_claimed_cents": w.total("scout_expenses", "claimed_cents", "claimed_at"),
+        "players_by_position": w.groups("scouted_players", "position", POSITIONS),
     }
 
 
