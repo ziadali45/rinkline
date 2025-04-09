@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, money, ref, spec, specs_of, stamp, status, text
 
 ITEM_KINDS = ("skates", "stick", "pads", "gloves", "bag", "jersey", "helmet", "mouthguard")
 REFUSED_KINDS = ("helmet", "mouthguard")
@@ -103,7 +103,7 @@ LISTING_SPEC = spec(
     validate=_validate_listing,
 )
 
-SPECS = {s.table: s for s in (CHECK_SPEC, LISTING_SPEC)}
+SPECS = specs_of(CHECK_SPEC, LISTING_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -113,16 +113,14 @@ def record_check(
     """Grade an item; safety kit and grade D fail the check."""
     parse_ts(checked_at, "checked_at")
     passed = kind not in REFUSED_KINDS and grade != "D"
-    entry = store.create(
+    entry = store.add(
         "exchange_checks",
-        {
-            "kind": kind,
-            "grade": grade,
-            "checked_at": checked_at,
-            "checker_name": checker_name,
-            "notes": notes,
-            "status": "passed" if passed else "failed",
-        },
+        kind=kind,
+        grade=grade,
+        checked_at=checked_at,
+        checker_name=checker_name,
+        notes=notes,
+        status="passed" if passed else "failed",
     )
     entry["sellable"] = passed
     return entry
@@ -143,19 +141,17 @@ def list_item(
     check = store.get("exchange_checks", check_id)
     if check["kind"] != kind or check["grade"] != grade:
         raise ValidationError("listing kind and grade must match the condition check")
-    entry = store.create(
+    entry = store.add(
         "exchange_listings",
-        {
-            "check_id": check_id,
-            "seller_name": seller_name,
-            "kind": kind,
-            "grade": grade,
-            "size_label": size_label,
-            "original_cents": original_cents,
-            "asking_cents": asking_cents,
-            "listed_at": listed_at,
-            "expires_at": listing_expiry(listed_at),
-        },
+        check_id=check_id,
+        seller_name=seller_name,
+        kind=kind,
+        grade=grade,
+        size_label=size_label,
+        original_cents=original_cents,
+        asking_cents=asking_cents,
+        listed_at=listed_at,
+        expires_at=listing_expiry(listed_at),
     )
     entry["ceiling_cents"] = max_asking_cents(original_cents, grade)
     return entry
@@ -196,32 +192,21 @@ def expire_listings(store: Store, at: datetime) -> list[Record]:
 
 def exchange_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Listings, sales, commission, and payouts over a window."""
+    w = store.window(start, end)
     return {
-        "listed": store.count_between("exchange_listings", "listed_at", start, end),
-        "sold": store.count_between(
-            "exchange_listings", "listed_at", start, end, {"status": "sold"}
-        ),
-        "expired": store.count_between(
-            "exchange_listings", "listed_at", start, end, {"status": "expired"}
-        ),
-        "sales_cents": store.sum_between(
-            "exchange_listings", "sale_cents", "listed_at", start, end
-        ),
-        "commission_cents": store.sum_between(
-            "exchange_listings", "commission_cents", "listed_at", start, end
-        ),
-        "payout_cents": store.sum_between(
-            "exchange_listings", "payout_cents", "listed_at", start, end
-        ),
-        "by_kind": store.group_counts(
+        "listed": w.count("exchange_listings", "listed_at"),
+        "sold": w.count("exchange_listings", "listed_at", status="sold"),
+        "expired": w.count("exchange_listings", "listed_at", status="expired"),
+        "sales_cents": w.total("exchange_listings", "sale_cents", "listed_at"),
+        "commission_cents": w.total("exchange_listings", "commission_cents", "listed_at"),
+        "payout_cents": w.total("exchange_listings", "payout_cents", "listed_at"),
+        "by_kind": w.groups(
             "exchange_listings",
             "kind",
-            window=("listed_at", start, end),
-            choices=tuple(k for k in ITEM_KINDS if k not in REFUSED_KINDS),
+            tuple(k for k in ITEM_KINDS if k not in REFUSED_KINDS),
+            "listed_at",
         ),
-        "checks_failed": store.count_between(
-            "exchange_checks", "checked_at", start, end, {"status": "failed"}
-        ),
+        "checks_failed": w.count("exchange_checks", "checked_at", status="failed"),
     }
 
 
