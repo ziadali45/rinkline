@@ -31,6 +31,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 AID_KINDS = ("penguin", "seal", "frame", "walker", "sledge")
 CLEANING_METHODS = ("wipe", "spray", "wash", "disinfect")
@@ -93,14 +94,12 @@ ALLOCATION_SPEC = spec(
     validate=_validate_allocation,
 )
 
-CLEANING_SPEC = spec(
+CLEANING_SPEC = recorded_spec(
     "aid_cleanings",
     aid_id=ref(),
     cleaned_at=stamp(),
     method=text(choices=CLEANING_METHODS),
     cleaner_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
 REPAIR_SPEC = spec(
@@ -115,7 +114,7 @@ REPAIR_SPEC = spec(
     transitions={"open": ("completed", "void")},
 )
 
-SPECS = {s.table: s for s in (AID_SPEC, ALLOCATION_SPEC, CLEANING_SPEC, REPAIR_SPEC)}
+SPECS = specs_of(AID_SPEC, ALLOCATION_SPEC, CLEANING_SPEC, REPAIR_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -146,15 +145,13 @@ def allocate_aid(
                 str(last_return["ends_at"])
             ):
                 raise ConflictError(f"aid {aid['code']} needs a clean before reallocation")
-        entry = store.create(
+        entry = store.add(
             "aid_allocations",
-            {
-                "aid_id": aid_id,
-                "session_label": session_label,
-                "skater_height_cm": skater_height_cm,
-                "starts_at": starts_at,
-                "ends_at": ends_at,
-            },
+            aid_id=aid_id,
+            session_label=session_label,
+            skater_height_cm=skater_height_cm,
+            starts_at=starts_at,
+            ends_at=ends_at,
         )
     low, high = handle_band_cm(skater_height_cm)
     entry["handle_band_cm"] = [low, high]
@@ -180,9 +177,7 @@ def report_damage(store: Store, aid_id: int, reported_at: str, fault: str) -> Re
         aid = store.get("skate_aids", aid_id)
         if aid["status"] == "retired":
             raise ConflictError(f"aid {aid['code']} is retired")
-        entry = store.create(
-            "aid_repairs", {"aid_id": aid_id, "reported_at": reported_at, "fault": fault}
-        )
+        entry = store.add("aid_repairs", aid_id=aid_id, reported_at=reported_at, fault=fault)
         if aid["status"] == "available":
             store.transition("skate_aids", aid_id, "damaged")
     entry["aid_status"] = store.get("skate_aids", aid_id)["status"]
@@ -216,22 +211,14 @@ def complete_repair(
 
 def aids_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Allocations, cleaning, damage, and repair cost."""
+    w = store.window(start, end)
     return {
-        "allocations": store.count_between("aid_allocations", "starts_at", start, end),
-        "returned": store.count_between(
-            "aid_allocations", "starts_at", start, end, {"status": "returned"}
-        ),
-        "cleanings": store.count_between("aid_cleanings", "cleaned_at", start, end),
-        "cleanings_by_method": store.group_counts(
-            "aid_cleanings",
-            "method",
-            window=("cleaned_at", start, end),
-            choices=CLEANING_METHODS,
-        ),
-        "repairs_opened": store.count_between("aid_repairs", "reported_at", start, end),
-        "repair_cost_cents": store.sum_between(
-            "aid_repairs", "cost_cents", "reported_at", start, end
-        ),
+        "allocations": w.count("aid_allocations", "starts_at"),
+        "returned": w.count("aid_allocations", "starts_at", status="returned"),
+        "cleanings": w.count("aid_cleanings", "cleaned_at"),
+        "cleanings_by_method": w.groups("aid_cleanings", "method", CLEANING_METHODS, "cleaned_at"),
+        "repairs_opened": w.count("aid_repairs", "reported_at"),
+        "repair_cost_cents": w.total("aid_repairs", "cost_cents", "reported_at"),
         "aids_available": store.count("skate_aids", {"status": "available"}),
         "aids_damaged": store.count("skate_aids", {"status": "damaged"}),
         "aids_by_kind": store.group_counts(
