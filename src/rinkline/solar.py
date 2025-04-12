@@ -266,20 +266,9 @@ def cleaning_due(store: Store, at: datetime) -> list[Record]:
 
 def solar_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Generation, self-consumption, export, and cleaning spend."""
-    readings = store.list_between(
-        "solar_readings",
-        "recorded_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
-    cleanings = store.list_between(
-        "solar_cleanings",
-        "cleaned_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
+    w = store.window(start, end)
+    readings = w.rows("solar_readings", "recorded_at", status="recorded")
+    cleanings = w.rows("solar_cleanings", "cleaned_at", status="recorded")
     strings = store.list("solar_strings")
     generated = commands.total_cents(readings, "generated_tenths")
     exported = commands.total_cents(readings, "exported_tenths")
