@@ -27,7 +27,7 @@ from datetime import datetime, timedelta
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 
 HANDS = ("left", "right")
 CURVES = ("P92", "P88", "P28", "P90TM", "PM9", "P02")
@@ -116,7 +116,7 @@ BREAK_SPEC = spec(
     transitions={"recorded": ("settled", "void")},
 )
 
-SPECS = {s.table: s for s in (STICK_SPEC, ISSUE_SPEC, BREAK_SPEC)}
+SPECS = specs_of(STICK_SPEC, ISSUE_SPEC, BREAK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -132,19 +132,17 @@ def buy_stock(
     unit_price_cents: int,
 ) -> Record:
     """Buy a batch of identical sticks into the room."""
-    entry = store.create(
+    entry = store.add(
         "stick_stock",
-        {
-            "code": code,
-            "hand": hand,
-            "curve": curve,
-            "lie": lie,
-            "rated_flex": rated_flex,
-            "length_mm": length_mm,
-            "bought": bought,
-            "on_hand": bought,
-            "unit_price_cents": unit_price_cents,
-        },
+        code=code,
+        hand=hand,
+        curve=curve,
+        lie=lie,
+        rated_flex=rated_flex,
+        length_mm=length_mm,
+        bought=bought,
+        on_hand=bought,
+        unit_price_cents=unit_price_cents,
     )
     entry["batch_cost_cents"] = bought * unit_price_cents
     return entry
@@ -170,22 +168,21 @@ def issue_stick(
                 f"effective flex {effective_flex(int(stock['rated_flex']), cut_mm)} is "
                 f"{verdict} for ideal {ideal_flex(weight_grams)}"
             )
-        entry = store.create(
+        entry = store.add(
             "stick_issues",
-            {
-                "stock_id": stock_id,
-                "player_name": player_name,
-                "weight_grams": weight_grams,
-                "cut_mm": cut_mm,
-                "effective_flex": effective_flex(int(stock["rated_flex"]), cut_mm),
-                "issued_at": issued_at,
-            },
+            stock_id=stock_id,
+            player_name=player_name,
+            weight_grams=weight_grams,
+            cut_mm=cut_mm,
+            effective_flex=effective_flex(int(stock["rated_flex"]), cut_mm),
+            issued_at=issued_at,
         )
         remaining = int(stock["on_hand"]) - 1
-        store.update(
+        store.patch(
             "stick_stock",
             stock_id,
-            {"on_hand": remaining, "status": "depleted" if remaining == 0 else "in_stock"},
+            on_hand=remaining,
+            status="depleted" if remaining == 0 else "in_stock",
         )
     entry["ideal_flex"] = ideal_flex(weight_grams)
     entry["on_hand_after"] = remaining
@@ -203,15 +200,13 @@ def record_breakage(store: Store, issue_id: int, spot: str, broken_at: str) -> R
             raise ValidationError("broken_at cannot precede issued_at")
         stock = store.get("stick_stock", int(issue["stock_id"]))
         inside = broken <= parse_ts(str(issue["issued_at"])) + timedelta(days=WARRANTY_DAYS)
-        entry = store.create(
+        entry = store.add(
             "stick_breakages",
-            {
-                "issue_id": issue_id,
-                "spot": spot,
-                "broken_at": broken_at,
-                "warranty": 1 if inside else 0,
-                "credit_cents": int(stock["unit_price_cents"]) if inside else 0,
-            },
+            issue_id=issue_id,
+            spot=spot,
+            broken_at=broken_at,
+            warranty=1 if inside else 0,
+            credit_cents=int(stock["unit_price_cents"]) if inside else 0,
         )
         store.transition("stick_issues", issue_id, "broken")
     entry["days_in_play"] = (broken - parse_ts(str(issue["issued_at"]))).days
@@ -236,10 +231,11 @@ def return_stick(store: Store, issue_id: int, returned_at: str) -> Record:
             raise ConflictError(f"stick issue #{issue_id} is {issue['status']}")
         entry = store.transition("stick_issues", issue_id, "returned")
         stock = store.get("stick_stock", int(issue["stock_id"]))
-        store.update(
+        store.patch(
             "stick_stock",
             int(stock["id"]),
-            {"on_hand": int(stock["on_hand"]) + 1, "status": "in_stock"},
+            on_hand=int(stock["on_hand"]) + 1,
+            status="in_stock",
         )
     entry["on_hand_after"] = int(stock["on_hand"]) + 1
     return entry
@@ -247,19 +243,14 @@ def return_stick(store: Store, issue_id: int, returned_at: str) -> Record:
 
 def stick_room_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Issues, breakage, and warranty credit over a window."""
+    w = store.window(start, end)
     return {
-        "issued": store.count_between("stick_issues", "issued_at", start, end),
-        "broken": store.count_between("stick_breakages", "broken_at", start, end),
-        "warranty_breaks": store.count_between(
-            "stick_breakages", "broken_at", start, end, {"warranty": 1}
-        ),
-        "credit_cents": store.sum_between(
-            "stick_breakages", "credit_cents", "broken_at", start, end
-        ),
-        "breaks_by_spot": store.group_counts(
-            "stick_breakages", "spot", window=("broken_at", start, end), choices=BREAK_SPOTS
-        ),
-        "stock_by_curve": store.group_counts("stick_stock", "curve", choices=CURVES),
+        "issued": w.count("stick_issues", "issued_at"),
+        "broken": w.count("stick_breakages", "broken_at"),
+        "warranty_breaks": w.count("stick_breakages", "broken_at", warranty=1),
+        "credit_cents": w.total("stick_breakages", "credit_cents", "broken_at"),
+        "breaks_by_spot": w.groups("stick_breakages", "spot", BREAK_SPOTS, "broken_at"),
+        "stock_by_curve": w.groups("stick_stock", "curve", CURVES),
         "on_hand": store.sum_field("stick_stock", "on_hand"),
         "stock_value_cents": sum(
             int(row["on_hand"]) * int(row["unit_price_cents"])
