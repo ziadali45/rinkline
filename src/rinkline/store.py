@@ -32,8 +32,10 @@ from rinkline.store_spec import (
     email,
     flag,
     money,
+    recorded_spec,
     ref,
     spec,
+    specs_of,
     stamp,
     status,
     text,
@@ -51,8 +53,10 @@ __all__ = [
     "email",
     "flag",
     "money",
+    "recorded_spec",
     "ref",
     "spec",
+    "specs_of",
     "stamp",
     "status",
     "text",
@@ -316,6 +320,20 @@ class Store(AggregateQueries):
     def create(self, table: str, values: Mapping[str, Any]) -> Record:
         with self.transaction():
             return self._create(table, values)
+
+    def add(self, table: str, **values: Any) -> Record:
+        """Create one record from keyword fields.
+
+        Service functions spell every column once as a keyword
+        instead of building a dict literal whose braces carried no
+        meaning; validation, hooks, and the transaction are exactly
+        :meth:`create`'s, so the two spellings cannot drift apart.
+        """
+        return self.create(table, values)
+
+    def patch(self, table: str, record_id: int, **values: Any) -> Record:
+        """Update named fields of one record; see :meth:`add`."""
+        return self.update(table, record_id, values)
 
     def _create(self, table: str, values: Mapping[str, Any]) -> Record:
         spec = self.spec(table)
