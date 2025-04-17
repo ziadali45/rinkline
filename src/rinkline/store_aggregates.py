@@ -148,3 +148,70 @@ class AggregateQueries:
             raise ValidationError(f"cannot match {table} by {field!r} ordered by {order!r}")
         sql = f"SELECT * FROM {_q(table)} WHERE LOWER({_q(field)}) = LOWER(?) ORDER BY {_q(order)}"
         return [dict(row) for row in self.conn.execute(sql, (value,))]
+
+    def between(
+        self,
+        table: str,
+        field: str,
+        start: datetime,
+        end: datetime,
+        *,
+        where: Mapping[str, Any] | None = None,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> builtins.list[Record]:  # pragma: no cover - host provides
+        raise NotImplementedError
+
+    def window(self, start: datetime, end: datetime) -> Window:
+        """Bind one explicit half-open window for a summary service."""
+        if end <= start:
+            raise ValidationError("summary window end must sit after its start")
+        return Window(self, start, end)
+
+
+class Window:
+    """Aggregates over one bound ``[start, end)`` window.
+
+    Summary services repeated ``start, end`` on every aggregate —
+    a dozen chances per slice to swap the bounds or window one
+    figure by a different month than its neighbours. Binding the
+    window once makes every figure in a summary describe the same
+    explicit period, and each method is the same bound-parameter
+    SQL as the ``*_between`` call it replaces. Equality filters are
+    keywords (``passed=0``), checked against the spec downstream.
+    """
+
+    def __init__(self, queries: AggregateQueries, start: datetime, end: datetime) -> None:
+        self._queries = queries
+        self.start = start
+        self.end = end
+
+    def rows(self, table: str, field: str, **where: Any) -> builtins.list[Record]:
+        """Windowed rows for summaries that must inspect each record.
+
+        Aggregates stay in SQL via :meth:`count` and :meth:`total`;
+        this is for the figures only Python can derive (a loudest
+        reading, an unidentified track), still one bound window.
+        """
+        return self._queries.between(table, field, self.start, self.end, where=where or None)
+
+    def count(self, table: str, field: str, **where: Any) -> int:
+        """Rows in the window, optionally matching equality filters."""
+        return self._queries.count_between(table, field, self.start, self.end, where or None)
+
+    def total(self, table: str, field: str, window_field: str, **where: Any) -> int:
+        """Exact integer sum of ``field`` over the window."""
+        return self._queries.sum_between(
+            table, field, window_field, self.start, self.end, where or None
+        )
+
+    def groups(
+        self, table: str, field: str, choices: tuple[str, ...], window_field: str = ""
+    ) -> dict[str, int]:
+        """Counts per ``field`` value, seeded with every declared choice.
+
+        With ``window_field`` the grouping is confined to the bound
+        window; without it the whole table is grouped, for standing
+        catalogues (units by status) beside windowed event figures.
+        """
+        window = (window_field, self.start, self.end) if window_field else None
+        return self._queries.group_counts(table, field, window=window, choices=choices)
