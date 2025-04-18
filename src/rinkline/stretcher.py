@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 BOARD_KINDS = ("spine_board", "scoop_stretcher", "basket_stretcher", "vacuum_mattress")
 DECON_AGENTS = ("chlorine_1000ppm", "peroxide_wipe", "quaternary_spray")
@@ -71,7 +72,7 @@ BOARD_SPEC = spec(
     },
 )
 
-INSPECTION_SPEC = spec(
+INSPECTION_SPEC = recorded_spec(
     "stretcher_inspections",
     board_id=ref(),
     inspected_at=stamp(),
@@ -79,11 +80,9 @@ INSPECTION_SPEC = spec(
     head_blocks_ok=count(maximum=1, default=0),
     passed=count(maximum=1, default=0),
     inspector_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-DEPLOYMENT_SPEC = spec(
+DEPLOYMENT_SPEC = recorded_spec(
     "stretcher_deployments",
     board_id=ref(),
     casualty_name=text(max_length=80),
@@ -91,31 +90,25 @@ DEPLOYMENT_SPEC = spec(
     kit_kg=count(maximum=100, default=0),
     deployed_at=stamp(),
     contamination=text(choices=("none", "blood", "vomit", "other")),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-DRILL_SPEC = spec(
+DRILL_SPEC = recorded_spec(
     "extraction_drills",
     board_id=ref(),
     drilled_at=stamp(),
     seconds=count(minimum=1, maximum=3600),
     crew=text(max_length=120),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-DECON_SPEC = spec(
+DECON_SPEC = recorded_spec(
     "stretcher_decontaminations",
     board_id=ref(),
     cleaned_at=stamp(),
     agent=text(choices=DECON_AGENTS),
     contact_minutes=count(minimum=1, maximum=120),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (BOARD_SPEC, INSPECTION_SPEC, DEPLOYMENT_SPEC, DRILL_SPEC, DECON_SPEC)}
+SPECS = specs_of(BOARD_SPEC, INSPECTION_SPEC, DEPLOYMENT_SPEC, DRILL_SPEC, DECON_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -123,10 +116,7 @@ def add_board(store: Store, code: str, kind: str, rated_kg: int, straps: int) ->
     """Add a board with its rated load and strap count."""
     if straps < MIN_STRAPS:
         raise ConflictError(f"a board needs at least {MIN_STRAPS} straps")
-    return store.create(
-        "stretcher_boards",
-        {"code": code, "kind": kind, "rated_kg": rated_kg, "straps": straps},
-    )
+    return store.add("stretcher_boards", code=code, kind=kind, rated_kg=rated_kg, straps=straps)
 
 
 def inspect_board(
@@ -144,21 +134,19 @@ def inspect_board(
         if board["status"] == "retired":
             raise ConflictError(f"board {board['code']} is retired")
         passed = straps_sound >= int(board["straps"]) and head_blocks_ok
-        entry = store.create(
+        entry = store.add(
             "stretcher_inspections",
-            {
-                "board_id": board_id,
-                "inspected_at": inspected_at,
-                "straps_sound": straps_sound,
-                "head_blocks_ok": 1 if head_blocks_ok else 0,
-                "passed": 1 if passed else 0,
-                "inspector_name": inspector_name,
-            },
+            board_id=board_id,
+            inspected_at=inspected_at,
+            straps_sound=straps_sound,
+            head_blocks_ok=1 if head_blocks_ok else 0,
+            passed=1 if passed else 0,
+            inspector_name=inspector_name,
         )
         if not passed and board["status"] == "ready":
-            store.update("stretcher_boards", board_id, {"status": "sidelined"})
+            store.patch("stretcher_boards", board_id, status="sidelined")
         elif passed and board["status"] == "sidelined":
-            store.update("stretcher_boards", board_id, {"status": "ready"})
+            store.patch("stretcher_boards", board_id, status="ready")
     entry["straps_required"] = int(board["straps"])
     return entry
 
@@ -179,19 +167,17 @@ def deploy_board(
         margin = load_margin_kg(int(board["rated_kg"]), casualty_kg, kit_kg)
         if margin < 0:
             raise ConflictError(f"load passes board {board['code']} rating by {-margin} kg")
-        entry = store.create(
+        entry = store.add(
             "stretcher_deployments",
-            {
-                "board_id": board_id,
-                "casualty_name": casualty_name,
-                "casualty_kg": casualty_kg,
-                "kit_kg": kit_kg,
-                "deployed_at": deployed_at,
-                "contamination": contamination,
-            },
+            board_id=board_id,
+            casualty_name=casualty_name,
+            casualty_kg=casualty_kg,
+            kit_kg=kit_kg,
+            deployed_at=deployed_at,
+            contamination=contamination,
         )
         if contamination != "none":
-            store.update("stretcher_boards", board_id, {"status": "decontaminating"})
+            store.patch("stretcher_boards", board_id, status="decontaminating")
     entry["load_margin_kg"] = margin
     return entry
 
@@ -203,9 +189,12 @@ def record_drill(store: Store, board_id: int, drilled_at: str, seconds: int, cre
     board = store.get("stretcher_boards", board_id)
     if board["status"] == "retired":
         raise ConflictError(f"board {board['code']} is retired")
-    entry = store.create(
+    entry = store.add(
         "extraction_drills",
-        {"board_id": board_id, "drilled_at": drilled_at, "seconds": seconds, "crew": crew},
+        board_id=board_id,
+        drilled_at=drilled_at,
+        seconds=seconds,
+        crew=crew,
     )
     entry["verdict"] = verdict
     entry["next_drill_due_at"] = next_drill_due(drilled_at)
@@ -225,28 +214,25 @@ def decontaminate(
         board = store.get("stretcher_boards", board_id)
         if board["status"] != "decontaminating":
             raise ConflictError(f"board {board['code']} is {board['status']}")
-        entry = store.create(
+        entry = store.add(
             "stretcher_decontaminations",
-            {
-                "board_id": board_id,
-                "cleaned_at": cleaned_at,
-                "agent": agent,
-                "contact_minutes": contact_minutes,
-            },
+            board_id=board_id,
+            cleaned_at=cleaned_at,
+            agent=agent,
+            contact_minutes=contact_minutes,
         )
-        store.update("stretcher_boards", board_id, {"status": "ready"})
+        store.patch("stretcher_boards", board_id, status="ready")
     return entry
 
 
 def stretcher_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Inspections, deployments, drills, and decon over a window."""
     drills = store.between("extraction_drills", "drilled_at", start, end)
+    w = store.window(start, end)
     return {
-        "inspections": store.count_between("stretcher_inspections", "inspected_at", start, end),
-        "inspection_failures": store.count_between(
-            "stretcher_inspections", "inspected_at", start, end, {"passed": 0}
-        ),
-        "deployments": store.count_between("stretcher_deployments", "deployed_at", start, end),
+        "inspections": w.count("stretcher_inspections", "inspected_at"),
+        "inspection_failures": w.count("stretcher_inspections", "inspected_at", passed=0),
+        "deployments": w.count("stretcher_deployments", "deployed_at"),
         "contaminated_deployments": sum(
             1
             for row in store.between("stretcher_deployments", "deployed_at", start, end)
@@ -256,10 +242,8 @@ def stretcher_summary(store: Store, start: datetime, end: datetime) -> Record:
         "drills_over_target": sum(
             1 for row in drills if int(row["seconds"]) > DRILL_TARGET_SECONDS
         ),
-        "decontaminations": store.count_between(
-            "stretcher_decontaminations", "cleaned_at", start, end
-        ),
-        "boards_by_kind": store.group_counts("stretcher_boards", "kind", choices=BOARD_KINDS),
+        "decontaminations": w.count("stretcher_decontaminations", "cleaned_at"),
+        "boards_by_kind": w.groups("stretcher_boards", "kind", BOARD_KINDS),
         "boards_ready": store.count("stretcher_boards", {"status": "ready"}),
     }
 
