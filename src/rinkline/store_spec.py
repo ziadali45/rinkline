@@ -249,6 +249,60 @@ def spec(
     )
 
 
+def recorded_spec(
+    table: str,
+    *,
+    unique: tuple[str, ...] = (),
+    validate: Hook | None = None,
+    **fields: Field,
+) -> Spec:
+    """An append-only event table: recorded once, voidable, never edited.
+
+    Readings, checks, deliveries, and payments across the rink share
+    exactly this lifecycle — a row is ``recorded`` and the only move
+    is to ``void`` so a mistaken entry leaves an audit trail instead
+    of vanishing. Declaring that pair per slice invited drift (one
+    slice voiding from a state another forbade); here it is stated
+    once and every event table inherits the same refusal. The status
+    field is appended last, matching the migration column order the
+    slices already ship, and a caller that also declares ``status``
+    is refused rather than silently overriding the lifecycle.
+    """
+    if "status" in fields:
+        raise ValueError(f"recorded table {table} must not declare its own status")
+    declared: dict[str, Field] = {**fields, "status": status("recorded", ("recorded", "void"))}
+    named: list[Field] = []
+    for name, declared_field in declared.items():
+        if declared_field.name not in ("", "contact_email", name):
+            raise ValueError(
+                f"field declared as {name!r} but named {declared_field.name!r} in {table}"
+            )
+        named.append(replace(declared_field, name=name))
+    return Spec(
+        table=table,
+        fields=tuple(named),
+        unique=unique,
+        transitions={"recorded": ("void",)},
+        validate=validate,
+    )
+
+
+def specs_of(*declared: Spec) -> dict[str, Spec]:
+    """Index a slice's specs by table, refusing a table claimed twice.
+
+    Every slice ends with the same dict comprehension; the one place
+    it lives now also checks the mistake that comprehension hid —
+    listing one spec twice, or two specs for one table, which used
+    to drop a table from the registry without a word.
+    """
+    indexed: dict[str, Spec] = {}
+    for item in declared:
+        if item.table in indexed:
+            raise ValueError(f"table {item.table!r} is declared twice in one slice")
+        indexed[item.table] = item
+    return indexed
+
+
 def _coerce(spec_field: Field, value: Any) -> Any:
     name, kind = spec_field.name, spec_field.kind
     if value is None:
