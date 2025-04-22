@@ -27,6 +27,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 LEVELS = ("senior", "junior", "novice", "juvenile")
 ROSTER_BOUNDS = {"senior": (8, 16), "junior": (8, 12), "novice": (8, 16), "juvenile": (6, 12)}
@@ -93,27 +94,23 @@ PERFORMANCE_SPEC = spec(
     transitions={"skated": ("void",)},
 )
 
-ELEMENT_SPEC = spec(
+ELEMENT_SPEC = recorded_spec(
     "synchro_elements",
     performance_id=ref(),
     element=text(choices=ELEMENTS),
     base_value_tenths=count(maximum=2_000),
     grade_tenths=count(minimum=-500, maximum=500, default=0),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-DEDUCTION_SPEC = spec(
+DEDUCTION_SPEC = recorded_spec(
     "synchro_deductions",
     performance_id=ref(),
     kind=text(choices=tuple(DEDUCTION_KINDS)),
     tenths=count(maximum=500),
     noted_at=stamp(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (TEAM_SPEC, PERFORMANCE_SPEC, ELEMENT_SPEC, DEDUCTION_SPEC)}
+SPECS = specs_of(TEAM_SPEC, PERFORMANCE_SPEC, ELEMENT_SPEC, DEDUCTION_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -135,15 +132,13 @@ def record_performance(
         raise ValidationError(f"fielded {skaters_fielded} is outside {low}-{high}")
     if skaters_fielded > int(team["roster_size"]):
         raise ValidationError("cannot field more skaters than the roster holds")
-    return store.create(
+    return store.add(
         "synchro_performances",
-        {
-            "team_id": team_id,
-            "event_label": event_label,
-            "programme": programme,
-            "skaters_fielded": skaters_fielded,
-            "performed_at": performed_at,
-        },
+        team_id=team_id,
+        event_label=event_label,
+        programme=programme,
+        skaters_fielded=skaters_fielded,
+        performed_at=performed_at,
     )
 
 
@@ -154,14 +149,12 @@ def record_element(
     performance = store.get("synchro_performances", performance_id)
     if performance["status"] != "skated":
         raise ConflictError(f"performance #{performance_id} is {performance['status']}")
-    entry = store.create(
+    entry = store.add(
         "synchro_elements",
-        {
-            "performance_id": performance_id,
-            "element": element,
-            "base_value_tenths": base_value_tenths,
-            "grade_tenths": grade_tenths,
-        },
+        performance_id=performance_id,
+        element=element,
+        base_value_tenths=base_value_tenths,
+        grade_tenths=grade_tenths,
     )
     entry["element_score_tenths"] = base_value_tenths + grade_tenths
     return entry
@@ -171,14 +164,12 @@ def record_deduction(store: Store, performance_id: int, kind: str, noted_at: str
     """Record a mechanical deduction at its fixed value."""
     parse_ts(noted_at, "noted_at")
     store.get("synchro_performances", performance_id)
-    return store.create(
+    return store.add(
         "synchro_deductions",
-        {
-            "performance_id": performance_id,
-            "kind": kind,
-            "tenths": deduction_tenths(kind),
-            "noted_at": noted_at,
-        },
+        performance_id=performance_id,
+        kind=kind,
+        tenths=deduction_tenths(kind),
+        noted_at=noted_at,
     )
 
 
@@ -204,21 +195,13 @@ def performance_score(store: Store, performance_id: int) -> Record:
 
 def synchro_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Performances, elements, deductions, and teams."""
+    w = store.window(start, end)
     return {
-        "performances": store.count_between("synchro_performances", "performed_at", start, end),
-        "by_programme": store.group_counts(
-            "synchro_performances",
-            "programme",
-            window=("performed_at", start, end),
-            choices=PROGRAMMES,
-        ),
-        "deductions": store.count_between("synchro_deductions", "noted_at", start, end),
-        "deduction_tenths": store.sum_between(
-            "synchro_deductions", "tenths", "noted_at", start, end
-        ),
-        "falls": store.count_between(
-            "synchro_deductions", "noted_at", start, end, {"kind": "fall"}
-        ),
+        "performances": w.count("synchro_performances", "performed_at"),
+        "by_programme": w.groups("synchro_performances", "programme", PROGRAMMES, "performed_at"),
+        "deductions": w.count("synchro_deductions", "noted_at"),
+        "deduction_tenths": w.total("synchro_deductions", "tenths", "noted_at"),
+        "falls": w.count("synchro_deductions", "noted_at", kind="fall"),
         "teams_by_level": store.group_counts(
             "synchro_teams", "level", where={"status": "active"}, choices=LEVELS
         ),
