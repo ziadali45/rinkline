@@ -26,7 +26,7 @@ from datetime import datetime
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 
 TOWEL_KINDS = ("gym", "shower", "ice_side", "physio")
 DRY_GRAMS = {"gym": 180, "shower": 420, "ice_side": 150, "physio": 300}
@@ -103,16 +103,13 @@ LOAD_SPEC = spec(
     transitions={"recorded": ("rerun", "void")},
 )
 
-SPECS = {s.table: s for s in (BATCH_SPEC, ISSUE_SPEC, LOAD_SPEC)}
+SPECS = specs_of(BATCH_SPEC, ISSUE_SPEC, LOAD_SPEC)
 
 
 # -- service layer ---------------------------------------------------
 def buy_batch(store: Store, code: str, kind: str, bought: int) -> Record:
     """Buy a towel batch; dry weight derives from the catalogue."""
-    entry = store.create(
-        "towel_batches",
-        {"code": code, "kind": kind, "bought": bought, "on_hand": bought},
-    )
+    entry = store.add("towel_batches", code=code, kind=kind, bought=bought, on_hand=bought)
     entry["dry_grams_each"] = DRY_GRAMS[kind]
     entry["replacement_cents_each"] = REPLACEMENT_CENTS[kind]
     return entry
@@ -127,16 +124,14 @@ def issue_towels(
         batch = store.get_in("towel_batches", batch_id, ("in_service",), "towel batch")
         if issued > int(batch["on_hand"]):
             raise ConflictError(f"batch {batch['code']} holds {batch['on_hand']}")
-        entry = store.create(
+        entry = store.add(
             "towel_issues",
-            {
-                "batch_id": batch_id,
-                "signed_out_to": signed_out_to,
-                "issued": issued,
-                "issued_at": issued_at,
-            },
+            batch_id=batch_id,
+            signed_out_to=signed_out_to,
+            issued=issued,
+            issued_at=issued_at,
         )
-        store.update("towel_batches", batch_id, {"on_hand": int(batch["on_hand"]) - issued})
+        store.patch("towel_batches", batch_id, on_hand=int(batch["on_hand"]) - issued)
     entry["on_hand_after"] = int(batch["on_hand"]) - issued
     return entry
 
@@ -159,10 +154,11 @@ def return_towels(store: Store, issue_id: int, returned: int, returned_at: str) 
             "returned",
             {"returned": returned, "returned_at": returned_at, "loss_cents": charge},
         )
-        store.update(
+        store.patch(
             "towel_batches",
             int(batch["id"]),
-            {"on_hand": int(batch["on_hand"]) + returned, "status": "laundry"},
+            on_hand=int(batch["on_hand"]) + returned,
+            status="laundry",
         )
     entry["missing"] = missing
     entry["loss_cents"] = charge
@@ -184,26 +180,22 @@ def wash_load(
         if batch["status"] == "retired":
             raise ConflictError(f"batch {batch['code']} is retired")
         passed = wash_tenths_c >= WASH_FLOOR_TENTHS_C
-        entry = store.create(
+        entry = store.add(
             "towel_laundry_loads",
-            {
-                "batch_id": batch_id,
-                "washed_at": washed_at,
-                "towels": towels,
-                "weighed_grams": weighed_grams,
-                "wash_tenths_c": wash_tenths_c,
-                "passed": 1 if passed else 0,
-                "status": "recorded" if passed else "rerun",
-            },
+            batch_id=batch_id,
+            washed_at=washed_at,
+            towels=towels,
+            weighed_grams=weighed_grams,
+            wash_tenths_c=wash_tenths_c,
+            passed=1 if passed else 0,
+            status="recorded" if passed else "rerun",
         )
         washes = int(batch["washes"]) + (1 if passed else 0)
-        store.update(
+        store.patch(
             "towel_batches",
             batch_id,
-            {
-                "washes": washes,
-                "status": "retired" if washes >= BATCH_WASH_LIMIT else "in_service",
-            },
+            washes=washes,
+            status="retired" if washes >= BATCH_WASH_LIMIT else "in_service",
         )
     entry["shortfall_towels"] = weight_shortfall_towels(str(batch["kind"]), towels, weighed_grams)
     entry["washes_after"] = washes
@@ -212,16 +204,15 @@ def wash_load(
 
 def towel_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Issues, losses, and laundry verdicts over a window."""
+    w = store.window(start, end)
     return {
-        "issues": store.count_between("towel_issues", "issued_at", start, end),
-        "issued": store.sum_between("towel_issues", "issued", "issued_at", start, end),
-        "returned": store.sum_between("towel_issues", "returned", "issued_at", start, end),
-        "loss_cents": store.sum_between("towel_issues", "loss_cents", "issued_at", start, end),
-        "loads": store.count_between("towel_laundry_loads", "washed_at", start, end),
-        "failed_washes": store.count_between(
-            "towel_laundry_loads", "washed_at", start, end, {"passed": 0}
-        ),
-        "batches_by_kind": store.group_counts("towel_batches", "kind", choices=TOWEL_KINDS),
+        "issues": w.count("towel_issues", "issued_at"),
+        "issued": w.total("towel_issues", "issued", "issued_at"),
+        "returned": w.total("towel_issues", "returned", "issued_at"),
+        "loss_cents": w.total("towel_issues", "loss_cents", "issued_at"),
+        "loads": w.count("towel_laundry_loads", "washed_at"),
+        "failed_washes": w.count("towel_laundry_loads", "washed_at", passed=0),
+        "batches_by_kind": w.groups("towel_batches", "kind", TOWEL_KINDS),
         "on_hand": store.sum_field("towel_batches", "on_hand"),
     }
 
