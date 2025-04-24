@@ -30,7 +30,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, flag, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS
+from rinkline.store_spec import SERVICE_TRANSITIONS, recorded_spec, specs_of
 
 CAMERA_ANGLES = ("goal_line", "overhead", "bench", "blue_line", "centre_ice", "penalty_box")
 CHALLENGE_KINDS = ("goal", "offside", "icing", "penalty", "goalie_interference")
@@ -115,18 +115,16 @@ EXPORT_SPEC = spec(
     transitions={"exported": ("deleted",)},
 )
 
-CHECK_SPEC = spec(
+CHECK_SPEC = recorded_spec(
     "replay_camera_checks",
     camera_id=ref(),
     checked_at=stamp(),
     measured_fps=count(minimum=1, maximum=1_000),
     fit=flag(),
     checker_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (CAMERA_SPEC, CHALLENGE_SPEC, EXPORT_SPEC, CHECK_SPEC)}
+SPECS = specs_of(CAMERA_SPEC, CHALLENGE_SPEC, EXPORT_SPEC, CHECK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -144,15 +142,13 @@ def lodge_challenge(
         )
         if any(row["decision"] in ("confirmed", "inconclusive") for row in prior):
             raise ConflictError(f"{team_name} already used its challenge in {game_label}")
-        entry = store.create(
+        entry = store.add(
             "replay_challenges",
-            {
-                "game_label": game_label,
-                "team_name": team_name,
-                "kind": kind,
-                "play_at": play_at,
-                "lodged_at": lodged_at,
-            },
+            game_label=game_label,
+            team_name=team_name,
+            kind=kind,
+            play_at=play_at,
+            lodged_at=lodged_at,
         )
     entry["seconds_to_spare"] = -late
     return entry
@@ -196,15 +192,13 @@ def record_camera_check(
     with store.transaction():
         camera = store.get("replay_cameras", camera_id)
         fit = camera_fit(str(camera["angle"]), measured_fps)
-        entry = store.create(
+        entry = store.add(
             "replay_camera_checks",
-            {
-                "camera_id": camera_id,
-                "checked_at": checked_at,
-                "measured_fps": measured_fps,
-                "fit": 1 if fit else 0,
-                "checker_name": checker_name,
-            },
+            camera_id=camera_id,
+            checked_at=checked_at,
+            measured_fps=measured_fps,
+            fit=1 if fit else 0,
+            checker_name=checker_name,
         )
         if not fit and camera["status"] == "in_service":
             store.transition("replay_cameras", camera_id, "out_of_service")
@@ -221,15 +215,13 @@ def export_clip(
     challenge = store.get("replay_challenges", challenge_id)
     if challenge["status"] != "decided":
         raise ConflictError(f"challenge #{challenge_id} is {challenge['status']}, not decided")
-    return store.create(
+    return store.add(
         "replay_exports",
-        {
-            "challenge_id": challenge_id,
-            "recipient_name": recipient_name,
-            "purpose": purpose,
-            "exported_at": exported_at,
-            "delete_by_at": export_deadline(exported_at),
-        },
+        challenge_id=challenge_id,
+        recipient_name=recipient_name,
+        purpose=purpose,
+        exported_at=exported_at,
+        delete_by_at=export_deadline(exported_at),
     )
 
 
@@ -247,31 +239,16 @@ def exports_due_deletion(store: Store, at: datetime) -> list[Record]:
 
 def replay_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Challenges, decisions, camera fitness, and exports."""
+    w = store.window(start, end)
     return {
-        "challenges": store.count_between("replay_challenges", "lodged_at", start, end),
-        "by_kind": store.group_counts(
-            "replay_challenges",
-            "kind",
-            window=("lodged_at", start, end),
-            choices=CHALLENGE_KINDS,
-        ),
-        "overturned": store.count_between(
-            "replay_challenges", "lodged_at", start, end, {"decision": "overturned"}
-        ),
-        "confirmed": store.count_between(
-            "replay_challenges", "lodged_at", start, end, {"decision": "confirmed"}
-        ),
-        "camera_checks": store.count_between("replay_camera_checks", "checked_at", start, end),
-        "camera_checks_unfit": store.count_between(
-            "replay_camera_checks", "checked_at", start, end, {"fit": 0}
-        ),
-        "exports": store.count_between("replay_exports", "exported_at", start, end),
-        "exports_by_purpose": store.group_counts(
-            "replay_exports",
-            "purpose",
-            window=("exported_at", start, end),
-            choices=EXPORT_PURPOSES,
-        ),
+        "challenges": w.count("replay_challenges", "lodged_at"),
+        "by_kind": w.groups("replay_challenges", "kind", CHALLENGE_KINDS, "lodged_at"),
+        "overturned": w.count("replay_challenges", "lodged_at", decision="overturned"),
+        "confirmed": w.count("replay_challenges", "lodged_at", decision="confirmed"),
+        "camera_checks": w.count("replay_camera_checks", "checked_at"),
+        "camera_checks_unfit": w.count("replay_camera_checks", "checked_at", fit=0),
+        "exports": w.count("replay_exports", "exported_at"),
+        "exports_by_purpose": w.groups("replay_exports", "purpose", EXPORT_PURPOSES, "exported_at"),
         "cameras_in_service": store.count("replay_cameras", {"status": "in_service"}),
     }
 
