@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import recorded_spec, specs_of
 
 RESIN_KINDS = ("cation_standard", "cation_fine_mesh", "mixed_bed_polish")
 BREAKTHROUGH_MG_L = 20
@@ -74,39 +75,33 @@ SOFTENER_SPEC = spec(
     },
 )
 
-READING_SPEC = spec(
+READING_SPEC = recorded_spec(
     "softener_readings",
     softener_id=ref(),
     read_at=stamp(),
     inlet_mg_l=count(minimum=1, maximum=1000),
     outlet_mg_l=count(maximum=1000),
     litres_since_regen=count(maximum=10_000_000),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-REGEN_SPEC = spec(
+REGEN_SPEC = recorded_spec(
     "softener_regenerations",
     softener_id=ref(),
     regenerated_at=stamp(),
     salt_grams=count(minimum=1, maximum=100_000),
     water_litres=count(minimum=1, maximum=10_000),
     operator_name=text(max_length=80),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SALT_SPEC = spec(
+SALT_SPEC = recorded_spec(
     "softener_salt_deliveries",
     softener_id=ref(),
     delivered_at=stamp(),
     kilograms=count(minimum=1, maximum=5000),
     cost_cents=money(),
-    status=status("recorded", ("recorded", "void")),
-    transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (SOFTENER_SPEC, READING_SPEC, REGEN_SPEC, SALT_SPEC)}
+SPECS = specs_of(SOFTENER_SPEC, READING_SPEC, REGEN_SPEC, SALT_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -114,14 +109,12 @@ def commission_softener(
     store: Store, code: str, resin: str, capacity_grams: int, salt_stock_grams: int
 ) -> Record:
     """Commission a softener with a weighed salt stock."""
-    return store.create(
+    return store.add(
         "water_softeners",
-        {
-            "code": code,
-            "resin": resin,
-            "capacity_grams": capacity_grams,
-            "salt_stock_grams": salt_stock_grams,
-        },
+        code=code,
+        resin=resin,
+        capacity_grams=capacity_grams,
+        salt_stock_grams=salt_stock_grams,
     )
 
 
@@ -140,19 +133,17 @@ def record_reading(
         unit = store.get("water_softeners", softener_id)
         if unit["status"] in ("bypassed", "retired"):
             raise ConflictError(f"softener {unit['code']} is {unit['status']}")
-        entry = store.create(
+        entry = store.add(
             "softener_readings",
-            {
-                "softener_id": softener_id,
-                "read_at": read_at,
-                "inlet_mg_l": inlet_mg_l,
-                "outlet_mg_l": outlet_mg_l,
-                "litres_since_regen": litres_since_regen,
-            },
+            softener_id=softener_id,
+            read_at=read_at,
+            inlet_mg_l=inlet_mg_l,
+            outlet_mg_l=outlet_mg_l,
+            litres_since_regen=litres_since_regen,
         )
         target = "breakthrough" if in_breakthrough(outlet_mg_l) else "in_service"
         if unit["status"] != target:
-            store.update("water_softeners", softener_id, {"status": target})
+            store.patch("water_softeners", softener_id, status=target)
     entry["removal_bps"] = removal
     entry["breakthrough"] = in_breakthrough(outlet_mg_l)
     entry["litres_between_regens"] = litres_between_regens(int(unit["capacity_grams"]), inlet_mg_l)
@@ -168,22 +159,16 @@ def regenerate(store: Store, softener_id: int, regenerated_at: str, operator_nam
             raise ConflictError(f"softener {unit['code']} is {unit['status']}")
         if int(unit["salt_stock_grams"]) < REGEN_SALT_GRAMS:
             raise ConflictError(f"softener {unit['code']} salt stock cannot cover a regeneration")
-        entry = store.create(
+        entry = store.add(
             "softener_regenerations",
-            {
-                "softener_id": softener_id,
-                "regenerated_at": regenerated_at,
-                "salt_grams": REGEN_SALT_GRAMS,
-                "water_litres": REGEN_WATER_LITRES,
-                "operator_name": operator_name,
-            },
+            softener_id=softener_id,
+            regenerated_at=regenerated_at,
+            salt_grams=REGEN_SALT_GRAMS,
+            water_litres=REGEN_WATER_LITRES,
+            operator_name=operator_name,
         )
         stock = int(unit["salt_stock_grams"]) - REGEN_SALT_GRAMS
-        store.update(
-            "water_softeners",
-            softener_id,
-            {"salt_stock_grams": stock, "status": "in_service"},
-        )
+        store.patch("water_softeners", softener_id, salt_stock_grams=stock, status="in_service")
     entry["salt_stock_grams_after"] = stock
     entry["salt_low"] = stock < SALT_RESERVE_GRAMS
     return entry
@@ -198,17 +183,15 @@ def deliver_salt(
         unit = store.get("water_softeners", softener_id)
         if unit["status"] == "retired":
             raise ConflictError(f"softener {unit['code']} is retired")
-        entry = store.create(
+        entry = store.add(
             "softener_salt_deliveries",
-            {
-                "softener_id": softener_id,
-                "delivered_at": delivered_at,
-                "kilograms": kilograms,
-                "cost_cents": cost_cents,
-            },
+            softener_id=softener_id,
+            delivered_at=delivered_at,
+            kilograms=kilograms,
+            cost_cents=cost_cents,
         )
         stock = int(unit["salt_stock_grams"]) + kilograms * 1000
-        store.update("water_softeners", softener_id, {"salt_stock_grams": stock})
+        store.patch("water_softeners", softener_id, salt_stock_grams=stock)
     entry["salt_stock_grams_after"] = stock
     entry["cost_per_kg_cents"] = cost_cents // kilograms
     return entry
@@ -216,32 +199,21 @@ def deliver_salt(
 
 def softener_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Readings, regenerations, and salt money over a window."""
+    w = store.window(start, end)
     return {
-        "readings": store.count_between("softener_readings", "read_at", start, end),
+        "readings": w.count("softener_readings", "read_at"),
         "breakthrough_readings": sum(
             1
             for row in store.between("softener_readings", "read_at", start, end)
             if int(row["outlet_mg_l"]) > BREAKTHROUGH_MG_L
         ),
-        "regenerations": store.count_between(
-            "softener_regenerations", "regenerated_at", start, end
-        ),
-        "salt_used_grams": store.sum_between(
-            "softener_regenerations", "salt_grams", "regenerated_at", start, end
-        ),
-        "regen_water_litres": store.sum_between(
-            "softener_regenerations", "water_litres", "regenerated_at", start, end
-        ),
-        "salt_delivered_kg": store.sum_between(
-            "softener_salt_deliveries", "kilograms", "delivered_at", start, end
-        ),
-        "salt_cost_cents": store.sum_between(
-            "softener_salt_deliveries", "cost_cents", "delivered_at", start, end
-        ),
-        "units_by_status": store.group_counts(
-            "water_softeners",
-            "status",
-            choices=("in_service", "breakthrough", "bypassed", "retired"),
+        "regenerations": w.count("softener_regenerations", "regenerated_at"),
+        "salt_used_grams": w.total("softener_regenerations", "salt_grams", "regenerated_at"),
+        "regen_water_litres": w.total("softener_regenerations", "water_litres", "regenerated_at"),
+        "salt_delivered_kg": w.total("softener_salt_deliveries", "kilograms", "delivered_at"),
+        "salt_cost_cents": w.total("softener_salt_deliveries", "cost_cents", "delivered_at"),
+        "units_by_status": w.groups(
+            "water_softeners", "status", ("in_service", "breakthrough", "bypassed", "retired")
         ),
     }
 
