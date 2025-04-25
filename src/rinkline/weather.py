@@ -274,14 +274,9 @@ def close_alert(store: Store, alert_id: int, at: str) -> Record:
 
 def climate_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Climate over a window: frost, rain, extremes, accuracy."""
-    readings = store.list_between(
-        "weather_readings",
-        "recorded_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
-    )
-    alerts = store.list_between("weather_alerts", "starts_at", format_ts(start), format_ts(end))
+    w = store.window(start, end)
+    readings = w.rows("weather_readings", "recorded_at", status="recorded")
+    alerts = w.rows("weather_alerts", "starts_at")
     sensors = store.list("weather_sensors")
     temps = [int(r["temp_tenths_c"]) for r in readings]
     accuracy = forecast_accuracy(store, start, end)
