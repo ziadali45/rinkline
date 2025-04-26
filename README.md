@@ -98,6 +98,7 @@ committed lockfile; the optional `sentry` extra
 | `RINKLINE_DB` | SQLite database path (created mode `0600`) |
 | `RINKLINE_ACTOR` | Default actor name for commands |
 | `RINKLINE_TOKEN` | The actor's token; never accepted as a flag |
+| `RINKLINE_NEW_TOKEN` | Optional chosen token for `actors add`; never a flag |
 | `RINKLINE_TOKEN_SECRET` | Keys the stored token hashes; required |
 | `RINKLINE_ALLOW_BOOTSTRAP` | `1` only while creating the first actor |
 | `SENTRY_DSN` | Optional error reporting destination |
