@@ -3,9 +3,10 @@
 Usage: ``rinkline <noun> <verb> [--db PATH] [--actor NAME]
 [--option value ...]``. ``--db``/``--actor`` fall back to
 ``RINKLINE_DB``/``RINKLINE_ACTOR``. The authentication token comes
-only from ``RINKLINE_TOKEN``: a token on the command line is visible
-in process listings and shell history, so ``--token`` is refused
-rather than honoured. The very first actor is bootstrapped with
+only from ``RINKLINE_TOKEN`` and a new actor's chosen token only
+from ``RINKLINE_NEW_TOKEN``: a token on the command line is visible
+in process listings and shell history, so ``--token`` and
+``--new-token`` are refused rather than honoured. The very first actor is bootstrapped with
 ``rinkline actors add`` on an empty registry, and only while
 ``RINKLINE_ALLOW_BOOTSTRAP=1`` is set in the environment (still
 requires the token secret); after that, admin only. An empty
@@ -231,6 +232,20 @@ _SLICE_NAMES = (
     "compressor_oil",
     "team_travel",
     "mixing_valves",
+    # Guard and operations depth: cut protection, glass, power,
+    # bands, stewards, disputes, backups, data rights, radios,
+    # lone working, and hydration.
+    "neck_guards",
+    "shielding_glass",
+    "standby_generator",
+    "wristbands",
+    "stewards",
+    "chargebacks",
+    "backups",
+    "subject_access",
+    "radios",
+    "lone_working",
+    "hydration_stations",
 )
 
 
@@ -288,8 +303,13 @@ def _system_audit_prune(ctx: Context, args: Args) -> dict[str, Any]:
 
 
 def _actors_add(ctx: Context, args: Args) -> dict[str, Any]:
+    # A chosen token travels only in RINKLINE_NEW_TOKEN, never argv;
+    # without it create_actor mints one and prints it once.
     actor, token = create_actor(
-        ctx.conn, require(args, "name"), require(args, "role"), args.get("new_token")
+        ctx.conn,
+        require(args, "name"),
+        require(args, "role"),
+        os.environ.get("RINKLINE_NEW_TOKEN") or None,
     )
     return {"id": actor.id, "name": actor.name, "role": actor.role, "token": token}
 
@@ -323,7 +343,7 @@ _SYSTEM_COMMANDS = (
         "actors add",
         "Register an actor; prints its token once.",
         _actors_add,
-        ("name", "role", "new_token"),
+        ("name", "role"),
     ),
     Command("actors list", "List registered actors.", _actors_list),
     Command("actors deactivate", "Deactivate an actor.", _actors_deactivate, ("name",)),
@@ -364,10 +384,11 @@ def parse_argv(argv: list[str]) -> tuple[str, dict[str, str]]:
             index += 1
     if len(positionals) != 2:
         raise ValidationError("usage: rinkline <noun> <verb> [--option value ...]")
-    if "token" in options:
+    if "token" in options or "new_token" in options:
         raise ValidationError(
-            "--token is refused: tokens on the command line leak into process "
-            "listings and shell history; set RINKLINE_TOKEN in the environment"
+            "tokens on the command line are refused: they leak into process "
+            "listings and shell history; set RINKLINE_TOKEN (and "
+            "RINKLINE_NEW_TOKEN for a chosen new token) in the environment"
         )
     return f"{positionals[0]} {positionals[1]}", options
 
