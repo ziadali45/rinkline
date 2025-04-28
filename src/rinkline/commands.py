@@ -73,6 +73,7 @@ __all__ = [
     "optional",
     "optional_int",
     "options",
+    "page_limit",
     "paid_total_cents",
     "pick",
     "registry",
@@ -145,6 +146,25 @@ def creator(
     return handle
 
 
+LIST_PAGE_MAX = 500
+LIST_PAGE_DEFAULT = 500
+
+
+def page_limit(args: Args) -> int:
+    """Bounded ``--limit`` for list commands: 1..500, default 500.
+
+    A list command must never grow without bound as a register
+    fills: the cap is enforced here once, the value reaches SQL as
+    a bound ``LIMIT ?``, and asking past the cap is a typed
+    validation error rather than a silent clamp, so an operator
+    who wanted everything learns the page size honestly.
+    """
+    limit = optional_int(args, "limit", LIST_PAGE_DEFAULT)
+    if not 1 <= limit <= LIST_PAGE_MAX:
+        raise ValidationError(f"--limit must be 1-{LIST_PAGE_MAX}: {limit}")
+    return limit
+
+
 def lister(
     table: str,
     *,
@@ -153,16 +173,21 @@ def lister(
     int_filters: tuple[str, ...] = (),
     enrich: Enrich | None = None,
 ) -> Callable[[Context, Args], list[Record]]:
-    """Handler that lists records, optionally filtered and enriched."""
+    """Handler that lists one bounded page, filtered and enriched."""
 
     def handle(ctx: Context, args: Args) -> list[Record]:
-        rows = ctx.store.list(table, where=filters_from(args, filters, int_filters), order=order)
+        rows = ctx.store.list(
+            table,
+            where=filters_from(args, filters, int_filters),
+            order=order,
+            limit=page_limit(args),
+        )
         if enrich is not None:
             for row in rows:
                 enrich(ctx, row)
         return rows
 
-    handle.options = filters + int_filters  # type: ignore[attr-defined]
+    handle.options = (*filters, *int_filters, "limit")  # type: ignore[attr-defined]
     return handle
 
 
