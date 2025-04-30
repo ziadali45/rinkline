@@ -23,6 +23,7 @@ from rinkline.migrations_depth_next import DEPTH_NEXT_ROWS
 from rinkline.migrations_extras import EXTRA_ROWS
 from rinkline.migrations_foundation import FOUNDATION_ROWS
 from rinkline.migrations_governance import GOVERNANCE_ROWS
+from rinkline.migrations_guard_next import GUARD_NEXT_ROWS
 from rinkline.migrations_ice_depth import ICE_DEPTH_ROWS
 from rinkline.migrations_ice_depth_late import ICE_DEPTH_LATE_ROWS
 from rinkline.migrations_kitroom import KITROOM_ROWS
@@ -32,6 +33,7 @@ from rinkline.migrations_matchday_next import MATCHDAY_NEXT_ROWS
 from rinkline.migrations_more import MORE_ROWS
 from rinkline.migrations_next import NEXT_ROWS
 from rinkline.migrations_operations import OPERATIONS_ROWS
+from rinkline.migrations_ops_next import OPS_NEXT_ROWS
 from rinkline.migrations_plant import PLANT_ROWS
 from rinkline.migrations_plant_next import PLANT_NEXT_ROWS
 from rinkline.migrations_renewal import RENEWAL_ROWS
@@ -82,6 +84,8 @@ _ROWS = (
     + CLUBHOUSE_ROWS
     + GOVERNANCE_ROWS
     + DEPTH_NEXT_ROWS
+    + GUARD_NEXT_ROWS
+    + OPS_NEXT_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
