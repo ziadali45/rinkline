@@ -81,12 +81,18 @@ def record_audit(
 ) -> None:
     from rinkline.dates import now_text
 
+    # Commit only our own insert. If the caller already holds a
+    # transaction, the audit row joins it and commits or rolls
+    # back with the work it describes; committing here would
+    # silently publish half-finished caller writes.
+    caller_transaction = conn.in_transaction
     conn.execute(
         "INSERT INTO audit_log (actor, command, outcome, detail, created_at)"
         " VALUES (?, ?, ?, ?, ?)",
         (actor, command, outcome, detail[:200], now_text()),
     )
-    conn.commit()
+    if not caller_transaction:
+        conn.commit()
 
 
 AUDIT_OUTCOMES = ("ok", "error")
