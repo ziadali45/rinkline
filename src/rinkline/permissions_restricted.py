@@ -244,6 +244,15 @@ MANAGER_GROUPS: dict[str, str] = {
     "compressoroil": "change deliver register summary",
     "travel": "book expense summary",
     "mixingvalves": "register retire service summary",
+    "neckguards": "issues lost order register retire summary",
+    "shielding": "order register summary",
+    "generator": "fuel register retire service summary",
+    "wristbands": "buy discontinue open summary",
+    "stewards": "attendance briefing cover deploy plan register register-list summary suspend",
+    "chargebacks": "decide disputes evidence open position summary",
+    "radios": "issues license lost register summary",
+    "lonework": "acknowledge close escalate overdue plan shifts summary",
+    "hydration": "filter-change register retire summary",
 }
 
 
@@ -253,4 +262,7 @@ ADMIN_GROUPS: dict[str, str] = {
     # The audit log names actors and commands; reading or pruning
     # it is admin-only, never manager.
     "system": "audit audit-prune",
+    # Backup locations and data-rights registers are admin-only.
+    "backups": "drill position prune record register summary",
+    "subjectaccess": "extend fulfil lodge overdue refuse requests summary verify withdraw",
 }
