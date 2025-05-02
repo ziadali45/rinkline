@@ -163,6 +163,17 @@ VIEWER_GROUPS: dict[str, str] = {
     "compressoroil": "catalogue stocks",
     "travel": "catalogue trips",
     "mixingvalves": "catalogue valves",
+    "neckguards": "catalogue guards",
+    "shielding": "catalogue panels position",
+    "generator": "catalogue position sets",
+    "wristbands": "catalogue position stock",
+    "stewards": "catalogue fixtures",
+    "chargebacks": "catalogue",
+    "backups": "catalogue",
+    "subjectaccess": "catalogue",
+    "radios": "catalogue channels handsets",
+    "lonework": "catalogue",
+    "hydration": "catalogue position stations",
 }
 
 
@@ -321,4 +332,11 @@ OPERATOR_GROUPS: dict[str, str] = {
     "compressoroil": "sample top-up",
     "travel": "finish leg plan",
     "mixingvalves": "isolate test",
+    "neckguards": "inspect issue receive return",
+    "shielding": "clean fit inspect",
+    "generator": "load-test",
+    "wristbands": "issue spoil",
+    "radios": "issue return swap-battery",
+    "lonework": "checkin start",
+    "hydration": "flush reading",
 }
