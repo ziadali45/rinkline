@@ -8,7 +8,8 @@ Rules unique to this slice:
   lasts between 30 minutes and 4 hours.
 - Admission price depends on category: child 60%, concession 75%
   of base, rounded to the nearest cent. Refunds only before the
-  start.
+  start, judged at the operator's explicit ``--at`` — never the
+  wall clock.
 - A session is only safely staffed with one ice marshal per 75
   places of capacity, rounded up, and a named first-aider once
   capacity passes 100. The staffing check counts confirmed roster
@@ -34,7 +35,7 @@ import math
 from datetime import datetime, timedelta
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts, require_order, utcnow
+from rinkline.dates import format_ts, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.group_bookings import (
     CATEGORY_FACTOR,
@@ -44,7 +45,7 @@ from rinkline.group_bookings import (
     capacity_for_area,
 )
 from rinkline.sheets import open_sheet_window, sheet_area_m2
-from rinkline.store import Record, Store, clash_in, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
 
 __all__ = [
@@ -81,10 +82,11 @@ def _validate_session(store: Store, values: Record) -> None:
         raise ValidationError(
             f"capacity {values['capacity']} exceeds safe capacity {ceiling} for this sheet"
         )
-    clash = clash_in(
-        store.list("sessions", where={"sheet_id": values["sheet_id"]}),
+    clash = store.overlapping(
+        "sessions",
         starts,
         ends,
+        where={"sheet_id": values["sheet_id"]},
         exclude_id=values.get("id"),
     )
     if clash is not None:
@@ -369,11 +371,19 @@ list_waitlist = commands.lister(
 )
 
 
-@commands.options("id")
+@commands.options("id", "at")
 def refund(ctx: commands.Context, args: commands.Args) -> Record:
+    """Refund before start, judged at the operator's explicit ``--at``.
+
+    Nothing here reads the wall clock: a back-office refund run
+    states the moment it is judged at, exactly like every other
+    dated action in the building, so the decision is reproducible
+    from the command line that made it.
+    """
+    at = commands.require_date(args, "at")
     admission = ctx.store.get("admissions", commands.require_int(args, "id"))
     session = ctx.store.get("sessions", int(admission["session_id"]))
-    if parse_ts(str(session["starts_at"])) <= utcnow():
+    if parse_ts(str(session["starts_at"])) <= at:
         raise ConflictError("cannot refund after the session has started")
     return ctx.store.transition("admissions", int(admission["id"]), "refunded")
 
