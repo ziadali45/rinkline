@@ -33,7 +33,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import minutes_between, now_text, parse_ts, require_order
+from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Store, count, flag, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -247,12 +247,14 @@ def log_edge_work(
 
 def thickness_summary(store: Store) -> Record:
     """Latest survey verdict per sheet; unmeasured sheets named."""
-    latest: dict[int, Record] = {}
-    for row in store.list("thickness_surveys", where={"status": "recorded"}, order="surveyed_at"):
-        latest[int(row["sheet_id"])] = row
+    # Latest survey per sheet is ranked in SQL (window function),
+    # not by loading every survey ever taken into Python.
+    latest = store.latest_by(
+        "thickness_surveys", "sheet_id", "surveyed_at", where={"status": "recorded"}
+    )
     rows: list[Record] = []
     for sheet in store.list("ice_sheets", order="name"):
-        survey = latest.get(int(sheet["id"]))
+        survey = latest.get(sheet["id"])
         rows.append(
             {
                 "sheet_id": sheet["id"],
@@ -275,7 +277,7 @@ def thickness_summary(store: Store) -> Record:
         "thin": sum(1 for row in rows if row["verdict"] == "thin"),
         "uneven": sum(1 for row in rows if row["verdict"] == "uneven"),
         "unmeasured": sum(1 for row in rows if row["verdict"] == "unmeasured"),
-        "edge_work_minutes": commands.total_cents(store.list("edge_work_logs"), "minutes"),
+        "edge_work_minutes": store.sum_field("edge_work_logs", "minutes"),
     }
 
 
@@ -288,9 +290,17 @@ def _enrich_sheet(_ctx: commands.Context, sheet: Record) -> None:
 def _enrich_show(ctx: commands.Context, sheet: Record) -> None:
     _enrich_sheet(ctx, sheet)
     sheet["recommended_flood_litres"] = recommended_flood_litres(sheet)
-    sheet["recent_resurfacing"] = ctx.store.list(
-        "resurfacing_logs", where={"sheet_id": sheet["id"]}
-    )[-5:]
+    sheet["recent_resurfacing"] = list(
+        reversed(
+            ctx.store.list(
+                "resurfacing_logs",
+                where={"sheet_id": sheet["id"]},
+                order="id",
+                limit=5,
+                descending=True,
+            )
+        )
+    )
 
 
 add_sheet = commands.creator("ice_sheets", ("name", "length_m", "width_m", "current_thickness_mm"))
@@ -308,6 +318,7 @@ list_edge_work = commands.lister(
 
 @commands.options(
     "sheet_id",
+    "at",
     "thickness_before_mm",
     "thickness_after_mm",
     "water_litres",
@@ -315,7 +326,14 @@ list_edge_work = commands.lister(
     "notes",
 )
 def resurface(ctx: commands.Context, args: commands.Args) -> Record:
-    """Log a pass and fold its result back onto the sheet atomically."""
+    """Log a pass at explicit ``--at`` and fold it onto the sheet.
+
+    The sheet's ``last_resurfaced_at`` is the operator's stated
+    moment, never the wall clock, so a back-logged pass says when
+    it actually happened.
+    """
+    at = commands.require(args, "at")
+    parse_ts(at, "at")
     keys = (
         "sheet_id",
         "thickness_before_mm",
@@ -333,7 +351,7 @@ def resurface(ctx: commands.Context, args: commands.Args) -> Record:
             int(log["sheet_id"]),
             {
                 "current_thickness_mm": log["thickness_after_mm"],
-                "last_resurfaced_at": now_text(),
+                "last_resurfaced_at": at,
             },
         )
     return log
