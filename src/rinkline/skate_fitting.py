@@ -28,7 +28,7 @@ import math
 from datetime import timedelta
 
 from rinkline import commands
-from rinkline.dates import add_minutes, format_ts, minutes_between, now_text, parse_ts
+from rinkline.dates import add_minutes, format_ts, minutes_between, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Spec, Store, count, stamp, status, text
 
@@ -203,7 +203,7 @@ def fitting_summary(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("pair_id", "customer_name", "rented_at", "due_at")
 def rent(ctx: commands.Context, args: commands.Args) -> Record:
-    rented_at = args.get("rented_at") or now_text()
+    rented_at = commands.require(args, "rented_at")  # explicit, never the clock
     due = args.get("due_at") or format_ts(
         add_minutes(parse_ts(rented_at, "rented_at"), RENTAL_HOURS * 60)
     )
@@ -226,7 +226,7 @@ def return_pair(ctx: commands.Context, args: commands.Args) -> Record:
     rental = ctx.store.get("rentals", commands.require_int(args, "id"))
     if rental["status"] != "out":
         raise ConflictError(f"rental #{rental['id']} was already returned")
-    returned_at = args.get("returned_at") or now_text()
+    returned_at = commands.require(args, "returned_at")  # explicit, never the clock
     damage_fee = commands.optional_int(args, "damage_fee_cents", 0)
     if damage_fee < 0:
         raise ValidationError("damage_fee_cents must be >= 0")
