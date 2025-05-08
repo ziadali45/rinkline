@@ -208,6 +208,85 @@ class Store(AggregateQueries):
             table, field, format_ts(start), format_ts(end), where=where, exclude=exclude
         )
 
+    def overlapping(
+        self,
+        table: str,
+        starts: datetime,
+        ends: datetime,
+        *,
+        where: Mapping[str, Any] | None = None,
+        exclude_id: Any = None,
+        skip_statuses: tuple[str, ...] = ("cancelled",),
+    ) -> Record | None:
+        """First row whose window overlaps ``[starts, ends)``, in SQL.
+
+        Clash checks used to load every row for a sheet into Python
+        and compare timestamps there; the overlap predicate is two
+        bound comparisons (``starts_at < ? AND ends_at > ?``) over
+        UTC ISO-8601 text, so only clashing rows ever leave the
+        database. Back-to-back windows do not clash, skipped
+        statuses never block, and a row being updated never clashes
+        with itself — the same contract ``clash_in`` documents for
+        rows already in hand.
+        """
+        spec = self.spec(table)
+        for field in ("starts_at", "ends_at"):
+            if field not in spec.columns:
+                raise ValidationError(f"cannot clash-check {table} by {field!r}")
+        clauses, params = self._where(table, where)
+        clauses.append(f"{_q('starts_at')} < ?")
+        params.append(format_ts(ends))
+        clauses.append(f"{_q('ends_at')} > ?")
+        params.append(format_ts(starts))
+        if skip_statuses and "status" in spec.columns:
+            marks = ", ".join("?" for _ in skip_statuses)
+            clauses.append(f"{_q('status')} NOT IN ({marks})")
+            params.extend(skip_statuses)
+        if exclude_id is not None:
+            clauses.append(f"{_q('id')} != ?")
+            params.append(exclude_id)
+        sql = (
+            f"SELECT * FROM {_q(table)} WHERE "
+            + " AND ".join(clauses)
+            + f" ORDER BY {_q('starts_at')} LIMIT 1"
+        )
+        row = self.conn.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
+
+    def latest_by(
+        self,
+        table: str,
+        group_field: str,
+        order_field: str,
+        *,
+        where: Mapping[str, Any] | None = None,
+    ) -> dict[Any, Record]:
+        """Latest row per ``group_field`` value, picked in SQL.
+
+        A window function ranks rows inside each group by
+        ``order_field`` (id breaks ties, so a same-stamp pair still
+        resolves to the later insert); only the winning row per
+        group leaves the database instead of the whole history
+        being folded down in Python.
+        """
+        spec = self.spec(table)
+        for field in (group_field, order_field):
+            if field not in spec.columns:
+                raise ValidationError(f"cannot rank {table} by {field!r}")
+        clauses, params = self._where(table, where)
+        inner = f"SELECT *, ROW_NUMBER() OVER (PARTITION BY {_q(group_field)}"
+        inner += f" ORDER BY {_q(order_field)} DESC, {_q('id')} DESC) AS _rank"
+        inner += f" FROM {_q(table)}"
+        if clauses:
+            inner += " WHERE " + " AND ".join(clauses)
+        sql = f"SELECT * FROM ({inner}) WHERE _rank = 1"
+        latest: dict[Any, Record] = {}
+        for row in self.conn.execute(sql, params):
+            record = dict(row)
+            record.pop("_rank", None)
+            latest[record[group_field]] = record
+        return latest
+
     def get_in(self, table: str, record_id: int, allowed: tuple[str, ...], label: str) -> Record:
         """Fetch a parent row and refuse unless its status allows use.
 
