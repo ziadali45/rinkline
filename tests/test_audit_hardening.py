@@ -34,9 +34,9 @@ def _audit(conn: sqlite3.Connection) -> list[dict[str, object]]:
 def _bootstrap(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RINKLINE_DB", str(db_path))
     monkeypatch.setenv("RINKLINE_ALLOW_BOOTSTRAP", "1")
-    cli.run(
-        ["actors", "add", "--name", "ada", "--role", "admin", "--new-token", "ada-token-123456"]
-    )
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "ada-token-123456")
+    cli.run(["actors", "add", "--name", "ada", "--role", "admin"])
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
     monkeypatch.delenv("RINKLINE_ALLOW_BOOTSTRAP")
 
 
@@ -61,20 +61,9 @@ def test_authentication_and_permission_failures_are_audited(
 ) -> None:
     _bootstrap(db_path, monkeypatch)
     monkeypatch.setenv("RINKLINE_TOKEN", "ada-token-123456")
-    cli.run(
-        [
-            "actors",
-            "add",
-            "--name",
-            "vic",
-            "--role",
-            "viewer",
-            "--new-token",
-            "vic-token-123456",
-            "--actor",
-            "ada",
-        ]
-    )
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "vic-token-123456")
+    cli.run(["actors", "add", "--name", "vic", "--role", "viewer", "--actor", "ada"])
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
     monkeypatch.setenv("RINKLINE_TOKEN", "wrong-token-999")
     with pytest.raises(AuthError):
         cli.run(["system", "health", "--actor", "ada"])
