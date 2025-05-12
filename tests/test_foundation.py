@@ -126,29 +126,18 @@ def test_cli_bootstrap_then_permission_enforced(
     with pytest.raises(AuthError):
         run(["actors", "add", "--name", "ada", "--role", "admin"])
     monkeypatch.setenv("RINKLINE_ALLOW_BOOTSTRAP", "1")
-    created = run(
-        ["actors", "add", "--name", "ada", "--role", "admin", "--new-token", "ada-token-123456"]
-    )
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "ada-token-123456")
+    created = run(["actors", "add", "--name", "ada", "--role", "admin"])
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
     assert created["role"] == "admin"
     # Registry no longer empty: unauthenticated add must fail.
     with pytest.raises(AuthError):
         run(["actors", "add", "--name", "eve", "--role", "admin"])
     # Viewer cannot add sheets even with a valid token.
     monkeypatch.setenv("RINKLINE_TOKEN", "ada-token-123456")
-    run(
-        [
-            "actors",
-            "add",
-            "--name",
-            "vic",
-            "--role",
-            "viewer",
-            "--new-token",
-            "vic-token-123456",
-            "--actor",
-            "ada",
-        ]
-    )
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "vic-token-123456")
+    run(["actors", "add", "--name", "vic", "--role", "viewer", "--actor", "ada"])
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
     monkeypatch.setenv("RINKLINE_TOKEN", "vic-token-123456")
     with pytest.raises(PermissionDeniedError):
         run(
@@ -248,12 +237,9 @@ def test_duplication_ceilings_are_the_agreed_ones() -> None:
 def test_main_exit_codes(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RINKLINE_DB", str(db_path))
     monkeypatch.setenv("RINKLINE_ALLOW_BOOTSTRAP", "1")
-    assert (
-        main(
-            ["actors", "add", "--name", "ada", "--role", "admin", "--new-token", "ada-token-123456"]
-        )
-        == 0
-    )
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "ada-token-123456")
+    assert main(["actors", "add", "--name", "ada", "--role", "admin"]) == 0
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
     monkeypatch.setenv("RINKLINE_TOKEN", "ada-token-123456")
     assert main(["system", "health", "--actor", "ada"]) == 0
     monkeypatch.setenv("RINKLINE_TOKEN", "wrong-token-999")
