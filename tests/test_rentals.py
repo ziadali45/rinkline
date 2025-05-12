@@ -79,12 +79,27 @@ def test_damaged_pair_never_rented_and_double_rent_blocked(
     damaged = add_pair(ctx_factory, label="R-bad", condition="damaged")
     with pytest.raises(ConflictError, match="damaged and cannot be rented"):
         rentals.rent(
-            ctx_factory("operator"), {"pair_id": str(damaged["id"]), "customer_name": "Sam"}
+            ctx_factory("operator"),
+            {
+                "pair_id": str(damaged["id"]),
+                "customer_name": "Sam",
+                "rented_at": "2027-01-02T10:00:00Z",
+            },
         )
     pair = add_pair(ctx_factory)
-    rentals.rent(ctx_factory("operator"), {"pair_id": str(pair["id"]), "customer_name": "Sam"})
+    rentals.rent(
+        ctx_factory("operator"),
+        {"pair_id": str(pair["id"]), "customer_name": "Sam", "rented_at": "2027-01-02T10:00:00Z"},
+    )
     with pytest.raises(ConflictError, match="not available"):
-        rentals.rent(ctx_factory("operator"), {"pair_id": str(pair["id"]), "customer_name": "Jo"})
+        rentals.rent(
+            ctx_factory("operator"),
+            {
+                "pair_id": str(pair["id"]),
+                "customer_name": "Jo",
+                "rented_at": "2027-01-02T10:05:00Z",
+            },
+        )
 
 
 def test_damage_on_return_sends_pair_to_maintenance(
@@ -92,18 +107,22 @@ def test_damage_on_return_sends_pair_to_maintenance(
 ) -> None:
     pair = add_pair(ctx_factory)
     rental = rentals.rent(
-        ctx_factory("operator"), {"pair_id": str(pair["id"]), "customer_name": "Sam"}
+        ctx_factory("operator"),
+        {"pair_id": str(pair["id"]), "customer_name": "Sam", "rented_at": "2027-01-02T10:00:00Z"},
     )
     returned = rentals.return_pair(
         ctx_factory("operator"),
-        {"id": str(rental["id"]), "damage_fee_cents": "800"},
+        {"id": str(rental["id"]), "damage_fee_cents": "800", "returned_at": "2027-01-02T12:00:00Z"},
     )
     assert returned["damage_fee_cents"] == 800
     after = store.get("skate_pairs", int(pair["id"]))
     assert after["status"] == "maintenance"
     assert after["condition"] == "damaged"
     with pytest.raises(ConflictError, match="already returned"):
-        rentals.return_pair(ctx_factory("operator"), {"id": str(rental["id"])})
+        rentals.return_pair(
+            ctx_factory("operator"),
+            {"id": str(rental["id"]), "returned_at": "2027-01-02T12:30:00Z"},
+        )
 
 
 def test_recommend_lists_available_pairs(ctx_factory: Callable[[str], Context]) -> None:
@@ -120,4 +139,11 @@ def test_retire_is_final(ctx_factory: Callable[[str], Context]) -> None:
     retired = rentals.retire_pair(ctx_factory("manager"), {"id": str(pair["id"])})
     assert retired["status"] == "retired"
     with pytest.raises(ConflictError, match="not available"):
-        rentals.rent(ctx_factory("operator"), {"pair_id": str(pair["id"]), "customer_name": "Sam"})
+        rentals.rent(
+            ctx_factory("operator"),
+            {
+                "pair_id": str(pair["id"]),
+                "customer_name": "Sam",
+                "rented_at": "2027-01-02T10:00:00Z",
+            },
+        )
