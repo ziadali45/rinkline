@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import timedelta
 
 import pytest
 
 from rinkline import sessions
 from rinkline.commands import Context
-from rinkline.dates import format_ts, utcnow
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
 
@@ -107,23 +105,36 @@ def test_refund_only_before_start(
     future = add(
         ctx_factory,
         sheet,
-        starts_at=format_ts(utcnow() + timedelta(days=1)),
-        ends_at=format_ts(utcnow() + timedelta(days=1, hours=2)),
+        starts_at="2027-01-02T18:00:00Z",
+        ends_at="2027-01-02T20:00:00Z",
     )
     admission = sessions.admit(
         ctx_factory("operator"),
         {"session_id": str(future["id"]), "skater_name": "Sam"},
     )
-    refunded = sessions.refund(ctx_factory("manager"), {"id": str(admission["id"])})
+    # The refund is judged at the operator's explicit --at, never
+    # the wall clock: the same admission refuses once --at reaches
+    # the start, and a missing --at refuses outright.
+    with pytest.raises(ValidationError, match="--at is required"):
+        sessions.refund(ctx_factory("manager"), {"id": str(admission["id"])})
+    refunded = sessions.refund(
+        ctx_factory("manager"), {"id": str(admission["id"]), "at": "2027-01-02T17:59:00Z"}
+    )
     assert refunded["status"] == "refunded"
 
-    past_start = format_ts(utcnow() - timedelta(hours=1))
-    past_end = format_ts(utcnow() + timedelta(hours=1))
-    live = add(ctx_factory, sheet, starts_at=past_start, ends_at=past_end, title="Already running")
+    live = add(
+        ctx_factory,
+        sheet,
+        starts_at="2027-01-03T18:00:00Z",
+        ends_at="2027-01-03T20:00:00Z",
+        title="Already running",
+    )
     live_admission = sessions.admit(
         ctx_factory("operator"),
         {"session_id": str(live["id"]), "skater_name": "Jo"},
     )
     with pytest.raises(ConflictError, match="after the session has started"):
-        sessions.refund(ctx_factory("manager"), {"id": str(live_admission["id"])})
+        sessions.refund(
+            ctx_factory("manager"), {"id": str(live_admission["id"]), "at": "2027-01-03T18:00:00Z"}
+        )
     assert store.get("admissions", int(live_admission["id"]))["status"] == "admitted"
