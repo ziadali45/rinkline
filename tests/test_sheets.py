@@ -39,12 +39,13 @@ def test_resurface_happy_path_updates_sheet(
             "thickness_before_mm": "34",
             "thickness_after_mm": "35.5",
             "water_litres": "500",
+            "at": "2027-01-02T06:00:00Z",
         },
     )
     assert log["operator"] == "operator-one"
     after = store.get("ice_sheets", int(sheet["id"]))
     assert after["current_thickness_mm"] == 35.5
-    assert after["last_resurfaced_at"] is not None
+    assert after["last_resurfaced_at"] == "2027-01-02T06:00:00Z"
 
 
 def test_shave_limit_is_three_mm(ctx_factory: Callable[[str], Context], sheet: Record) -> None:
@@ -70,6 +71,7 @@ def test_thin_ice_demands_full_flood(ctx_factory: Callable[[str], Context], shee
                 "thickness_before_mm": "23",
                 "thickness_after_mm": "26",
                 "water_litres": "200",
+                "at": "2027-01-02T06:00:00Z",
             },
         )
     log = sheets.resurface(
@@ -79,6 +81,7 @@ def test_thin_ice_demands_full_flood(ctx_factory: Callable[[str], Context], shee
             "thickness_before_mm": "23",
             "thickness_after_mm": "26",
             "water_litres": "630",
+            "at": "2027-01-02T07:00:00Z",
         },
     )
     assert log["thickness_after_mm"] == 26.0
