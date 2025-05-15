@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from rinkline.auth import Actor, hash_token
-from rinkline.cli import SPECS
+from rinkline.cli_registry import SPECS
 from rinkline.commands import Context
 from rinkline.dates import now_text
 from rinkline.db import connect

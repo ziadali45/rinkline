@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from rinkline.auth import PERMISSION_MAP
-from rinkline.cli import COMMANDS
+from rinkline.cli_registry import COMMANDS
 
 TARGET = Path(__file__).resolve().parent.parent / "docs" / "command-reference.md"
 
