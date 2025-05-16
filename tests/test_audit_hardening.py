@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from rinkline import cli, observability
+from rinkline import cli, cli_registry, observability
 from rinkline.auth import require_permission
 from rinkline.commands import Args, Context
 from rinkline.errors import (
@@ -91,9 +91,9 @@ def test_unexpected_exception_is_audited_as_internal(
     def explode(_ctx: Context, _args: Args) -> None:
         raise RuntimeError("boom with a secret-looking value")
 
-    command = cli.COMMANDS["system health"]
+    command = cli_registry.COMMANDS["system health"]
     monkeypatch.setitem(
-        cli.COMMANDS,
+        cli_registry.COMMANDS,
         "system health",
         type(command)(command.name, command.summary, explode, command.options),
     )
