@@ -21,7 +21,8 @@ from rinkline.auth import (
     require_permission,
     verify_token,
 )
-from rinkline.cli import COMMANDS, main, parse_argv, run
+from rinkline.cli import main, parse_argv, run
+from rinkline.cli_registry import COMMANDS
 from rinkline.dates import normalise_ts, parse_ts
 from rinkline.db import MIGRATIONS, connect, schema_version
 from rinkline.errors import (
@@ -57,12 +58,14 @@ def test_altered_migration_history_is_refused(db_path: Path) -> None:
 
 def test_unknown_future_migration_is_refused(db_path: Path) -> None:
     conn = connect(db_path)
+    future = MIGRATIONS[-1].version + 1000
     conn.execute(
-        "INSERT INTO schema_migrations VALUES (99, 'from_the_future', 'x', '2026-01-01T00:00:00Z')"
+        "INSERT INTO schema_migrations VALUES (?, 'from_the_future', 'x', '2026-01-01T00:00:00Z')",
+        (future,),
     )
     conn.commit()
     conn.close()
-    with pytest.raises(MigrationError, match="unknown migration 99"):
+    with pytest.raises(MigrationError, match=f"unknown migration {future}"):
         connect(db_path)
 
 
@@ -161,6 +164,8 @@ def test_cli_bootstrap_then_permission_enforced(
 def test_cli_token_on_argv_is_refused() -> None:
     with pytest.raises(ValidationError, match="RINKLINE_TOKEN"):
         parse_argv(["system", "health", "--token", "secret-token-123"])
+    with pytest.raises(ValidationError, match="RINKLINE_NEW_TOKEN"):
+        parse_argv(["actors", "add", "--name", "ada", "--new-token", "secret-token-123"])
 
 
 def test_cli_unknown_command_and_bad_usage() -> None:
