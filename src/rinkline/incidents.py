@@ -29,276 +29,58 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
-from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, email, flag, ref, spec, stamp, status, text
-from rinkline.store_spec import creating
-
-CATEGORIES = ("fall", "collision", "medical", "equipment", "other")
-FOLLOW_UP_SEVERITY = 4
-ESCALATION_SEVERITY = 3
-ACTION_PRIORITIES = ("low", "normal", "high", "critical")
-ACTION_DUE_DAYS = {"critical": 2, "high": 7, "normal": 30, "low": 90}
-MIN_STATEMENT_CHARS = 20
-MIN_EVIDENCE_CHARS = 10
-
-
-def action_due_limit(priority: str, opened_at: str) -> str:
-    """Latest honest due date for an action priority, exact days."""
-    try:
-        days = ACTION_DUE_DAYS[priority]
-    except KeyError:
-        raise ValidationError(f"unknown action priority {priority!r}") from None
-    return format_ts(parse_ts(opened_at, "opened_at") + timedelta(days=days))
-
-
-def severity_band(severity: int) -> str:
-    """Reporting band for a severity: minor, serious, or major."""
-    if not 1 <= severity <= 5:
-        raise ValidationError(f"severity must be 1-5: {severity}")
-    if severity >= FOLLOW_UP_SEVERITY:
-        return "major"
-    return "serious" if severity == ESCALATION_SEVERITY else "minor"
-
-
-def _validate_report(store: Store, values: Record) -> None:
-    if values.get("sheet_id") is not None:
-        store.get("ice_sheets", int(values["sheet_id"]))  # must exist
-    if int(values["severity"]) >= FOLLOW_UP_SEVERITY:
-        values["follow_up_required"] = 1
-    if len(str(values["description"]).strip()) < 10:
-        raise ValidationError("description needs at least 10 characters of detail")
-
-
-def _validate_witness(store: Store, values: Record) -> None:
-    incident = store.get("safety_incidents", int(values["incident_id"]))
-    if creating(values) and incident["status"] == "resolved":
-        raise ConflictError(f"incident #{incident['id']} is resolved; statements are closed")
-    if str(values["witness_name"]).strip().lower() == str(incident["reported_by"]).lower():
-        raise ValidationError("the reporter cannot witness their own report")
-    if len(str(values["statement"]).strip()) < MIN_STATEMENT_CHARS:
-        raise ValidationError(f"statement needs at least {MIN_STATEMENT_CHARS} characters")
-    for other in store.list("incident_witnesses", where={"incident_id": incident["id"]}):
-        same = str(other["witness_name"]).lower() == str(values["witness_name"]).lower()
-        if same and other["status"] != "withdrawn" and other["id"] != values.get("id"):
-            raise ConflictError(f"{values['witness_name']!r} already gave a statement")
-
-
-def _validate_action(store: Store, values: Record) -> None:
-    incident = store.get("safety_incidents", int(values["incident_id"]))
-    if creating(values) and incident["status"] == "resolved":
-        raise ConflictError(f"incident #{incident['id']} is resolved; actions are closed")
-    if len(str(values["title"]).strip()) < 8:
-        raise ValidationError("action title needs at least 8 characters")
-
-
-INCIDENT_SPEC = spec(
-    "safety_incidents",
-    sheet_id=ref(required=False),
-    category=text(choices=CATEGORIES),
-    severity=count(minimum=1, maximum=5),
-    description=text(max_length=1000),
-    reported_by=text(),
-    status=status("reported", ("reported", "triaged", "escalated", "resolved")),
-    follow_up_required=flag(),
-    triaged_by=text(required=False),
-    resolution_note=text(max_length=1000, required=False, default=""),
-    transitions={
-        "reported": ("triaged", "escalated"),
-        "triaged": ("escalated", "resolved"),
-        "escalated": ("resolved",),
-    },
-    before_create=_validate_report,
+from rinkline.incidents_services import (
+    ACTION_DUE_DAYS,
+    ACTION_PRIORITIES,
+    ACTION_SPEC,
+    CATEGORIES,
+    ESCALATION_SEVERITY,
+    FOLLOW_UP_SEVERITY,
+    INCIDENT_SPEC,
+    MIN_EVIDENCE_CHARS,
+    MIN_STATEMENT_CHARS,
+    SPECS,
+    WITNESS_SPEC,
+    action_due_limit,
+    complete_action,
+    escalate_incident,
+    incident_summary,
+    open_action,
+    overdue_actions,
+    resolve_incident,
+    severity_band,
+    take_statement,
+    unverified_actions,
+    verify_action,
 )
+from rinkline.store import Record
 
-WITNESS_SPEC = spec(
-    "incident_witnesses",
-    incident_id=ref(),
-    witness_name=text(),
-    contact_email=email(required=False),
-    statement=text(max_length=1000),
-    taken_at=stamp(),
-    taken_by=text(),
-    status=status("recorded", ("recorded", "verified", "withdrawn")),
-    transitions={"recorded": ("verified", "withdrawn")},
-    validate=_validate_witness,
+__all__ = (
+    "ACTION_DUE_DAYS",
+    "ACTION_PRIORITIES",
+    "ACTION_SPEC",
+    "CATEGORIES",
+    "COMMANDS",
+    "ESCALATION_SEVERITY",
+    "FOLLOW_UP_SEVERITY",
+    "INCIDENT_SPEC",
+    "MIN_EVIDENCE_CHARS",
+    "MIN_STATEMENT_CHARS",
+    "SPECS",
+    "WITNESS_SPEC",
+    "action_due_limit",
+    "complete_action",
+    "escalate_incident",
+    "incident_summary",
+    "open_action",
+    "overdue_actions",
+    "resolve_incident",
+    "severity_band",
+    "take_statement",
+    "unverified_actions",
+    "verify_action",
 )
-
-ACTION_SPEC = spec(
-    "incident_actions",
-    incident_id=ref(),
-    title=text(max_length=160),
-    owner_name=text(),
-    due_at=stamp(),
-    priority=text(choices=ACTION_PRIORITIES, default="normal"),
-    status=status("open", ("open", "done", "verified", "cancelled")),
-    completed_at=stamp(required=False),
-    verified_by=text(required=False),
-    evidence=text(max_length=500, required=False, default=""),
-    transitions={"open": ("done", "cancelled"), "done": ("verified", "open")},
-    validate=_validate_action,
-)
-
-SPECS = {s.table: s for s in (INCIDENT_SPEC, WITNESS_SPEC, ACTION_SPEC)}
-
-
-# -- service layer ---------------------------------------------------
-def unverified_actions(store: Store, incident_id: int) -> list[Record]:
-    """Corrective actions still open or unverified for an incident."""
-    return [
-        row
-        for row in store.list("incident_actions", where={"incident_id": incident_id})
-        if row["status"] in ("open", "done")
-    ]
-
-
-def escalate_incident(store: Store, incident_id: int) -> Record:
-    """Escalate a severity 3+ incident; minor ones stay at triage."""
-    incident = store.get("safety_incidents", incident_id)
-    if int(incident["severity"]) < ESCALATION_SEVERITY:
-        raise ConflictError(
-            f"severity {incident['severity']} incidents are handled at triage, not escalated"
-        )
-    return store.transition("safety_incidents", incident_id, "escalated")
-
-
-def resolve_incident(store: Store, incident_id: int, resolution_note: str) -> Record:
-    """Resolve with a note; major incidents need actions verified."""
-    note = resolution_note.strip()
-    if len(note) < 10:
-        raise ValidationError("resolution_note needs at least 10 characters")
-    incident = store.get("safety_incidents", incident_id)
-    if int(incident["severity"]) >= FOLLOW_UP_SEVERITY:
-        pending = unverified_actions(store, incident_id)
-        if pending:
-            raise ConflictError(
-                f"incident #{incident_id} has {len(pending)} unverified corrective "
-                "action(s); verify them before resolving"
-            )
-    return store.transition("safety_incidents", incident_id, "resolved", {"resolution_note": note})
-
-
-def take_statement(
-    store: Store,
-    incident_id: int,
-    witness_name: str,
-    statement: str,
-    taken_at: str,
-    taken_by: str,
-    contact_email: str = "",
-) -> Record:
-    """Record a witness statement, taker stamped by the caller."""
-    parse_ts(taken_at, "taken_at")
-    values: Record = {
-        "incident_id": incident_id,
-        "witness_name": witness_name,
-        "statement": statement,
-        "taken_at": taken_at,
-        "taken_by": taken_by,
-    }
-    if contact_email:
-        values["contact_email"] = contact_email
-    return store.create("incident_witnesses", values)
-
-
-def open_action(
-    store: Store,
-    incident_id: int,
-    title: str,
-    owner_name: str,
-    due_at: str,
-    priority: str,
-    opened_at: str,
-) -> Record:
-    """Open a corrective action inside its priority due window."""
-    opened = parse_ts(opened_at, "opened_at")
-    due = parse_ts(due_at, "due_at")
-    if due <= opened:
-        raise ValidationError("due_at must be after the action is opened")
-    limit = action_due_limit(priority, opened_at)
-    if due > parse_ts(limit):
-        raise ValidationError(f"{priority} actions are due within {limit}")
-    return store.create(
-        "incident_actions",
-        {
-            "incident_id": incident_id,
-            "title": title,
-            "owner_name": owner_name,
-            "due_at": due_at,
-            "priority": priority,
-        },
-    )
-
-
-def complete_action(store: Store, action_id: int, at: str, evidence: str) -> Record:
-    """Complete an action with evidence at an explicit date."""
-    parse_ts(at, "at")
-    if len(evidence.strip()) < MIN_EVIDENCE_CHARS:
-        raise ValidationError(f"evidence needs at least {MIN_EVIDENCE_CHARS} characters")
-    action = store.get("incident_actions", action_id)
-    if action["status"] != "open":
-        raise ConflictError(f"action #{action_id} is {action['status']}")
-    return store.transition(
-        "incident_actions", action_id, "done", {"completed_at": at, "evidence": evidence.strip()}
-    )
-
-
-def verify_action(store: Store, action_id: int, verifier: str, at: str) -> Record:
-    """Verify a completed action; never by its own owner."""
-    parse_ts(at, "at")
-    action = store.get("incident_actions", action_id)
-    if action["status"] != "done":
-        raise ConflictError(f"action #{action_id} is {action['status']}, not done")
-    if verifier.strip().lower() == str(action["owner_name"]).lower():
-        raise ValidationError("the action owner cannot verify their own work")
-    return store.transition("incident_actions", action_id, "verified", {"verified_by": verifier})
-
-
-def overdue_actions(store: Store, at: datetime) -> list[Record]:
-    """Open actions past due at an explicit date, earliest first."""
-    rows = [
-        row
-        for row in store.list("incident_actions", where={"status": "open"}, order="due_at")
-        if parse_ts(str(row["due_at"])) < at
-    ]
-    for row in rows:
-        row["days_overdue"] = (at - parse_ts(str(row["due_at"]))).days
-    return rows
-
-
-def incident_summary(store: Store, start: datetime, end: datetime, at: datetime) -> Record:
-    """Incidents and actions over a window, overdue named at a date.
-
-    Every number is a bound-parameter SQL aggregate: the window
-    rows and the whole actions table are no longer loaded to be
-    counted in Python. Bands derive from the grouped severity
-    counts through the same thresholds ``severity_band`` applies.
-    """
-    window = ("created_at", start, end)
-    by_severity = store.group_counts("safety_incidents", "severity", window=window)
-    bands = {"minor": 0, "serious": 0, "major": 0}
-    for severity, n in by_severity.items():
-        bands[severity_band(int(severity))] += n
-    return {
-        "incidents": store.count_between("safety_incidents", "created_at", start, end),
-        "by_category": store.group_counts(
-            "safety_incidents", "category", window=window, choices=CATEGORIES
-        ),
-        "by_band": bands,
-        "follow_up_required": store.sum_between(
-            "safety_incidents", "follow_up_required", "created_at", start, end
-        ),
-        "resolved": store.count_between(
-            "safety_incidents", "created_at", start, end, {"status": "resolved"}
-        ),
-        "actions_open": store.count("incident_actions", {"status": "open"}),
-        "actions_verified": store.count("incident_actions", {"status": "verified"}),
-        "actions_overdue": len(overdue_actions(store, at)),
-        "witness_statements": store.count("incident_witnesses"),
-    }
 
 
 # -- CLI layer -------------------------------------------------------
