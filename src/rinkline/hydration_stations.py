@@ -64,7 +64,7 @@ STATION_SPEC = spec(
     transitions={
         "in_service": ("filter_due", "out_of_service", "retired"),
         "filter_due": ("in_service", "out_of_service", "retired"),
-        "out_of_service": ("in_service", "retired"),
+        "out_of_service": ("in_service", "filter_due", "retired"),
     },
 )
 
@@ -113,18 +113,23 @@ def register_station(
     )
 
 
+def _live_station(store: Store, station_id: int) -> Record:
+    """Fetch a station that is not retired, or refuse."""
+    return store.get_in(
+        "hydration_stations",
+        station_id,
+        ("in_service", "filter_due", "out_of_service"),
+        "hydration station",
+    )
+
+
 def record_reading(
     store: Store, station_id: int, read_at: str, meter_litres: int, operator_name: str
 ) -> Record:
     """Record a meter reading; throughput may mark filter-due."""
     parse_ts(read_at, "read_at")
     with store.transaction():
-        station = store.get_in(
-            "hydration_stations",
-            station_id,
-            ("in_service", "filter_due", "out_of_service"),
-            "hydration station",
-        )
+        station = _live_station(store, station_id)
         if meter_litres < int(station["meter_litres"]):
             raise ConflictError(
                 f"meter reading {meter_litres} is under the recorded "
@@ -167,12 +172,7 @@ def flush_station(
     parse_ts(flushed_at, "flushed_at")
     passed = flush_passes(minutes, outlet_tenths_c)
     with store.transaction():
-        station = store.get_in(
-            "hydration_stations",
-            station_id,
-            ("in_service", "filter_due", "out_of_service"),
-            "hydration station",
-        )
+        station = _live_station(store, station_id)
         entry = store.add(
             "hydration_flushes",
             station_id=station_id,
@@ -209,12 +209,7 @@ def change_filter(
     """Change the cartridge; throughput resets to zero litres."""
     parse_ts(changed_at, "changed_at")
     with store.transaction():
-        station = store.get_in(
-            "hydration_stations",
-            station_id,
-            ("in_service", "filter_due", "out_of_service"),
-            "hydration station",
-        )
+        station = _live_station(store, station_id)
         entry = store.add(
             "hydration_filter_changes",
             station_id=station_id,
