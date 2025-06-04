@@ -221,6 +221,14 @@ _SLICE_NAMES = (
     "radios",
     "lone_working",
     "hydration_stations",
+    # Growth: auctions, pricing, wifi, rainwater, photos, assets.
+    "ice_auction",
+    "dynamic_pricing",
+    "guest_wifi",
+    "rainwater",
+    "team_photos",
+    "asset_register",
+    "equipment_lease",
 )
 
 
