@@ -100,6 +100,26 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline asbestos materials` | manager | `--status`, `--condition`, `--limit` | The register (manager). |
 | `rinkline asbestos remove` | manager | `--material-id`, `--removed-at`, `--contractor-ref`, `--waste-note-ref`, `--cost-cents` | Licensed removal (manager). |
 | `rinkline asbestos summary` | manager | `--from`, `--to` | Board counts (manager). |
+| `rinkline assets catalogue` | viewer | — | Asset categories and methods. |
+| `rinkline assets dispose` | manager | `--asset-id`, `--disposed-at`, `--disposal-cents` | Dispose an asset (manager). |
+| `rinkline assets impair` | manager | `--asset-id`, `--impaired-at`, `--amount-cents`, `--reason` | Impair an asset (manager). |
+| `rinkline assets position` | manager | `--asset-id`, `--at` | One asset's book position (manager). |
+| `rinkline assets register` | manager | `--code`, `--name`, `--category`, `--purchased-at`, `--cost-cents`, `--salvage-cents`, `--life-months`, `--method` | Register a fixed asset (manager). |
+| `rinkline assets register-list` | manager | `--category`, `--status`, `--limit` | Fixed asset register (manager). |
+| `rinkline assets summary` | manager | `--from`, `--to` | Asset summary (manager). |
+| `rinkline assets value` | manager | `--asset-id`, `--valued-at` | Value an asset (manager). |
+| `rinkline assets write-off` | manager | `--asset-id`, `--at` | Write off an asset (manager). |
+| `rinkline auction bids` | manager | `--status`, `--lot-id`, `--limit` | Bids on a lot (manager). |
+| `rinkline auction cancel-lot` | manager | `--lot-id` | Cancel a lot with no bids (manager). |
+| `rinkline auction catalogue` | viewer | — | Auction increment and deposit rules. |
+| `rinkline auction close-lot` | manager | `--lot-id`, `--at` | Close bidding on a lot (manager). |
+| `rinkline auction create-lot` | manager | `--sheet-label`, `--slot-starts-at`, `--slot-ends-at`, `--opens-at`, `--closes-at`, `--reserve-cents`, `--increment-cents` | Open an ice-time lot (manager). |
+| `rinkline auction lots` | viewer | `--status`, `--limit` | Auction lots. |
+| `rinkline auction place-bid` | operator | `--lot-id`, `--bidder-name`, `--bidder-email`, `--amount-cents`, `--placed-at` | Place a bid on an open lot. |
+| `rinkline auction position` | viewer | `--lot-id` | One lot's bidding position. |
+| `rinkline auction relist-lot` | manager | `--lot-id`, `--opens-at`, `--closes-at` | Relist an unsold lot (manager). |
+| `rinkline auction settle` | manager | `--lot-id`, `--paid-cents`, `--paid-at`, `--method` | Record a winner payment (manager). |
+| `rinkline auction summary` | manager | `--from`, `--to` | Auction summary (manager). |
 | `rinkline backups catalogue` | viewer | — | Backup kinds and media. |
 | `rinkline backups drill` | admin | `--backup-id`, `--drilled-at`, `--rows-recovered`, `--minutes`, `--operator-name` | Run a restore drill (admin). |
 | `rinkline backups position` | admin | — | Verified and untested backups (admin). |
@@ -802,6 +822,15 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline leagues list` | viewer | `--division`, `--status`, `--limit` | List leagues. |
 | `rinkline leagues playoffs` | viewer | `--league-id` | Seed semifinals from the final table. |
 | `rinkline leagues standings` | viewer | `--league-id` | Computed league table with form. |
+| `rinkline leases add-item` | manager | `--code`, `--name`, `--category`, `--monthly-cents`, `--deposit-cents` | Add a lease item (manager). |
+| `rinkline leases catalogue` | viewer | — | Lease categories and conditions. |
+| `rinkline leases create` | operator | `--item-id`, `--club-name`, `--contact-email`, `--starts-at`, `--ends-at` | Lease an item to a club. |
+| `rinkline leases items` | viewer | `--category`, `--status`, `--limit` | Leasable equipment. |
+| `rinkline leases list` | manager | `--status`, `--limit` | Equipment leases (manager). |
+| `rinkline leases pay` | operator | `--lease-id`, `--paid-at`, `--amount-cents` | Pay a lease. |
+| `rinkline leases position` | manager | `--lease-id` | One lease's position (manager). |
+| `rinkline leases return` | operator | `--lease-id`, `--returned-at`, `--condition`, `--damage-cents` | Return a leased item. |
+| `rinkline leases summary` | manager | `--from`, `--to` | Lease summary (manager). |
 | `rinkline lessons add` | manager | `--coach-id`, `--sheet-id`, `--title`, `--level`, `--starts-at`, `--ends-at`, `--capacity` | Schedule a group lesson. |
 | `rinkline lessons assess` | operator | `--id`, `--assessment-score` | Assess an enrolment; promotion rule applies. |
 | `rinkline lessons badge-award` | manager | `--student-name`, `--level`, `--skill`, `--awarded-at`, `--coach-id`, `--score` | Award a skill badge. |
@@ -1173,6 +1202,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline pests summary` | manager | `--from`, `--to` | Pest summary (manager). |
 | `rinkline pests treat` | manager | `--visit-id`, `--treated-at`, `--method`, `--justification`, `--cost-cents` | Record a treatment (manager). |
 | `rinkline pests visit` | operator | `--visited-at`, `--technician`, `--stations-checked`, `--stations-with-take`, `--take-grams`, `--station-codes` | Record a technician visit. |
+| `rinkline photos book-slot` | operator | `--day-id`, `--squad-label`, `--starts-at`, `--players` | Book a squad slot. |
+| `rinkline photos catalogue` | viewer | — | Package prices and slot limits. |
+| `rinkline photos complete-day` | manager | `--id`, `--at` | Complete a photo day (manager). |
+| `rinkline photos consent` | manager | `--slot-id`, `--player-name`, `--guardian-name`, `--granted`, `--recorded-at` | Record a player consent (manager). |
+| `rinkline photos days` | viewer | `--status`, `--limit` | Photo days. |
+| `rinkline photos deliver` | operator | `--id` | Deliver a paid order. |
+| `rinkline photos mark-done` | operator | `--id` | Mark a slot done. |
+| `rinkline photos mark-shot` | operator | `--slot-id` | Mark a slot shot. |
+| `rinkline photos order` | operator | `--slot-id`, `--customer-name`, `--customer-email`, `--package`, `--ordered-at` | Order a photo package. |
+| `rinkline photos orders` | manager | `--status`, `--package`, `--limit` | Photo orders (manager). |
+| `rinkline photos pay` | operator | `--order-id`, `--paid-cents` | Pay a photo order. |
+| `rinkline photos position` | operator | `--slot-id` | One slot's consent position. |
+| `rinkline photos retake` | operator | `--id` | Flag a slot for retake. |
+| `rinkline photos schedule-day` | manager | `--team-name`, `--photographer-name`, `--scheduled-at`, `--slot-minutes` | Schedule a photo day (manager). |
+| `rinkline photos slots` | viewer | `--status`, `--day-id`, `--limit` | Photo slots. |
+| `rinkline photos summary` | manager | `--from`, `--to` | Photo summary (manager). |
 | `rinkline physio book` | manager | `--practitioner-id`, `--patient-name`, `--kind`, `--starts-at`, `--ends-at`, `--consent-recorded`, `--fee-cents` | Book a treatment (manager). |
 | `rinkline physio bookings` | manager | `--status`, `--kind`, `--limit` | Booking register (manager). |
 | `rinkline physio cancel` | manager | `--id`, `--at` | Cancel a booking (manager). |
@@ -1222,6 +1267,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline pressbox games` | manager | `--status`, `--limit` | Press games (manager). |
 | `rinkline pressbox no-shows` | manager | `--game-id`, `--at` | Mark no-shows at puck drop (manager). |
 | `rinkline pressbox summary` | manager | `--from`, `--to` | Press box summary (manager). |
+| `rinkline pricing add-rule` | manager | `--name`, `--session-kind`, `--base-cents`, `--cap-cents`, `--peak-multiplier-bps`, `--occupancy-threshold-bps`, `--occupancy-uplift-bps`, `--early-bird-discount-bps`, `--early-bird-days`, `--floor-cents` | Add a pricing rule (manager). |
+| `rinkline pricing catalogue` | viewer | — | Session kinds and peak hours. |
+| `rinkline pricing expire-locks` | operator | `--at` | Expire lapsed price locks. |
+| `rinkline pricing lock` | operator | `--rule-id`, `--customer-name`, `--customer-email`, `--session-at`, `--locked-at`, `--occupancy-bps` | Lock a quoted price for a customer. |
+| `rinkline pricing locks` | manager | `--status`, `--limit` | Price locks (manager). |
+| `rinkline pricing quote` | operator | `--rule-id`, `--session-at`, `--quoted-at`, `--occupancy-bps` | Quote a session price. |
+| `rinkline pricing redeem` | operator | `--lock-id`, `--at` | Redeem a price lock. |
+| `rinkline pricing retire-rule` | manager | `--id`, `--at` | Retire a pricing rule (manager). |
+| `rinkline pricing rules` | viewer | `--session-kind`, `--status`, `--limit` | Pricing rules. |
+| `rinkline pricing summary` | manager | `--from`, `--to` | Pricing summary (manager). |
 | `rinkline proshop add` | manager | `--sku`, `--name`, `--category`, `--size-label`, `--price-cents`, `--cost-cents`, `--stock`, `--reorder-level`, `--warranty-months` | Add a retail item (manager). |
 | `rinkline proshop list` | viewer | `--category`, `--status` | List items; cost hidden below manager. |
 | `rinkline proshop low-stock` | operator | — | Items at or under reorder level. |
@@ -1254,6 +1309,15 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline radios return` | operator | `--id`, `--returned-at` | Take a handset back. |
 | `rinkline radios summary` | manager | `--from`, `--to` | Radio summary (manager). |
 | `rinkline radios swap-battery` | operator | `--handset-id`, `--swapped-at`, `--new-cycles`, `--operator-name` | Swap a battery pack. |
+| `rinkline rainwater catalogue` | viewer | — | Draw purposes and filter rules. |
+| `rinkline rainwater draw` | operator | `--tank-id`, `--drawn-at`, `--litres`, `--purpose` | Draw stored rainwater. |
+| `rinkline rainwater filter-change` | manager | `--tank-id`, `--changed-at`, `--cost-cents` | Change a tank filter (manager). |
+| `rinkline rainwater position` | viewer | `--tank-id` | One tank's level. |
+| `rinkline rainwater rainfall` | operator | `--tank-id`, `--read-at`, `--rainfall-tenths-mm` | Record a rainfall event. |
+| `rinkline rainwater register` | manager | `--code`, `--capacity-litres`, `--roof-area-m2`, `--runoff-bps` | Register a tank (manager). |
+| `rinkline rainwater retire` | manager | `--id`, `--at` | Retire a tank (manager). |
+| `rinkline rainwater summary` | manager | `--from`, `--to` | Rainwater summary (manager). |
+| `rinkline rainwater tanks` | viewer | `--status`, `--limit` | Rainwater tanks. |
 | `rinkline recovery add` | manager | `--code`, `--kind`, `--capacity` | Add a facility (manager). |
 | `rinkline recovery book` | operator | `--facility-id`, `--member-name`, `--starts-at`, `--minutes`, `--temp-tenths-c` | Book a recovery session. |
 | `rinkline recovery catalogue` | viewer | — | Facilities, dose bands, caps. |
@@ -1825,6 +1889,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline weather sensor-add` | manager | `--code`, `--kind`, `--location`, `--calibrated-at` | Add a sensor (manager). |
 | `rinkline weather sensors` | viewer | `--status`, `--limit` | List sensors. |
 | `rinkline weather summary` | manager | `--from`, `--to` | Climate summary (manager). |
+| `rinkline wifi catalogue` | viewer | — | Wifi tiers and limits. |
+| `rinkline wifi end-session` | operator | `--session-id`, `--ended-at` | End a device session. |
+| `rinkline wifi extend` | manager | `--voucher-id`, `--expires-at` | Extend a voucher (manager). |
+| `rinkline wifi issue` | operator | `--code`, `--tier`, `--issued-at`, `--expires-at` | Issue a wifi voucher. |
+| `rinkline wifi position` | manager | `--voucher-id` | One voucher's balance (manager). |
+| `rinkline wifi report-abuse` | operator | `--voucher-id`, `--kind`, `--reported-at`, `--detail` | Report voucher abuse. |
+| `rinkline wifi revoke` | manager | `--voucher-id` | Revoke a voucher (manager). |
+| `rinkline wifi start-session` | operator | `--voucher-id`, `--device-label`, `--started-at` | Start a device session. |
+| `rinkline wifi summary` | manager | `--from`, `--to` | Wifi summary (manager). |
+| `rinkline wifi vouchers` | manager | `--tier`, `--status`, `--limit` | Wifi vouchers (manager). |
 | `rinkline wristbands buy` | manager | `--stock-id`, `--bought-at`, `--bands`, `--cost-cents`, `--supplier` | Buy wristbands (manager). |
 | `rinkline wristbands catalogue` | viewer | — | Band colours, kinds, and spoil reasons. |
 | `rinkline wristbands discontinue` | manager | `--id`, `--at` | Discontinue a stock line (manager). |
