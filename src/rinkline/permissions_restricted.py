@@ -253,6 +253,13 @@ MANAGER_GROUPS: dict[str, str] = {
     "radios": "issues license lost register summary",
     "lonework": "acknowledge close escalate overdue plan shifts summary",
     "hydration": "filter-change register retire summary",
+    "auction": "bids cancel-lot close-lot create-lot relist-lot settle summary",
+    "pricing": "add-rule locks retire-rule summary",
+    "wifi": "extend position revoke summary vouchers",
+    "rainwater": "filter-change register retire summary",
+    "photos": "complete-day consent orders schedule-day summary",
+    "assets": "dispose impair position register register-list summary value write-off",
+    "leases": "add-item list position summary",
 }
 
 

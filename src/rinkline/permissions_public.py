@@ -174,6 +174,13 @@ VIEWER_GROUPS: dict[str, str] = {
     "radios": "catalogue channels handsets",
     "lonework": "catalogue",
     "hydration": "catalogue position stations",
+    "auction": "catalogue lots position",
+    "pricing": "catalogue rules",
+    "wifi": "catalogue",
+    "rainwater": "catalogue position tanks",
+    "photos": "catalogue days slots",
+    "assets": "catalogue",
+    "leases": "catalogue items",
 }
 
 
@@ -339,4 +346,10 @@ OPERATOR_GROUPS: dict[str, str] = {
     "radios": "issue return swap-battery",
     "lonework": "checkin start",
     "hydration": "flush reading",
+    "auction": "place-bid",
+    "pricing": "expire-locks lock quote redeem",
+    "wifi": "end-session issue report-abuse start-session",
+    "rainwater": "draw rainfall",
+    "photos": "book-slot deliver mark-done mark-shot order pay position retake",
+    "leases": "create pay return",
 }
