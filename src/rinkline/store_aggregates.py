@@ -24,6 +24,20 @@ if TYPE_CHECKING:
     pass
 
 
+def _group_key(value: Any) -> str:
+    """Canonical group label: integral REALs read back as ``30``, not ``30.0``.
+
+    SQLite returns a REAL column's whole values as floats, so a
+    thickness of 30 grouped as ``"30.0"`` while the same value
+    counted in Python grouped as ``"30"``. Normalising here keeps
+    SQL grouping and Python grouping spelling one value one way;
+    genuinely fractional values keep their exact float spelling.
+    """
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
 class AggregateQueries:
     """Bound-parameter aggregates mixed into :class:`rinkline.store.Store`."""
 
@@ -131,7 +145,7 @@ class AggregateQueries:
         sql += f" GROUP BY {_q(field)}"
         counts = dict.fromkeys(choices, 0)
         for row in self.conn.execute(sql, params):
-            counts[str(row["grp"])] = int(row["n"])
+            counts[_group_key(row["grp"])] = int(row["n"])
         return counts
 
     def list_lower(
