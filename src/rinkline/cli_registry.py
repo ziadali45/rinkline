@@ -229,6 +229,13 @@ _SLICE_NAMES = (
     "team_photos",
     "asset_register",
     "equipment_lease",
+    # Expansion: skateathon, film hire, polling, resale, snow, seeding.
+    "charity_skateathon",
+    "film_location",
+    "polling_station",
+    "ticket_resale",
+    "snow_clearance",
+    "tournament_seeding",
 )
 
 
