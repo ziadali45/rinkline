@@ -181,6 +181,12 @@ VIEWER_GROUPS: dict[str, str] = {
     "photos": "catalogue days slots",
     "assets": "catalogue",
     "leases": "catalogue items",
+    "skateathon": "catalogue events",
+    "filmhire": "catalogue shoots",
+    "polling": "catalogue position stations",
+    "resale": "board catalogue",
+    "snow": "catalogue",
+    "seeding": "catalogue entrants pools",
 }
 
 
@@ -352,4 +358,9 @@ OPERATOR_GROUPS: dict[str, str] = {
     "rainwater": "draw rainfall",
     "photos": "book-slot deliver mark-done mark-shot order pay position retake",
     "leases": "create pay return",
+    "skateathon": "pledge register start-skater withdraw-skater",
+    "filmhire": "power-log",
+    "polling": "tally",
+    "resale": "buy dispute list withdraw",
+    "seeding": "dispute enter meeting withdraw",
 }

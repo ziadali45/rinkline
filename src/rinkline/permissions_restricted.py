@@ -260,6 +260,23 @@ MANAGER_GROUPS: dict[str, str] = {
     "photos": "complete-day consent orders schedule-day summary",
     "assets": "dispose impair position register register-list summary value write-off",
     "leases": "add-item list position summary",
+    # Sponsor, production, custody, and contractor money stays manager.
+    "skateathon": (
+        "cancel collect complete create finish-skater open pledges position summary waive"
+    ),
+    "filmhire": (
+        "book cancel create damage damage-add damage-settle damage-waive pay position "
+        "quote start summary wrap"
+    ),
+    "polling": (
+        "box-add box-move box-to-count boxes check checks clear close create "
+        "deliver-booths open summary"
+    ),
+    "resale": "disputes pay-seller position refund-event release-payout resolve-dispute summary",
+    "snow": (
+        "cancel close complete-visit contracts create pay position salt-topup summary visit visits"
+    ),
+    "seeding": "complete create disputes draw lock resolve-dispute summary",
 }
 
 
