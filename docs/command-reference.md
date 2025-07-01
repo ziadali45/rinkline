@@ -536,6 +536,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline exchange sell` | manager | `--id`, `--sale-cents`, `--sold-at` | Sell a listing (manager). |
 | `rinkline exchange summary` | manager | `--from`, `--to` | Exchange summary (manager). |
 | `rinkline exchange withdraw` | manager | `--id`, `--at` | Withdraw a listing (manager). |
+| `rinkline filmhire book` | manager | `--id` | Book once the deposit is paid (manager). |
+| `rinkline filmhire cancel` | manager | `--id`, `--cancelled-at` | Cancel a shoot; deposit by notice (manager). |
+| `rinkline filmhire catalogue` | viewer | — | Film hire pricing rules. |
+| `rinkline filmhire create` | manager | `--production-company`, `--contact-email`, `--area`, `--starts-at`, `--ends-at`, `--crew-size`, `--daily-fee-cents`, `--contracted-power-tenths-kw` | Open a shoot enquiry (manager). |
+| `rinkline filmhire damage` | manager | `--status`, `--shoot-id`, `--limit` | Damage assessments (manager). |
+| `rinkline filmhire damage-add` | manager | `--shoot-id`, `--reported-at`, `--description`, `--assessed-cents` | Assess shoot damage (manager). |
+| `rinkline filmhire damage-settle` | manager | `--id` | Settle a damage assessment (manager). |
+| `rinkline filmhire damage-waive` | manager | `--id` | Waive a damage assessment (manager). |
+| `rinkline filmhire pay` | manager | `--id`, `--amount-cents`, `--paid-at`, `--method` | Record a production payment (manager). |
+| `rinkline filmhire position` | manager | `--id` | One shoot's position (manager). |
+| `rinkline filmhire power-log` | operator | `--shoot-id`, `--recorded-at`, `--draw-tenths-kw` | Log a power draw reading. |
+| `rinkline filmhire quote` | manager | `--id` | Computed hire and deposit (manager). |
+| `rinkline filmhire shoots` | viewer | `--status`, `--area`, `--limit` | Film shoots by area. |
+| `rinkline filmhire start` | manager | `--id` | Start a booked shoot (manager). |
+| `rinkline filmhire summary` | manager | `--from`, `--to` | Film hire summary (manager). |
+| `rinkline filmhire wrap` | manager | `--id`, `--at` | Wrap a settled shoot (manager). |
 | `rinkline fire add` | manager | `--code`, `--kind`, `--location`, `--installed-at`, `--service-interval-days` | Add a fire safety asset (manager). |
 | `rinkline fire alerts` | viewer | — | Uncleared failing checks. |
 | `rinkline fire check` | operator | `--asset-id`, `--checked-at`, `--reading-value` | Record a check; failure quarantines. |
@@ -1241,6 +1257,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline players suspension-overturn` | manager | `--id` | Overturn a suspension (manager). |
 | `rinkline players suspension-serve` | manager | `--id`, `--at` | Mark a suspension served (manager). |
 | `rinkline players suspensions` | manager | `--status`, `--player-id`, `--limit` | Player suspensions (manager). |
+| `rinkline polling box-add` | manager | `--station-id`, `--seal-number`, `--holder-name` | Check in a sealed ballot box (manager). |
+| `rinkline polling box-move` | manager | `--id`, `--from-name`, `--to-name`, `--seal-number`, `--moved-at` | Hand a ballot box over (manager). |
+| `rinkline polling box-to-count` | manager | `--id`, `--from-name`, `--seal-number`, `--at` | Send a ballot box to the count (manager). |
+| `rinkline polling boxes` | manager | `--status`, `--station-id`, `--limit` | Ballot boxes and holders (manager). |
+| `rinkline polling catalogue` | viewer | — | Polling station rules and checks. |
+| `rinkline polling check` | manager | `--station-id`, `--check-kind`, `--result`, `--checked-at`, `--checker-name` | Record an access checklist result (manager). |
+| `rinkline polling checks` | manager | `--check-kind`, `--result`, `--station-id`, `--limit` | Access checklist rows (manager). |
+| `rinkline polling clear` | manager | `--id`, `--cleared-at`, `--paid-cents` | Clear the hall and settle the fee (manager). |
+| `rinkline polling close` | manager | `--id`, `--at` | Close the poll (manager). |
+| `rinkline polling create` | manager | `--election-name`, `--returning-officer-email`, `--opens-at`, `--closes-at`, `--clear-by`, `--booths-required`, `--electorate`, `--fee-cents` | Book the lobby as a polling station (manager). |
+| `rinkline polling deliver-booths` | manager | `--id`, `--booths-delivered` | Record booths delivered (manager). |
+| `rinkline polling open` | manager | `--id`, `--at` | Open the station to voters (manager). |
+| `rinkline polling position` | viewer | `--id` | Turnout and station position. |
+| `rinkline polling stations` | viewer | `--status`, `--limit` | Polling stations booked. |
+| `rinkline polling summary` | manager | `--from`, `--to` | Polling summary (manager). |
+| `rinkline polling tally` | operator | `--station-id`, `--hour-ending-at`, `--voters` | Tally one hour's voters. |
 | `rinkline powerskating assess` | operator | `--clinic-id`, `--skater-name`, `--assessed-at`, `--stride-cm`, `--edge-score`, `--speed-tenths-kmh` | Record an assessment (operator). |
 | `rinkline powerskating assessments` | manager | `--status`, `--clinic-id`, `--limit` | Assessment register (manager). |
 | `rinkline powerskating cancel` | manager | `--id` | Cancel a clinic (manager). |
@@ -1372,6 +1404,19 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline replay export-delete` | manager | `--id`, `--deleted-at` | Delete an export (manager). |
 | `rinkline replay exports` | manager | `--status`, `--purpose`, `--limit` | Export register (manager). |
 | `rinkline replay summary` | manager | `--from`, `--to` | Replay summary (manager). |
+| `rinkline resale board` | viewer | `--status`, `--limit` | Tickets listed for resale. |
+| `rinkline resale buy` | operator | `--id`, `--buyer-name`, `--buyer-email`, `--bought-at` | Buy a listed ticket. |
+| `rinkline resale catalogue` | viewer | — | Resale cap and fee rules. |
+| `rinkline resale dispute` | operator | `--id`, `--lodged-at`, `--reason` | Lodge a dispute; money freezes. |
+| `rinkline resale disputes` | manager | `--status`, `--limit` | Resale disputes (manager). |
+| `rinkline resale list` | operator | `--ticket-ref`, `--event-name`, `--event-starts-at`, `--seat-label`, `--face-value-cents`, `--price-cents`, `--seller-name`, `--seller-email`, `--listed-at` | List a ticket under the cap. |
+| `rinkline resale pay-seller` | manager | `--id`, `--paid-at` | Pay the seller (manager). |
+| `rinkline resale position` | manager | `--id` | One sale's position (manager). |
+| `rinkline resale refund-event` | manager | `--event-name`, `--at` | Refund a cancelled event (manager). |
+| `rinkline resale release-payout` | manager | `--id`, `--at` | Release seller payout (manager). |
+| `rinkline resale resolve-dispute` | manager | `--id`, `--outcome`, `--at` | Resolve a dispute (manager). |
+| `rinkline resale summary` | manager | `--from`, `--to` | Resale summary (manager). |
+| `rinkline resale withdraw` | operator | `--id` | Withdraw a listing. |
 | `rinkline resurfacing assign` | manager | `--id`, `--assigned-operator` | Assign an operator to a plan. |
 | `rinkline resurfacing blade-fit` | operator | `--machine-name`, `--blade-serial`, `--changed-at`, `--reason`, `--edge-angle-tenths-deg` | Fit a blade; old blade removed. |
 | `rinkline resurfacing blade-passes` | manager | `--machine-name`, `--passes` | Count passes against the fitted blade. |
@@ -1516,6 +1561,20 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline security restore` | operator | `--id`, `--at` | Restore a faulted camera. |
 | `rinkline security show` | manager | `--id` | Show one request (manager). |
 | `rinkline security summary` | manager | `--from`, `--to` | Requests and faults (manager). |
+| `rinkline seeding catalogue` | viewer | — | Bracket sizes and divisions. |
+| `rinkline seeding complete` | manager | `--id` | Complete a drawn pool (manager). |
+| `rinkline seeding create` | manager | `--tournament-name`, `--division`, `--bracket-size`, `--entries-close-at` | Open a seeding pool (manager). |
+| `rinkline seeding dispute` | operator | `--entrant-id`, `--lodged-at`, `--reason`, `--corrected-points` | Dispute an entrant's points. |
+| `rinkline seeding disputes` | manager | `--status`, `--limit` | Points disputes (manager). |
+| `rinkline seeding draw` | manager | `--id` | Publish the bracket draw (manager). |
+| `rinkline seeding enter` | operator | `--pool-id`, `--entrant-name`, `--points`, `--entered-at` | Enter an entrant with season points. |
+| `rinkline seeding entrants` | viewer | `--status`, `--pool-id`, `--limit` | Entrants and seeds. |
+| `rinkline seeding lock` | manager | `--id`, `--at` | Lock entries and assign seeds (manager). |
+| `rinkline seeding meeting` | operator | `--pool-id`, `--winner-id`, `--loser-id`, `--met-at` | Record a head-to-head meeting. |
+| `rinkline seeding pools` | viewer | `--status`, `--limit` | Seeding pools. |
+| `rinkline seeding resolve-dispute` | manager | `--id`, `--upheld` | Resolve a points dispute (manager). |
+| `rinkline seeding summary` | manager | `--from`, `--to` | Seeding summary (manager). |
+| `rinkline seeding withdraw` | operator | `--id`, `--at` | Withdraw; a reserve inherits the seed. |
 | `rinkline sessions add` | manager | `--sheet-id`, `--title`, `--starts-at`, `--ends-at`, `--capacity`, `--base-price-cents` | Schedule a session on a sheet. |
 | `rinkline sessions admit` | operator | `--session-id`, `--skater-name`, `--category` | Admit a skater (capacity-checked). |
 | `rinkline sessions cancel` | manager | `--id` | Cancel a scheduled session. |
@@ -1605,6 +1664,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline skateaids repair-complete` | manager | `--id`, `--fix`, `--cost-cents`, `--completed-at` | Complete a repair (manager). |
 | `rinkline skateaids return` | operator | `--id`, `--returned-at` | Return an allocated aid. |
 | `rinkline skateaids summary` | manager | `--from`, `--to` | Skate aids summary (manager). |
+| `rinkline skateathon cancel` | manager | `--id` | Cancel a skateathon (manager). |
+| `rinkline skateathon catalogue` | viewer | — | Skateathon window and pledge rules. |
+| `rinkline skateathon collect` | manager | `--id`, `--amount-cents`, `--collected-at`, `--method` | Collect against a pledge (manager). |
+| `rinkline skateathon complete` | manager | `--id`, `--at` | Complete a finished skateathon (manager). |
+| `rinkline skateathon create` | manager | `--name`, `--charity-name`, `--sheet-label`, `--starts-at`, `--ends-at`, `--lap-metres`, `--target-cents` | Plan a charity skateathon (manager). |
+| `rinkline skateathon events` | viewer | `--status`, `--limit` | Charity skateathon events. |
+| `rinkline skateathon finish-skater` | manager | `--id`, `--verified-laps`, `--at` | Verify a finisher's laps (manager). |
+| `rinkline skateathon open` | manager | `--id` | Open a planned skateathon (manager). |
+| `rinkline skateathon pledge` | operator | `--skater-id`, `--sponsor-name`, `--sponsor-email`, `--per-lap-cents`, `--cap-cents`, `--gift-aid-declared`, `--pledged-at` | Pledge per lap up to a cap. |
+| `rinkline skateathon pledges` | manager | `--status`, `--skater-id`, `--limit` | Sponsor pledges (manager). |
+| `rinkline skateathon position` | manager | `--id` | One pledge's position (manager). |
+| `rinkline skateathon register` | operator | `--event-id`, `--skater-name`, `--skater-email`, `--pledged-laps` | Register a skater with a lap pledge. |
+| `rinkline skateathon start-skater` | operator | `--id` | Send a registered skater onto the ice. |
+| `rinkline skateathon summary` | manager | `--from`, `--to` | Skateathon summary (manager). |
+| `rinkline skateathon waive` | manager | `--id` | Waive a pledge (manager). |
+| `rinkline skateathon withdraw-skater` | operator | `--id` | Withdraw a skater. |
 | `rinkline sleds add` | manager | `--code`, `--frame-material`, `--bucket-width-mm`, `--blade-spacing-mm`, `--acquired-at` | Register a sled (manager). |
 | `rinkline sleds catalogue` | viewer | — | Clearance and blade spacing bands. |
 | `rinkline sleds fit` | manager | `--sled-id`, `--athlete-name`, `--hip-width-mm`, `--fitted-at` | Fit and issue a sled (manager). |
@@ -1616,6 +1691,18 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline sleds quote` | viewer | `--hip-width-mm`, `--bucket-width-mm` | Whether a bucket fits a hip width. |
 | `rinkline sleds return` | manager | `--id`, `--at` | Return an issued sled (manager). |
 | `rinkline sleds summary` | manager | `--from`, `--to` | Sled summary over a window (manager). |
+| `rinkline snow cancel` | manager | `--id` | Cancel a contract (manager). |
+| `rinkline snow catalogue` | viewer | — | Snow clearance zones and trigger rules. |
+| `rinkline snow close` | manager | `--id`, `--at` | Close a finished season (manager). |
+| `rinkline snow complete-visit` | manager | `--id`, `--zones-cleared` | Complete a visit; fire lane cleared (manager). |
+| `rinkline snow contracts` | manager | `--status`, `--limit` | Clearance contracts (manager). |
+| `rinkline snow create` | manager | `--contractor-name`, `--contractor-email`, `--zones`, `--season-starts-at`, `--season-ends-at`, `--trigger-mm`, `--visit-rate-cents`, `--response-minutes`, `--salt-allowance-kg` | Sign a clearance contract (manager). |
+| `rinkline snow pay` | manager | `--id`, `--amount-cents`, `--paid-at` | Pay the contractor (manager). |
+| `rinkline snow position` | manager | `--id` | One contract's position (manager). |
+| `rinkline snow salt-topup` | manager | `--contract-id`, `--extra-kg`, `--approved-at` | Approve extra salt allowance (manager). |
+| `rinkline snow summary` | manager | `--from`, `--to` | Snow clearance summary (manager). |
+| `rinkline snow visit` | manager | `--contract-id`, `--called-at`, `--arrived-at`, `--finished-at`, `--depth-mm`, `--zones-cleared`, `--salt-kg` | Log a clearance visit (manager). |
+| `rinkline snow visits` | manager | `--kind`, `--status`, `--contract-id`, `--limit` | Clearance visits (manager). |
 | `rinkline snowpit catalogue` | viewer | — | Pit capacity, melt physics, silt limit. |
 | `rinkline snowpit clear` | manager | `--cleared-at`, `--silt-removed-kg`, `--cost-cents` | Clear a blocked drain (manager). |
 | `rinkline snowpit clearings` | manager | `--limit` | Clearing register (manager). |
