@@ -8,6 +8,8 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-26
+
 ### Added
 
 - `system audit` (admin): read the audit log, newest first, with
