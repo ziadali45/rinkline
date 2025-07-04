@@ -13,15 +13,13 @@ import builtins
 import sqlite3
 from collections.abc import Mapping
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from rinkline.dates import format_ts
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import ValidationError
 from rinkline.store_spec import Record, Spec
 
-if TYPE_CHECKING:
-    pass
 
 
 def _group_key(value: Any) -> str:
