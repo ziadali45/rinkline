@@ -21,7 +21,6 @@ from rinkline.errors import ValidationError
 from rinkline.store_spec import Record, Spec
 
 
-
 def _group_key(value: Any) -> str:
     """Canonical group label: integral REALs read back as ``30``, not ``30.0``.
 
