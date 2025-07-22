@@ -236,6 +236,15 @@ _SLICE_NAMES = (
     "ticket_resale",
     "snow_clearance",
     "tournament_seeding",
+    # Horizon: laundry, grants, grease, PA, tours, activation,
+    # and coach contracts.
+    "kit_laundry",
+    "grant_applications",
+    "grease_interceptors",
+    "public_address",
+    "rink_tours",
+    "sponsor_activation",
+    "coach_contracts",
 )
 
 
