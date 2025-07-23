@@ -277,6 +277,34 @@ MANAGER_GROUPS: dict[str, str] = {
         "cancel close complete-visit contracts create pay position salt-topup summary visit visits"
     ),
     "seeding": "complete create disputes draw lock resolve-dispute summary",
+    "kitlaundry": (
+        "claim-add claim-settle claims contract-add contract-pause contracts loads "
+        "history overdue position summary"
+    ),
+    "grants": (
+        "application-add applications award claim close evidence lodge "
+        "funder milestone-add milestones position stale summary"
+    ),
+    "greasetraps": (
+        "location overdue position readings sample service services summary trap-add "
+        "trap-retire traps trend"
+    ),
+    "pasystem": (
+        "announcements emergencies faults kind-position position summary test zone-add "
+        "zone-retire zones"
+    ),
+    "tours": (
+        "book booking-cancel bookings confirm guide-hours guide-schedule position "
+        "route-position summary tour-add tour-cancel tours"
+    ),
+    "activation": (
+        "assess category deliverable-add deliverables expiring position seats "
+        "sponsorship-add sponsorship-end sponsorships summary"
+    ),
+    "coachcontracts": (
+        "contract-add contracts end expiring kind-position notice position review "
+        "reviews session-week summary"
+    ),
 }
 
 

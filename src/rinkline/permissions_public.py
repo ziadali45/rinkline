@@ -187,6 +187,13 @@ VIEWER_GROUPS: dict[str, str] = {
     "resale": "board catalogue",
     "snow": "catalogue",
     "seeding": "catalogue entrants pools",
+    "kitlaundry": "catalogue quote",
+    "grants": "catalogue quote",
+    "greasetraps": "catalogue quote",
+    "pasystem": "catalogue quote",
+    "tours": "catalogue quote",
+    "activation": "catalogue quote",
+    "coachcontracts": "catalogue quote",
 }
 
 
@@ -363,4 +370,10 @@ OPERATOR_GROUPS: dict[str, str] = {
     "polling": "tally",
     "resale": "buy dispute list withdraw",
     "seeding": "dispute enter meeting withdraw",
+    "kitlaundry": "collect cycle load-dry load-ready load-receive",
+    "grants": "spend",
+    "greasetraps": "reading",
+    "pasystem": "cancel fault play repair schedule",
+    "tours": "briefing check-in complete",
+    "activation": "delivery",
 }
