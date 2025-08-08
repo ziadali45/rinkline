@@ -30,6 +30,18 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
+from rinkline.coach_contracts_ops import (
+    contract_position,
+    contract_summary,
+    create_contract,
+    end_contract,
+    expiring_contracts,
+    give_notice,
+    kind_position,
+    quote_buyout,
+    record_review,
+    record_session_week,
+)
 from rinkline.coach_contracts_services import (
     CONTRACT_KINDS,
     CONTRACT_SPEC,
@@ -43,17 +55,7 @@ from rinkline.coach_contracts_services import (
     SESSION_WEEK_SPEC,
     SPECS,
     buyout_cents,
-    contract_position,
-    contract_summary,
-    create_contract,
-    end_contract,
-    expiring_contracts,
-    give_notice,
     guaranteed_pay_cents,
-    kind_position,
-    quote_buyout,
-    record_review,
-    record_session_week,
     weekly_rate_cents,
 )
 
