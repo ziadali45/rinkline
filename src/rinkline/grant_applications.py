@@ -30,6 +30,18 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
+from rinkline.grant_applications_ops import (
+    claim_milestone,
+    close_out,
+    create_application,
+    funder_position,
+    grant_position,
+    grant_summary,
+    lodge_application,
+    quote_share,
+    record_spend,
+    stale_milestones,
+)
 from rinkline.grant_applications_services import (
     APPLICATION_SPEC,
     APPLICATION_STATUSES,
@@ -44,19 +56,9 @@ from rinkline.grant_applications_services import (
     SPEND_CATEGORIES,
     SPEND_SPEC,
     award_cents,
-    claim_milestone,
     clawback_cents,
-    close_out,
-    create_application,
-    funder_position,
-    grant_position,
-    grant_summary,
-    lodge_application,
     match_cents,
     milestone_cap_cents,
-    quote_share,
-    record_spend,
-    stale_milestones,
 )
 
 __all__ = (
