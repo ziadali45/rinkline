@@ -305,6 +305,31 @@ MANAGER_GROUPS: dict[str, str] = {
         "contract-add contracts end expiring kind-position notice position review "
         "reviews session-week summary"
     ),
+    "creche": (
+        "book booking-cancel bookings child-add children incident-close incidents "
+        "overdue position room-add rooms summary"
+    ),
+    "blooddrive": (
+        "appointments book cost-add defer drive-add drive-close drives "
+        "group-position position summary"
+    ),
+    "sensory": (
+        "book booking-cancel bookings cleaning-due equipment equipment-add "
+        "position room-add rooms summary"
+    ),
+    "esports": (
+        "book booking-cancel bookings enter entries position result "
+        "station-add station-position stations summary tournament-add "
+        "tournament-start tournaments"
+    ),
+    "kitrepairs": "collect job-add jobs overdue position summary warranty-add",
+    "cryo": (
+        "book chamber-add chambers expiring nitrogen-add position session-cancel sessions summary"
+    ),
+    "lasershow": (
+        "book calibration-due confirm effect-add position projector-add "
+        "projectors show-add show-cancel shows summary ticket-cancel tickets"
+    ),
 }
 
 

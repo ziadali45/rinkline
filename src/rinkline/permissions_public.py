@@ -194,6 +194,13 @@ VIEWER_GROUPS: dict[str, str] = {
     "tours": "catalogue quote",
     "activation": "catalogue quote",
     "coachcontracts": "catalogue quote",
+    "creche": "catalogue quote",
+    "blooddrive": "catalogue quote",
+    "sensory": "catalogue quote",
+    "esports": "catalogue quote",
+    "kitrepairs": "catalogue quote",
+    "cryo": "catalogue quote",
+    "lasershow": "catalogue quote",
 }
 
 
@@ -376,4 +383,11 @@ OPERATOR_GROUPS: dict[str, str] = {
     "pasystem": "cancel fault play repair schedule",
     "tours": "briefing check-in complete",
     "activation": "delivery",
+    "creche": "check-in incident-add pickup ratio-check",
+    "blooddrive": "arrive donate drive-open",
+    "sensory": "check-in clean complete reading",
+    "esports": "check-in complete",
+    "kitrepairs": "job-ready job-start labour part-fit pay",
+    "cryo": "complete oxygen-check screen",
+    "lasershow": "check-in safety-check show-complete",
 }
