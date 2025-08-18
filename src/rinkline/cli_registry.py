@@ -245,6 +245,15 @@ _SLICE_NAMES = (
     "rink_tours",
     "sponsor_activation",
     "coach_contracts",
+    # Venue depth: creche, blood drives, sensory room, esports,
+    # kit repairs, cryotherapy, and laser shows.
+    "creche",
+    "blood_donation",
+    "sensory_room",
+    "esports_arena",
+    "kit_repairs",
+    "cryotherapy",
+    "laser_show",
 )
 
 
