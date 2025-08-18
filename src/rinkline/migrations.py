@@ -46,6 +46,7 @@ from rinkline.migrations_rink_depth_late import RINK_DEPTH_LATE_ROWS
 from rinkline.migrations_season import SEASON_ROWS
 from rinkline.migrations_site import SITE_ROWS
 from rinkline.migrations_slices import SLICE_ROWS
+from rinkline.migrations_venue import VENUE_ROWS
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ _ROWS = (
     + GROWTH_ROWS
     + EXPANSION_ROWS
     + HORIZON_ROWS
+    + VENUE_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
