@@ -182,6 +182,21 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline blades sharpen` | manager | `--blade-id`, `--sharpened-at`, `--grind-tenths-mm`, `--cost-cents`, `--hours-since-last` | Record a sharpening grind (manager). |
 | `rinkline blades sharpenings` | manager | `--blade-id`, `--limit` | Sharpening register (manager). |
 | `rinkline blades summary` | manager | `--from`, `--to` | Blade summary over a window (manager). |
+| `rinkline blooddrive appointments` | manager | `--status`, `--blood-group`, `--drive-id`, `--limit` | Appointment register (manager). |
+| `rinkline blooddrive arrive` | operator | `--id` | Mark a donor arrived. |
+| `rinkline blooddrive book` | manager | `--drive-id`, `--donor-name`, `--donor-email`, `--slot-at`, `--blood-group` | Book a donor slot (manager). |
+| `rinkline blooddrive catalogue` | viewer | — | Groups, slot length, interval, floors. |
+| `rinkline blooddrive cost-add` | manager | `--drive-id`, `--kind`, `--amount-cents`, `--incurred-at` | Record a drive cost (manager). |
+| `rinkline blooddrive defer` | manager | `--appointment-id`, `--reason-kind`, `--deferred-until`, `--recorded-at` | Defer an arrived donor (manager). |
+| `rinkline blooddrive donate` | operator | `--appointment-id`, `--donated-at`, `--volume-ml`, `--haemoglobin-g-l` | Record a donated unit. |
+| `rinkline blooddrive drive-add` | manager | `--venue-label`, `--organiser-email`, `--starts-at`, `--ends-at`, `--beds`, `--target-units`, `--hire-cents` | Plan a drive (manager). |
+| `rinkline blooddrive drive-close` | manager | `--id` | Close an open drive (manager). |
+| `rinkline blooddrive drive-open` | operator | `--id` | Open a scheduled drive. |
+| `rinkline blooddrive drives` | manager | `--status`, `--limit` | Drive register (manager). |
+| `rinkline blooddrive group-position` | manager | `--blood-group`, `--from`, `--to` | One blood group over a window (manager). |
+| `rinkline blooddrive position` | manager | `--drive-id` | One drive's units and costs (manager). |
+| `rinkline blooddrive quote` | viewer | `--starts-at`, `--ends-at`, `--beds`, `--hire-cents` | Places and hire per place for a drive. |
+| `rinkline blooddrive summary` | manager | `--from`, `--to` | Blood drive summary over a window (manager). |
 | `rinkline boards book` | manager | `--board-number`, `--sponsor-name`, `--contact-email`, `--position`, `--starts-at`, `--ends-at` | Book a sponsor board (manager). |
 | `rinkline boards cancel` | operator | `--id`, `--cancelled-at` | Cancel a contract; pro-rata refund. |
 | `rinkline boards expiring` | viewer | `--at`, `--days` | Contracts expiring within N days. |
@@ -459,6 +474,38 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline costumes quote` | viewer | `--seam-cm` | Alteration price for seam centimetres. |
 | `rinkline costumes return` | manager | `--hire-id`, `--returned-at`, `--condition-in` | Return a costume (manager). |
 | `rinkline costumes summary` | manager | `--from`, `--to` | Costume summary over a window (manager). |
+| `rinkline creche book` | manager | `--child-id`, `--starts-at`, `--ends-at`, `--booked-at` | Book a place (manager). |
+| `rinkline creche booking-cancel` | manager | `--id`, `--cancelled-at` | Cancel on the refund ladder (manager). |
+| `rinkline creche bookings` | manager | `--status`, `--child-id`, `--limit` | Booking register (manager). |
+| `rinkline creche catalogue` | viewer | — | Ratios, incident kinds, booking bounds. |
+| `rinkline creche check-in` | operator | `--id` | Check a child in. |
+| `rinkline creche child-add` | manager | `--room-id`, `--child-name`, `--guardian-name`, `--guardian-email`, `--date-of-birth`, `--registered-at`, `--allergy-note` | Register a child (manager). |
+| `rinkline creche children` | manager | `--status`, `--room-id`, `--limit` | Registered children (manager). |
+| `rinkline creche incident-add` | operator | `--child-id`, `--occurred-at`, `--kind`, `--description` | Record an incident. |
+| `rinkline creche incident-close` | manager | `--id`, `--guardian-notified-at` | Close after guardian notified (manager). |
+| `rinkline creche incidents` | manager | `--kind`, `--status`, `--child-id`, `--limit` | Incident register (manager). |
+| `rinkline creche overdue` | manager | `--at` | Children past pickup grace (manager). |
+| `rinkline creche pickup` | operator | `--id` | Complete a booking at pickup. |
+| `rinkline creche position` | manager | `--room-id` | One room's children and money (manager). |
+| `rinkline creche quote` | viewer | `--hourly-cents`, `--minutes`, `--children-present` | Fee and staffing for a place. |
+| `rinkline creche ratio-check` | operator | `--room-id`, `--checked-at`, `--checker-name`, `--children-present`, `--under-two-present`, `--staff-present` | Record a staffing ratio check. |
+| `rinkline creche room-add` | manager | `--label`, `--capacity`, `--min-age-months`, `--max-age-months`, `--hourly-cents` | Add an age-banded room (manager). |
+| `rinkline creche rooms` | manager | `--status`, `--limit` | Creche room register (manager). |
+| `rinkline creche summary` | manager | `--from`, `--to` | Creche summary over a window (manager). |
+| `rinkline cryo book` | manager | `--chamber-id`, `--client-name`, `--client-email`, `--starts-at`, `--duration-seconds`, `--temp-c`, `--booked-at` | Book a cold session (manager). |
+| `rinkline cryo catalogue` | viewer | — | Screening, pressure, and oxygen floors. |
+| `rinkline cryo chamber-add` | manager | `--label`, `--min-temp-c`, `--capacity`, `--minute-cents` | Add a cryo chamber (manager). |
+| `rinkline cryo chambers` | manager | `--status`, `--limit` | Chamber register (manager). |
+| `rinkline cryo complete` | operator | `--id` | Complete a booked session. |
+| `rinkline cryo expiring` | manager | `--at`, `--days` | Screenings lapsing in a horizon (manager). |
+| `rinkline cryo nitrogen-add` | manager | `--chamber-id`, `--delivered-at`, `--volume-ml`, `--cost-cents` | Record a nitrogen delivery (manager). |
+| `rinkline cryo oxygen-check` | operator | `--chamber-id`, `--checked-at`, `--oxygen-basis-points`, `--checker-name` | Record room oxygen levels. |
+| `rinkline cryo position` | manager | `--chamber-id` | One chamber's sessions and nitrogen (manager). |
+| `rinkline cryo quote` | viewer | `--minute-cents`, `--duration-seconds`, `--temp-c` | Fee, cap, and nitrogen for a session. |
+| `rinkline cryo screen` | operator | `--client-email`, `--screened-at`, `--systolic`, `--diastolic`, `--screener-name` | Record a client screening. |
+| `rinkline cryo session-cancel` | manager | `--id`, `--cancelled-at` | Cancel on the refund ladder (manager). |
+| `rinkline cryo sessions` | manager | `--status`, `--chamber-id`, `--limit` | Session register (manager). |
+| `rinkline cryo summary` | manager | `--from`, `--to` | Cryo summary over a window (manager). |
 | `rinkline curling catalogue` | viewer | — | Stone weights, pebble rate, sheet dimensions. |
 | `rinkline curling nip` | operator | `--sheet-id`, `--pebble-run-id`, `--nipped-at`, `--operator-name`, `--duration-seconds`, `--blade-depth-tenths-mm` | Record a nipper pass. |
 | `rinkline curling nips` | manager | `--limit` | Nipper pass register (manager). |
@@ -545,6 +592,24 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline equipment warranties-expiring` | viewer | `--at`, `--within-days` | Warranties expiring soon (manager). |
 | `rinkline equipment warranty-add` | manager | `--equipment-id`, `--supplier`, `--starts-at`, `--expires-at`, `--coverage`, `--claim-limit-cents` | Record a warranty (manager). |
 | `rinkline equipment warranty-claim` | operator | `--id`, `--at` | Claim a warranty (manager). |
+| `rinkline esports book` | manager | `--station-id`, `--player-name`, `--player-email`, `--starts-at`, `--ends-at`, `--youngest-age`, `--booked-at` | Book a station (manager). |
+| `rinkline esports booking-cancel` | manager | `--id`, `--cancelled-at` | Cancel on the refund ladder (manager). |
+| `rinkline esports bookings` | manager | `--status`, `--station-id`, `--limit` | Booking register (manager). |
+| `rinkline esports catalogue` | viewer | — | Station kinds and the circuit cap. |
+| `rinkline esports check-in` | operator | `--id` | Check a player in. |
+| `rinkline esports complete` | operator | `--id` | Complete a checked-in booking. |
+| `rinkline esports enter` | manager | `--tournament-id`, `--player-name`, `--player-email`, `--seed`, `--entered-at` | Enter a player (manager). |
+| `rinkline esports entries` | manager | `--status`, `--tournament-id`, `--limit` | Entry register (manager). |
+| `rinkline esports position` | manager | `--tournament-id` | One tournament's pool and prizes (manager). |
+| `rinkline esports quote` | viewer | `--hourly-cents`, `--minutes`, `--power-watts` | Fee and circuit share for a booking. |
+| `rinkline esports result` | manager | `--tournament-id`, `--player-name`, `--place`, `--recorded-at` | Record a podium place (manager). |
+| `rinkline esports station-add` | manager | `--label`, `--kind`, `--hourly-cents`, `--power-watts`, `--min-age` | Add a gaming station (manager). |
+| `rinkline esports station-position` | manager | `--station-id` | One station's bookings and money (manager). |
+| `rinkline esports stations` | manager | `--kind`, `--status`, `--limit` | Station register (manager). |
+| `rinkline esports summary` | manager | `--from`, `--to` | Esports summary over a window (manager). |
+| `rinkline esports tournament-add` | manager | `--name`, `--game`, `--entry-cents`, `--starts-at`, `--max-players` | Create a tournament (manager). |
+| `rinkline esports tournament-start` | manager | `--id` | Start an open tournament (manager). |
+| `rinkline esports tournaments` | manager | `--status`, `--limit` | Tournament register (manager). |
 | `rinkline ev catalogue` | viewer | — | Connectors and tariffs. |
 | `rinkline ev charger-add` | manager | `--code`, `--bay`, `--connector`, `--power-kw-tenths` | Add a charger (manager). |
 | `rinkline ev chargers` | viewer | `--status`, `--connector`, `--limit` | List chargers and bays. |
@@ -907,6 +972,38 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline kitlaundry position` | manager | `--contract-id` | Contract load and claim position (manager). |
 | `rinkline kitlaundry quote` | viewer | `--price-per-kg-cents`, `--weight-grams`, `--soil-level` | Fee and detergent for a weighed load. |
 | `rinkline kitlaundry summary` | manager | `--from`, `--to` | Laundry summary over a window (manager). |
+| `rinkline kitrepairs catalogue` | viewer | — | Item kinds, deposit, warranty. |
+| `rinkline kitrepairs collect` | manager | `--id`, `--collected-at` | Collect a settled ready job (manager). |
+| `rinkline kitrepairs job-add` | manager | `--customer-name`, `--customer-email`, `--item-kind`, `--description`, `--received-at`, `--promised-at`, `--quoted-cents`, `--deposit-cents` | Open a repair job (manager). |
+| `rinkline kitrepairs job-ready` | operator | `--id` | Mark a job ready to collect. |
+| `rinkline kitrepairs job-start` | operator | `--id` | Move a job onto the bench. |
+| `rinkline kitrepairs jobs` | manager | `--item-kind`, `--status`, `--limit` | Repair job register (manager). |
+| `rinkline kitrepairs labour` | operator | `--job-id`, `--worker-name`, `--minutes`, `--rate-cents`, `--worked-at` | Record bench labour. |
+| `rinkline kitrepairs overdue` | manager | `--at` | Jobs past their promise (manager). |
+| `rinkline kitrepairs part-fit` | operator | `--job-id`, `--part-name`, `--quantity`, `--unit-cents`, `--weight-grams`, `--fitted-at` | Fit a weighed part. |
+| `rinkline kitrepairs pay` | operator | `--job-id`, `--paid-at`, `--amount-cents`, `--method` | Take a payment against the balance. |
+| `rinkline kitrepairs position` | manager | `--job-id` | One job's money and balance (manager). |
+| `rinkline kitrepairs quote` | viewer | `--quoted-cents` | Deposit floor for a repair quote. |
+| `rinkline kitrepairs summary` | manager | `--from`, `--to` | Repairs summary over a window (manager). |
+| `rinkline kitrepairs warranty-add` | manager | `--job-id`, `--claimed-at`, `--issue` | Lodge a warranty claim (manager). |
+| `rinkline lasershow book` | manager | `--show-id`, `--buyer-name`, `--buyer-email`, `--seats`, `--booked-at` | Sell seats (manager). |
+| `rinkline lasershow calibration-due` | manager | `--at` | Projectors past calibration (manager). |
+| `rinkline lasershow catalogue` | viewer | — | Laser classes, effects, calibration. |
+| `rinkline lasershow check-in` | operator | `--id` | Check a ticket in. |
+| `rinkline lasershow confirm` | manager | `--id`, `--confirmed-at` | Confirm calibration and safety (manager). |
+| `rinkline lasershow effect-add` | manager | `--show-id`, `--kind`, `--quantity-grams`, `--cost-cents`, `--used-at` | Record a weighed effect (manager). |
+| `rinkline lasershow position` | manager | `--show-id` | One show's seats and money (manager). |
+| `rinkline lasershow projector-add` | manager | `--label`, `--laser-class`, `--power-milliwatts`, `--last-calibrated-at` | Add a laser projector (manager). |
+| `rinkline lasershow projectors` | manager | `--laser-class`, `--status`, `--limit` | Projector register (manager). |
+| `rinkline lasershow quote` | viewer | `--ticket-cents`, `--seats`, `--power-milliwatts` | Ticket money and exclusion distance. |
+| `rinkline lasershow safety-check` | operator | `--show-id`, `--checked-at`, `--checker-name`, `--exclusion-metres` | Record an exclusion measurement. |
+| `rinkline lasershow show-add` | manager | `--projector-id`, `--title`, `--venue-label`, `--starts-at`, `--ends-at`, `--ticket-cents`, `--capacity` | Schedule a laser show (manager). |
+| `rinkline lasershow show-cancel` | manager | `--id`, `--cancelled-at` | Venue-cancel with full refunds (manager). |
+| `rinkline lasershow show-complete` | operator | `--id` | Complete a confirmed show. |
+| `rinkline lasershow shows` | manager | `--status`, `--limit` | Show register (manager). |
+| `rinkline lasershow summary` | manager | `--from`, `--to` | Laser summary over a window (manager). |
+| `rinkline lasershow ticket-cancel` | manager | `--id`, `--cancelled-at`, `--by-venue` | Cancel on the refund ladder (manager). |
+| `rinkline lasershow tickets` | manager | `--status`, `--show-id`, `--limit` | Ticket register (manager). |
 | `rinkline leagues add` | manager | `--name`, `--division`, `--season-starts-at`, `--season-ends-at` | Create a league season. |
 | `rinkline leagues award-add` | manager | `--league-id`, `--award-kind`, `--recipient-name`, `--awarded-at`, `--team-id` | Award a league honour (manager). |
 | `rinkline leagues award-revoke` | manager | `--id` | Revoke a league award (manager). |
@@ -1668,6 +1765,22 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline seeding resolve-dispute` | manager | `--id`, `--upheld` | Resolve a points dispute (manager). |
 | `rinkline seeding summary` | manager | `--from`, `--to` | Seeding summary (manager). |
 | `rinkline seeding withdraw` | operator | `--id`, `--at` | Withdraw; a reserve inherits the seed. |
+| `rinkline sensory book` | manager | `--room-id`, `--booker-name`, `--booker-email`, `--starts-at`, `--party-size`, `--booked-at` | Book a calm session (manager). |
+| `rinkline sensory booking-cancel` | manager | `--id`, `--cancelled-at` | Cancel on the refund ladder (manager). |
+| `rinkline sensory bookings` | manager | `--status`, `--room-id`, `--limit` | Booking register (manager). |
+| `rinkline sensory catalogue` | viewer | — | Equipment kinds, methods, changeover. |
+| `rinkline sensory check-in` | operator | `--id` | Check a party in. |
+| `rinkline sensory clean` | operator | `--equipment-id`, `--cleaned-at`, `--method`, `--cleaner-name` | Record an equipment clean. |
+| `rinkline sensory cleaning-due` | manager | `--at` | Equipment past its cleaning clock (manager). |
+| `rinkline sensory complete` | operator | `--id` | Complete a checked-in session. |
+| `rinkline sensory equipment` | manager | `--kind`, `--status`, `--room-id`, `--limit` | Equipment register (manager). |
+| `rinkline sensory equipment-add` | manager | `--room-id`, `--code`, `--kind`, `--last-cleaned-at` | Add equipment (manager). |
+| `rinkline sensory position` | manager | `--room-id` | One room's sessions and readings (manager). |
+| `rinkline sensory quote` | viewer | `--price-cents`, `--party-size`, `--capacity` | Flat fee and headroom for a party. |
+| `rinkline sensory reading` | operator | `--room-id`, `--read-at`, `--decibels`, `--lux`, `--reader-name` | Record sound and light levels. |
+| `rinkline sensory room-add` | manager | `--label`, `--capacity`, `--max-decibels`, `--max-lux`, `--session-minutes`, `--price-cents` | Add a sensory room (manager). |
+| `rinkline sensory rooms` | manager | `--status`, `--limit` | Sensory room register (manager). |
+| `rinkline sensory summary` | manager | `--from`, `--to` | Sensory summary over a window (manager). |
 | `rinkline sessions add` | manager | `--sheet-id`, `--title`, `--starts-at`, `--ends-at`, `--capacity`, `--base-price-cents` | Schedule a session on a sheet. |
 | `rinkline sessions admit` | operator | `--session-id`, `--skater-name`, `--category` | Admit a skater (capacity-checked). |
 | `rinkline sessions cancel` | manager | `--id` | Cancel a scheduled session. |
