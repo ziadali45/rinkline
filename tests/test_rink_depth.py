@@ -243,7 +243,8 @@ def test_uniforms_blades_snowpit_netting_exact(store: Store) -> None:
 
 
 def test_trophies_mailing_rigging_exact(store: Store) -> None:
-    assert trophies.engraving_cents("J. Smith 2027") == 12 * 45
+    # Spaces are unpriced: 11 priced characters in "J. Smith 2027".
+    assert trophies.engraving_cents("J. Smith 2027") == 11 * 45
     assert mailing.bounce_rate_bps(2_000, 40) == 200
     assert rigging.working_limit_tenths_kg(500) == 2_500
     assert rigging.utilisation_bps(500, 2_500) == 10_000
