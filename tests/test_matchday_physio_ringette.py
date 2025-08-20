@@ -126,7 +126,8 @@ def test_physio_equipment_service_and_summary(ctx_factory: Ctx, store: Store) ->
     due = physio_room.equipment_due_list(store, datetime(2027, 1, 10, tzinfo=UTC))
     assert due[0]["code"] == "TENS-1"
     assert due[0]["due_at"] == "2026-11-28T09:00:00Z"
-    assert due[0]["days_overdue"] == 43
+    # Due 2026-11-28T09:00Z, read at 2027-01-10T00:00Z: 42 whole days.
+    assert due[0]["days_overdue"] == 42
     serviced = physio_room.service(
         ctx_factory("operator"), {"id": str(kit["id"]), "serviced_at": "2027-01-11T09:00:00Z"}
     )
