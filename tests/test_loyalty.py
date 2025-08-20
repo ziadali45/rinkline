@@ -85,12 +85,12 @@ def test_redeem_guards(ctx_factory: Ctx) -> None:
                 "redeemed_at": "2027-03-01T10:00:00Z",
             },
         )
-    with pytest.raises(ValidationError, match="cannot redeem 401"):
+    with pytest.raises(ValidationError, match="cannot redeem 501"):
         loyalty.redeem(
             ctx_factory("operator"),
             {
                 "account_id": str(account["id"]),
-                "points": "401",
+                "points": "501",
                 "reward": "free_skate",
                 "redeemed_at": "2027-03-01T10:00:00Z",
             },
