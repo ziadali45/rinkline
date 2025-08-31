@@ -54,6 +54,9 @@ class ReadQueries:
         Values are always bound parameters. Identifiers cannot be
         bound, so they are checked against the spec's column list
         and double-quoted — input never reaches SQL as an identifier.
+        A tuple/list value is an ``IN`` set (empty matches nothing),
+        so status-set filters run in SQL instead of loading rows to
+        keep the ones whose status is in a Python tuple.
         """
         spec = self.spec(table)
         clauses: list[str] = []
@@ -61,8 +64,16 @@ class ReadQueries:
         for key, value in (where or {}).items():
             if key not in spec.columns:
                 raise ValidationError(f"cannot filter {table} by {key!r}")
-            clauses.append(f"{_q(key)} = ?")
-            params.append(value)
+            if isinstance(value, (tuple, list)):
+                if not value:
+                    clauses.append("1 = 0")
+                    continue
+                marks = ", ".join("?" for _ in value)
+                clauses.append(f"{_q(key)} IN ({marks})")
+                params.extend(value)
+            else:
+                clauses.append(f"{_q(key)} = ?")
+                params.append(value)
         for key, value in (exclude or {}).items():
             if key not in spec.columns:
                 raise ValidationError(f"cannot filter {table} by {key!r}")
@@ -94,6 +105,67 @@ class ReadQueries:
             sql += " LIMIT ?"
             params.append(limit)
         return [dict(row) for row in self.conn.execute(sql, params)]
+
+    def list_compared(
+        self,
+        table: str,
+        field: str,
+        operator: str,
+        value: Any,
+        *,
+        where: Mapping[str, Any] | None = None,
+        order: str = "id",
+        limit: int | None = None,
+    ) -> builtins.list[Record]:
+        """Rows where ``field <operator> value``, compared in SQL.
+
+        Threshold filters (severity at least N, due before an
+        explicit date) must run before any ``LIMIT``: filtering a
+        page in Python afterwards silently under-reports when the
+        first page is full of rows below the threshold. The
+        operator is whitelisted, identifiers are spec-checked and
+        quoted, and the value is a bound parameter.
+        """
+        spec = self.spec(table)
+        if operator not in (">=", "<=", ">", "<", "!="):
+            raise ValidationError(f"cannot compare {table} with {operator!r}")
+        if field not in spec.columns or order not in spec.columns:
+            raise ValidationError(f"cannot compare {table} by {field!r} ordered by {order!r}")
+        if limit is not None and limit < 0:
+            raise ValidationError(f"limit must be >= 0: {limit}")
+        clauses, params = self._where(table, where)
+        clauses.append(f"{_q(field)} {operator} ?")
+        params.append(value)
+        sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses)
+        sql += f" ORDER BY {_q(order)}"
+        if limit is not None:
+            sql += " LIMIT ?"
+            params.append(limit)
+        return [dict(row) for row in self.conn.execute(sql, params)]
+
+    def count_compared(
+        self,
+        table: str,
+        field: str,
+        operator: str,
+        value: Any,
+        *,
+        where: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Count rows where ``field <operator> value``, counted in SQL.
+
+        The counting twin of :meth:`list_compared`: a summary that
+        only needs how many rows pass a threshold never loads them.
+        """
+        if operator not in (">=", "<=", ">", "<", "!="):
+            raise ValidationError(f"cannot compare {table} with {operator!r}")
+        if field not in self.spec(table).columns:
+            raise ValidationError(f"cannot compare {table} by {field!r}")
+        clauses, params = self._where(table, where)
+        clauses.append(f"{_q(field)} {operator} ?")
+        params.append(value)
+        sql = f"SELECT COUNT(*) FROM {_q(table)} WHERE " + " AND ".join(clauses)
+        return int(self.conn.execute(sql, params).fetchone()[0])
 
     # ``list`` above shadows the builtin in this class body, so the
     # return annotation below must spell it ``builtins.list``.

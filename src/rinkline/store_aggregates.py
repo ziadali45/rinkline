@@ -146,19 +146,30 @@ class AggregateQueries:
         return counts
 
     def list_lower(
-        self, table: str, field: str, value: str, order: str = "id"
+        self,
+        table: str,
+        field: str,
+        value: str,
+        order: str = "id",
+        *,
+        where: Mapping[str, Any] | None = None,
     ) -> builtins.list[Record]:
         """Rows whose text ``field`` equals ``value``, case-insensitively.
 
         The comparison runs in SQL (``LOWER`` on both sides, value
         bound) instead of loading the table to fold case in Python;
-        the stored spelling is returned untouched.
+        the stored spelling is returned untouched. ``where`` narrows
+        to one parent (one incident's witnesses, one buyer's rows)
+        in the same query.
         """
         spec = self.spec(table)
         if field not in spec.columns or order not in spec.columns:
             raise ValidationError(f"cannot match {table} by {field!r} ordered by {order!r}")
-        sql = f"SELECT * FROM {_q(table)} WHERE LOWER({_q(field)}) = LOWER(?) ORDER BY {_q(order)}"
-        return [dict(row) for row in self.conn.execute(sql, (value,))]
+        clauses, params = self._where(table, where)
+        clauses.append(f"LOWER({_q(field)}) = LOWER(?)")
+        params.append(value)
+        sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses) + f" ORDER BY {_q(order)}"
+        return [dict(row) for row in self.conn.execute(sql, params)]
 
     def between(
         self,
