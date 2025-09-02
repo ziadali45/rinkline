@@ -2,17 +2,21 @@
 
 Split from ``tournaments`` so that module keeps brackets; this
 module owns what happens to league fixtures once they exist.
-Roster health uses ``current_players`` from ``tournaments``.
+Roster counts, same-day clashes, and pending fixtures are SQL
+aggregates and bounded queries, not whole tables filtered in
+Python; only the rows a report actually names leave the database.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from rinkline import commands
-from rinkline.dates import parse_ts
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.leagues_standings import compute_standings, playoff_pairings
 from rinkline.store import Record, Spec
-from rinkline.tournaments import _scheduled_game, current_players
+from rinkline.tournaments import _scheduled_game
 
 
 def _league_table(ctx: commands.Context, league_id: int) -> list[Record]:
@@ -48,22 +52,35 @@ def playoffs(ctx: commands.Context, args: commands.Args) -> Record:
 def roster(ctx: commands.Context, args: commands.Args) -> Record:
     """Roster health: counts by state, goalie cover, and places left."""
     team = ctx.store.get("teams", commands.require_int(args, "team_id"))
-    players = ctx.store.list("team_players", where={"team_id": team["id"]})
-    active = [p for p in players if p["status"] == "active"]
-    goalies = [p for p in active if p["position"] == "goalie"]
-    current = len(current_players(ctx.store, int(team["id"])))
+    # Counts aggregate in SQL; the player rows themselves are the
+    # report, ordered by jersey number in the query.
+    by_status = ctx.store.group_counts(
+        "team_players",
+        "status",
+        where={"team_id": team["id"]},
+        choices=("active", "injured", "released"),
+    )
+    goalies = ctx.store.count(
+        "team_players",
+        {"team_id": team["id"], "status": "active", "position": "goalie"},
+    )
+    current = ctx.store.count(
+        "team_players", {"team_id": team["id"], "status": ("active", "injured")}
+    )
     return {
         "team_id": team["id"],
         "team": team["name"],
         "roster_size": team["roster_size"],
         "registered": current,
         "places_left": int(team["roster_size"]) - current,
-        "active": len(active),
-        "injured": sum(1 for p in players if p["status"] == "injured"),
-        "released": sum(1 for p in players if p["status"] == "released"),
-        "active_goalies": len(goalies),
-        "needs_goalie": len(goalies) == 0,
-        "players": sorted(players, key=lambda p: int(p["jersey_number"])),
+        "active": by_status["active"],
+        "injured": by_status["injured"],
+        "released": by_status["released"],
+        "active_goalies": goalies,
+        "needs_goalie": goalies == 0,
+        "players": ctx.store.list(
+            "team_players", where={"team_id": team["id"]}, order="jersey_number"
+        ),
     }
 
 
@@ -77,13 +94,22 @@ def reschedule_game(ctx: commands.Context, args: commands.Args) -> Record:
     season_end = parse_ts(str(league["season_ends_at"]))
     if not season_start <= starts <= season_end:
         raise ValidationError("game starts outside the league season window")
-    day = starts.date()
-    for other in ctx.store.list("games", where={"league_id": league["id"]}):
-        if other["id"] == game["id"] or other["status"] != "scheduled":
-            continue
+    # Only that day's scheduled games in this league can clash, so
+    # the window and status filter run in SQL; the team overlap is
+    # checked over that bounded day, not the league's whole history.
+    day_start = starts.replace(hour=0, minute=0, second=0, microsecond=0)
+    same_day = ctx.store.list_between(
+        "games",
+        "starts_at",
+        format_ts(day_start),
+        format_ts(day_start + timedelta(days=1)),
+        where={"league_id": league["id"], "status": "scheduled"},
+        exclude={"id": game["id"]},
+    )
+    mine = {int(game["home_team_id"]), int(game["away_team_id"])}
+    for other in same_day:
         teams = {int(other["home_team_id"]), int(other["away_team_id"])}
-        mine = {int(game["home_team_id"]), int(game["away_team_id"])}
-        if teams & mine and parse_ts(str(other["starts_at"])).date() == day:
+        if teams & mine:
             raise ConflictError(f"a team already plays game #{other['id']} that day")
     return ctx.store.update("games", int(game["id"]), {"starts_at": args["starts_at"]})
 
@@ -92,14 +118,17 @@ def reschedule_game(ctx: commands.Context, args: commands.Args) -> Record:
 def withdraw_team(ctx: commands.Context, args: commands.Args) -> Record:
     """Withdraw a team only once its fixture list is empty."""
     team = commands.get_guarded(ctx, "teams", args, ("active",), "team #{id} is {status}")
-    pending = [
-        game
-        for game in ctx.store.list("games", where={"league_id": team["league_id"]})
-        if game["status"] == "scheduled"
-        and int(team["id"]) in (int(game["home_team_id"]), int(game["away_team_id"]))
-    ]
+    # Pending fixtures count in SQL, home and away; no game rows
+    # are loaded to discover the team still has some.
+    pending = ctx.store.count(
+        "games",
+        {"league_id": team["league_id"], "status": "scheduled", "home_team_id": team["id"]},
+    ) + ctx.store.count(
+        "games",
+        {"league_id": team["league_id"], "status": "scheduled", "away_team_id": team["id"]},
+    )
     if pending:
-        raise ConflictError(f"team {team['name']!r} still has {len(pending)} scheduled game(s)")
+        raise ConflictError(f"team {team['name']!r} still has {pending} scheduled game(s)")
     return ctx.store.transition("teams", int(team["id"]), "withdrawn")
 
 
