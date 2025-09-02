@@ -106,12 +106,25 @@ withdraw_statement = commands.transitioner("incident_witnesses", "withdrawn")
 cancel_action = commands.transitioner("incident_actions", "cancelled")
 
 
-@commands.options("status", "min_severity")
+@commands.options("status", "min_severity", "limit")
 def list_incidents(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    rows = commands.lister("safety_incidents", filters=("status",))(ctx, args)
+    """Incidents page; the severity floor filters in SQL, before LIMIT.
+
+    Filtering the lister's page in Python afterwards under-reported
+    whenever the first page filled with minor incidents and the
+    severe ones sat past it, so the floor is a bound comparison in
+    the query and the page is cut from matching rows only.
+    """
+    where = commands.filters_from(args, ("status",))
+    limit = commands.page_limit(args)
     if "min_severity" in args:
         floor = commands.require_int(args, "min_severity")
-        rows = [row for row in rows if int(row["severity"]) >= floor]
+        severity_band(floor)  # a floor outside 1-5 is a typed refusal
+        rows = ctx.store.list_compared(
+            "safety_incidents", "severity", ">=", floor, where=where, limit=limit
+        )
+    else:
+        rows = ctx.store.list("safety_incidents", where=where, limit=limit)
     for row in rows:
         row["band"] = severity_band(int(row["severity"]))
     return rows

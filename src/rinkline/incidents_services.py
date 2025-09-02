@@ -58,9 +58,16 @@ def _validate_witness(store: Store, values: Record) -> None:
         raise ValidationError("the reporter cannot witness their own report")
     if len(str(values["statement"]).strip()) < MIN_STATEMENT_CHARS:
         raise ValidationError(f"statement needs at least {MIN_STATEMENT_CHARS} characters")
-    for other in store.list("incident_witnesses", where={"incident_id": incident["id"]}):
-        same = str(other["witness_name"]).lower() == str(values["witness_name"]).lower()
-        if same and other["status"] != "withdrawn" and other["id"] != values.get("id"):
+    # The duplicate-witness match folds case in SQL and narrows to
+    # this incident there; only same-name rows reach Python.
+    matches = store.list_lower(
+        "incident_witnesses",
+        "witness_name",
+        str(values["witness_name"]),
+        where={"incident_id": incident["id"]},
+    )
+    for other in matches:
+        if other["status"] != "withdrawn" and other["id"] != values.get("id"):
             raise ConflictError(f"{values['witness_name']!r} already gave a statement")
 
 
@@ -124,12 +131,16 @@ SPECS = {s.table: s for s in (INCIDENT_SPEC, WITNESS_SPEC, ACTION_SPEC)}
 
 # -- service layer ---------------------------------------------------
 def unverified_actions(store: Store, incident_id: int) -> list[Record]:
-    """Corrective actions still open or unverified for an incident."""
-    return [
-        row
-        for row in store.list("incident_actions", where={"incident_id": incident_id})
-        if row["status"] in ("open", "done")
-    ]
+    """Corrective actions still open or unverified for an incident.
+
+    The status set is a bound ``IN`` filter in SQL, not a Python
+    pass over every action the incident ever had.
+    """
+    return store.list(
+        "incident_actions",
+        where={"incident_id": incident_id, "status": ("open", "done")},
+        order="due_at",
+    )
 
 
 def escalate_incident(store: Store, incident_id: int) -> Record:
@@ -235,12 +246,20 @@ def verify_action(store: Store, action_id: int, verifier: str, at: str) -> Recor
 
 
 def overdue_actions(store: Store, at: datetime) -> list[Record]:
-    """Open actions past due at an explicit date, earliest first."""
-    rows = [
-        row
-        for row in store.list("incident_actions", where={"status": "open"}, order="due_at")
-        if parse_ts(str(row["due_at"])) < at
-    ]
+    """Open actions past due at an explicit date, earliest first.
+
+    The due-date comparison is a bound SQL predicate over the open
+    actions; only rows already overdue leave the database, instead
+    of every open action being loaded to compare dates in Python.
+    """
+    rows = store.list_compared(
+        "incident_actions",
+        "due_at",
+        "<",
+        format_ts(at),
+        where={"status": "open"},
+        order="due_at",
+    )
     for row in rows:
         row["days_overdue"] = (at - parse_ts(str(row["due_at"]))).days
     return rows
@@ -273,6 +292,8 @@ def incident_summary(store: Store, start: datetime, end: datetime, at: datetime)
         ),
         "actions_open": store.count("incident_actions", {"status": "open"}),
         "actions_verified": store.count("incident_actions", {"status": "verified"}),
-        "actions_overdue": len(overdue_actions(store, at)),
+        "actions_overdue": store.count_compared(
+            "incident_actions", "due_at", "<", format_ts(at), where={"status": "open"}
+        ),
         "witness_statements": store.count("incident_witnesses"),
     }
