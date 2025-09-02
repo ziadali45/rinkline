@@ -52,9 +52,15 @@ def expected_energy_wh(meltwater_litres: int) -> int:
 
 
 def unmelted_litres(store: Store) -> int:
-    loads = [row for row in store.list("snowpit_loads") if row["status"] == "recorded"]
-    snow = commands.total_cents(loads, "snow_litres")
-    melt = commands.total_cents(loads, "meltwater_litres")
+    """Recorded snow minus melt water, summed in SQL.
+
+    The balance used to load every load ever dumped to add two
+    columns in Python; it is two bound-parameter aggregates over
+    the recorded rows, so the pit check stays flat as history grows.
+    """
+    recorded = {"status": "recorded"}
+    snow = store.sum_field("snowpit_loads", "snow_litres", recorded)
+    melt = store.sum_field("snowpit_loads", "meltwater_litres", recorded)
     return snow - melt
 
 
@@ -189,19 +195,17 @@ def clear_drain(
 
 
 def snowpit_summary(store: Store, start: datetime, end: datetime) -> Record:
-    """Loads, melt water, and energy over a window (manager)."""
-    loads = store.between(
-        "snowpit_loads",
-        "dumped_at",
-        start,
-        end,
-        where={"status": "recorded"},
-    )
-    snow = commands.total_cents(loads, "snow_litres")
-    melt = commands.total_cents(loads, "meltwater_litres")
-    energy = commands.total_cents(loads, "energy_wh")
+    """Loads, melt water, and energy over a window (manager).
+
+    Every figure is a SQL aggregate over the bound window; no load
+    rows leave the database to be counted or summed in Python.
+    """
+    window = store.window(start, end)
+    snow = window.total("snowpit_loads", "snow_litres", "dumped_at", status="recorded")
+    melt = window.total("snowpit_loads", "meltwater_litres", "dumped_at", status="recorded")
+    energy = window.total("snowpit_loads", "energy_wh", "dumped_at", status="recorded")
     return {
-        "loads": len(loads),
+        "loads": window.count("snowpit_loads", "dumped_at", status="recorded"),
         "snow_litres": snow,
         "meltwater_litres": melt,
         "melt_ratio_bps": melt_ratio_bps(snow, melt) if snow else 0,
