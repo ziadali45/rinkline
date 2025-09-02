@@ -101,8 +101,14 @@ def prune_audit(conn: sqlite3.Connection, before: str, at: str) -> dict[str, Any
             f"audit retention is {AUDIT_RETENTION_DAYS} days: cutoff {before} "
             f"is younger than {format_ts(floor)}"
         )
+    # Join the caller's transaction when one is open (the CLI runs
+    # the prune and its audit row in one store transaction);
+    # committing here would publish the delete before the audit row
+    # describing it exists. Standalone, commit our own delete.
+    caller_transaction = conn.in_transaction
     cursor = conn.execute("DELETE FROM audit_log WHERE created_at < ?", (format_ts(cutoff),))
-    conn.commit()
+    if not caller_transaction:
+        conn.commit()
     return {"pruned": int(cursor.rowcount), "before": format_ts(cutoff), "at": format_ts(run_at)}
 
 

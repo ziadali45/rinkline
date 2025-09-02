@@ -113,7 +113,15 @@ def run(argv: list[str]) -> Any:
             raise
         ctx = Context(conn=conn, store=store, actor=actor)
         try:
-            result = command.handler(ctx, options)
+            # The handler's writes and its ok audit row commit in
+            # one store transaction: an actor created (or any record
+            # written) and the audit row describing it land together
+            # or not at all. On failure the transaction has rolled
+            # back before the error audit below is recorded, so the
+            # failure row persists without the refused writes.
+            with store.transaction():
+                result = command.handler(ctx, options)
+                record_audit(conn, actor.name, command_name, "ok")
         except RinklineError as exc:
             record_audit(conn, actor.name, command_name, "error", exc.code)
             raise
@@ -135,7 +143,6 @@ def run(argv: list[str]) -> Any:
                 error_type=type(exc).__name__,
             )
             raise InternalError(f"internal error during {command_name}") from exc
-        record_audit(conn, actor.name, command_name, "ok")
         configure_logging().info(
             "command_ok", command=command_name, actor=actor.name, role=actor.role
         )

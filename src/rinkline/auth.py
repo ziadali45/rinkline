@@ -8,6 +8,11 @@ error rather than falling back to an unsalted hash.
 ``PERMISSION_MAP`` is the single source of truth for who may run what.
 It is pinned in both directions against the CLI command registry: every
 command must appear here, and every entry here must be a real command.
+
+Actor writes join the caller's transaction under a savepoint: they
+never ``commit()`` directly, so an actor created inside a store
+transaction rolls back with it, and the CLI's audit row for the
+command commits or rolls back with the actor it describes.
 """
 
 from __future__ import annotations
@@ -17,6 +22,8 @@ import hmac
 import os
 import secrets
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from rinkline.dates import now_text
@@ -97,10 +104,35 @@ def verify_token(token: str, stored: str) -> bool:
     return hmac.compare_digest(candidate, stored)
 
 
+@contextmanager
+def _actor_write(conn: sqlite3.Connection) -> Iterator[None]:
+    """Savepoint discipline for actor writes, like the store's.
+
+    Inside a caller transaction the savepoint merges on release and
+    rolls back alone on failure, so the caller — never this module
+    — decides when the write commits. Standalone, releasing the
+    outermost savepoint is the commit, so a direct caller still
+    gets a durable actor without an explicit transaction.
+    """
+    conn.execute("SAVEPOINT rinkline_actor")
+    try:
+        yield
+    except BaseException:
+        conn.execute("ROLLBACK TO rinkline_actor")
+        conn.execute("RELEASE rinkline_actor")
+        raise
+    conn.execute("RELEASE rinkline_actor")
+
+
 def create_actor(
     conn: sqlite3.Connection, name: str, role: str, token: str | None = None
 ) -> tuple[Actor, str]:
-    """Register an actor; returns the actor and its one-time token."""
+    """Register an actor; returns the actor and its one-time token.
+
+    The insert joins the caller's transaction (see ``_actor_write``);
+    a duplicate name refuses inside the savepoint, leaving any
+    caller writes before it untouched.
+    """
     if role not in ROLE_RANK:
         raise ValidationError(f"role must be one of {', '.join(ROLES)}: {role!r}")
     clean = name.strip()
@@ -110,16 +142,17 @@ def create_actor(
     if len(issued) < 12:
         raise ValidationError("token must be at least 12 characters")
     stamp = now_text()
-    try:
-        cursor = conn.execute(
-            "INSERT INTO actors (name, role, token_hash, active, created_at, updated_at)"
-            " VALUES (?, ?, ?, 1, ?, ?)",
-            (clean, role, hash_token(issued), stamp, stamp),
-        )
-    except sqlite3.IntegrityError:
-        raise ValidationError(f"actor {clean!r} already exists") from None
-    conn.commit()
-    return Actor(id=int(cursor.lastrowid or 0), name=clean, role=role), issued
+    with _actor_write(conn):
+        try:
+            cursor = conn.execute(
+                "INSERT INTO actors (name, role, token_hash, active, created_at, updated_at)"
+                " VALUES (?, ?, ?, 1, ?, ?)",
+                (clean, role, hash_token(issued), stamp, stamp),
+            )
+        except sqlite3.IntegrityError:
+            raise ValidationError(f"actor {clean!r} already exists") from None
+        actor_id = int(cursor.lastrowid or 0)
+    return Actor(id=actor_id, name=clean, role=role), issued
 
 
 def authenticate(conn: sqlite3.Connection, name: str | None, token: str | None) -> Actor:
@@ -138,12 +171,18 @@ def authenticate(conn: sqlite3.Connection, name: str | None, token: str | None) 
 
 
 def deactivate_actor(conn: sqlite3.Connection, name: str) -> None:
-    cursor = conn.execute(
-        "UPDATE actors SET active = 0, updated_at = ? WHERE name = ?", (now_text(), name)
-    )
-    conn.commit()
-    if cursor.rowcount == 0:
-        raise ValidationError(f"actor {name!r} does not exist")
+    """Deactivate an actor inside the caller's transaction.
+
+    The existence check runs before the savepoint releases, so an
+    unknown name refuses without committing anything — the old code
+    committed first and raised afterwards.
+    """
+    with _actor_write(conn):
+        cursor = conn.execute(
+            "UPDATE actors SET active = 0, updated_at = ? WHERE name = ?", (now_text(), name)
+        )
+        if cursor.rowcount == 0:
+            raise ValidationError(f"actor {name!r} does not exist")
 
 
 def list_actors(conn: sqlite3.Connection) -> list[dict[str, object]]:
