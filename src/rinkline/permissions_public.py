@@ -201,6 +201,13 @@ VIEWER_GROUPS: dict[str, str] = {
     "kitrepairs": "catalogue quote",
     "cryo": "catalogue quote",
     "lasershow": "catalogue quote",
+    "broomball": "catalogue quote",
+    "jumbotron": "catalogue quote",
+    "cloakroom": "catalogue quote",
+    "apiary": "catalogue quote",
+    "radon": "catalogue quote",
+    "vaccination": "catalogue quote",
+    "fireworks": "catalogue quote",
 }
 
 
@@ -390,4 +397,11 @@ OPERATOR_GROUPS: dict[str, str] = {
     "kitrepairs": "job-ready job-start labour part-fit pay",
     "cryo": "complete oxygen-check screen",
     "lasershow": "check-in safety-check show-complete",
+    "broomball": "result return",
+    "jumbotron": "fault fault-repair reading show-play",
+    "cloakroom": "audit collect store",
+    "apiary": "inspect",
+    "radon": "place read",
+    "vaccination": "arrive fridge-check session-open",
+    "fireworks": "check-in fire weather-check",
 }

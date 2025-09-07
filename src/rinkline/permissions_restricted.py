@@ -330,6 +330,31 @@ MANAGER_GROUPS: dict[str, str] = {
         "book calibration-due confirm effect-add position projector-add "
         "projectors show-add show-cancel shows summary ticket-cancel tickets"
     ),
+    "broomball": (
+        "equipment equipment-add fixture-add fixture-cancel fixtures loan "
+        "loans lost overdue player-add players position summary team-add teams"
+    ),
+    "jumbotron": (
+        "board-add boards calibration-due faults position show-add "
+        "show-cancel shows spot spot-cancel spots summary"
+    ),
+    "cloakroom": "dispose history position summary sweep tickets",
+    "apiary": (
+        "due harvest harvests hive-add hives inspections position sale "
+        "sales summary treat treatments"
+    ),
+    "radon": (
+        "action detector-add detectors placements position readings "
+        "remediate remediations retest-due summary"
+    ),
+    "vaccination": (
+        "appointments batch-add batches book dose expiring position "
+        "session-add session-close sessions summary wastage"
+    ),
+    "fireworks": (
+        "book confirm display-add display-cancel displays misfire "
+        "position shell-add shells summary tickets"
+    ),
 }
 
 
