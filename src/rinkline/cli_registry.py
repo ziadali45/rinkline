@@ -254,6 +254,15 @@ _SLICE_NAMES = (
     "kit_repairs",
     "cryotherapy",
     "laser_show",
+    # Venue depth next: broomball, jumbotron, cloakroom, apiary,
+    # radon, vaccination clinic, and fireworks.
+    "broomball",
+    "jumbotron",
+    "cloakroom",
+    "apiary",
+    "radon",
+    "vaccination",
+    "fireworks",
 )
 
 
