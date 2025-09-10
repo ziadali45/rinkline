@@ -8,6 +8,31 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+### Added
+
+- Seven venue slices: broomball (teams, fixtures, loaned kit),
+  jumbotron (LED boards, sponsor spots, faults), cloakroom
+  (tagged property and unclaimed disposal), apiary (roof hives,
+  mite counts, honey), radon (long measurements and
+  remediation), vaccination clinic (batches, cold chain, doses),
+  and fireworks (displays, fallout lines, misfires), with
+  migrations 236-242.
+
+### Changed
+
+- `incidents list --min-severity` now filters in SQL before the
+  page limit instead of filtering the returned page in Python,
+  which silently under-reported severe incidents.
+- Snowpit balances and summaries, incident overdue actions, and
+  league roster, reschedule, and withdraw checks aggregate or
+  filter in SQL instead of loading whole tables.
+- Actor creation and deactivation join the caller's transaction
+  under a savepoint, and a command's writes and its ok audit row
+  commit together; neither commits on its own any more.
+- The largest service modules split their constants, pure rules,
+  validators, and specs into `*_domain` siblings; the service
+  functions and re-exported names are unchanged.
+
 ## 0.2.0 - 2026-12-26
 
 ### Added
