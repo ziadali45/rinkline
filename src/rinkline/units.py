@@ -11,14 +11,18 @@ re-export the conversion their domain speaks in.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
+from rinkline.dates import parse_ts
 from rinkline.errors import ValidationError
 
 __all__ = (
+    "basis_points",
     "bq_from_decimal",
     "grams_from_kg",
     "ml_from_litres",
+    "notice_refund_cents",
     "tenths_from_celsius",
     "watts_from_kw",
 )
@@ -66,3 +70,38 @@ def bq_from_decimal(value: Decimal) -> int:
     if becquerels < 0:
         raise ValidationError("becquerels must not be negative")
     return becquerels
+
+
+def basis_points(part: int, total: int, label: str = "total") -> int:
+    """Exact share of a whole in basis points, bounds refused.
+
+    Slices kept spelling ``part * 10_000 // total`` with their own
+    guard for a zero or over-full whole; the guard lives here once
+    and the slice keeps only its domain wording for the whole.
+    """
+    if total < 1:
+        raise ValidationError(f"{label} must be positive")
+    if part < 0 or part > total:
+        raise ValidationError(f"share must sit inside {label}")
+    return part * 10_000 // total
+
+
+def notice_refund_cents(
+    fee_cents: int,
+    starts_at: str,
+    cancelled_at: str,
+    tiers: tuple[tuple[int, int], ...],
+) -> int:
+    """Refund by notice ladder: (notice hours, basis points) tiers.
+
+    Slices kept spelling the same descending notice ladder with
+    their own hours and shares; the ladder walk lives here once
+    and each slice states only its tiers, widest notice first.
+    """
+    if fee_cents < 0:
+        raise ValidationError("fee_cents must not be negative")
+    notice = parse_ts(starts_at, "starts_at") - parse_ts(cancelled_at, "cancelled_at")
+    for hours, share in tiers:
+        if notice >= timedelta(hours=hours):
+            return fee_cents * share // 10_000
+    return 0
