@@ -47,6 +47,8 @@ from rinkline.migrations_season import SEASON_ROWS
 from rinkline.migrations_site import SITE_ROWS
 from rinkline.migrations_slices import SLICE_ROWS
 from rinkline.migrations_venue import VENUE_ROWS
+from rinkline.migrations_venue_final import VENUE_FINAL_ROWS
+from rinkline.migrations_venue_late import VENUE_LAST_ROWS, VENUE_LATE_ROWS
 from rinkline.migrations_venue_next import VENUE_NEXT_ROWS
 
 
@@ -96,6 +98,9 @@ _ROWS = (
     + HORIZON_ROWS
     + VENUE_ROWS
     + VENUE_NEXT_ROWS
+    + VENUE_LATE_ROWS
+    + VENUE_FINAL_ROWS
+    + VENUE_LAST_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
