@@ -208,8 +208,14 @@ VIEWER_GROUPS: dict[str, str] = {
     "radon": "catalogue quote",
     "vaccination": "catalogue quote",
     "fireworks": "catalogue quote",
+    "climbing": "catalogue quote",
+    "sauna": "catalogue quote",
+    "archery": "catalogue quote",
+    "toollibrary": "catalogue quote",
+    "hearing": "catalogue quote",
+    "farmersmarket": "catalogue quote",
+    "repaircafe": "catalogue quote",
 }
-
 
 OPERATOR_GROUPS: dict[str, str] = {
     "addons": "cancel fulfil order",
@@ -404,4 +410,11 @@ OPERATOR_GROUPS: dict[str, str] = {
     "radon": "place read",
     "vaccination": "arrive fridge-check session-open",
     "fireworks": "check-in fire weather-check",
+    "climbing": "ascent-record belay-check check-in fall-record harness-return route-close",
+    "sauna": "check-in cleaning fault-report incident-record reading",
+    "archery": "check-in end-record inspection session-complete session-open",
+    "toollibrary": "maintenance tool-return",
+    "hearing": "calibration check-in threshold-record",
+    "farmersmarket": "check-in inspection waste-record",
+    "repaircafe": "item-collect job-finish job-start part-use",
 }
