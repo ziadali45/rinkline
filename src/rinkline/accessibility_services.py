@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ValidationError
 from rinkline.store import Record, Store, count, ref, spec, stamp, status, text
@@ -266,56 +265,80 @@ def fulfil_adjustment(store: Store, adjustment_id: int, fulfilled_at: str) -> Re
 
 
 def overdue_defects(store: Store, at: datetime) -> list[Record]:
-    """Open defects past their remedy deadline at ``at``."""
+    """Open defects past their remedy deadline at ``at``.
+
+    The deadline comparison runs in SQL before any row leaves the
+    database, so a long register of in-date defects costs one
+    bounded range scan, not a whole-table load filtered here.
+    """
     rows: list[Record] = []
-    for defect in store.list("access_defects", where={"status": "open"}, order="deadline_at"):
-        if parse_ts(str(defect["deadline_at"])) < at:
-            rows.append(
-                {
-                    "id": defect["id"],
-                    "feature": defect["feature"],
-                    "severity": defect["severity"],
-                    "deadline_at": defect["deadline_at"],
-                    "days_overdue": (at - parse_ts(str(defect["deadline_at"]))).days,
-                }
-            )
+    overdue = store.list_compared(
+        "access_defects",
+        "deadline_at",
+        "<",
+        format_ts(at),
+        where={"status": "open"},
+        order="deadline_at",
+    )
+    for defect in overdue:
+        rows.append(
+            {
+                "id": defect["id"],
+                "feature": defect["feature"],
+                "severity": defect["severity"],
+                "deadline_at": defect["deadline_at"],
+                # Calendar days overdue: a deadline at 09:00 is ten
+                # days overdue on the morning ten dates later, not
+                # nine whole 24-hour spans.
+                "days_overdue": (at.date() - parse_ts(str(defect["deadline_at"])).date()).days,
+            }
+        )
     return rows
 
 
 def accessibility_summary(store: Store, start: datetime, end: datetime) -> Record:
-    """Latest score, open defects, checks, and adjustments."""
-    audits = store.list_between(
-        "access_audits",
-        "audited_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
+    """Latest score, open defects, checks, and adjustments.
+
+    Every figure is a bound-parameter SQL aggregate: windowed
+    counts and groupings for audits, checks, and adjustments, and
+    standing counts for the defect register. No table is loaded
+    to be filtered or tallied in Python, and the latest score is
+    one ``ORDER BY ... LIMIT 1`` row inside the same window.
+    """
+    window = store.window(start, end)
+    latest = store.conn.execute(
+        "SELECT score_bps FROM access_audits"
+        " WHERE status = ? AND audited_at >= ? AND audited_at < ?"
+        " ORDER BY audited_at DESC, id DESC LIMIT 1",
+        ("recorded", format_ts(start), format_ts(end)),
+    ).fetchone()
+    open_by_severity = store.group_counts(
+        "access_defects", "severity", where={"status": "open"}, choices=SEVERITIES
     )
-    checks = store.list_between(
-        "access_checks",
-        "checked_at",
-        format_ts(start),
-        format_ts(end),
-        where={"status": "recorded"},
+    adjustment_statuses = store.group_counts(
+        "access_adjustments",
+        "status",
+        window=("requested_at", start, end),
+        choices=("open", "fulfilled", "declined"),
     )
-    adjustments = store.list_between(
-        "access_adjustments", "requested_at", format_ts(start), format_ts(end)
-    )
-    defects = store.list("access_defects")
-    open_defects = [d for d in defects if d["status"] == "open"]
     return {
-        "audits": len(audits),
-        "latest_score_bps": int(audits[-1]["score_bps"]) if audits else 0,
-        "open_defects": len(open_defects),
-        "open_by_severity": commands.counts_by(open_defects, "severity", SEVERITIES),
-        "critical_open": sum(1 for d in open_defects if d["severity"] == "critical"),
-        "closed_defects": commands.count_where(defects, "status", "closed"),
-        "checks": len(checks),
-        "faulty_checks": commands.count_where(checks, "result", "faulty"),
-        "adjustments": len(adjustments),
-        "adjustments_open": commands.count_where(adjustments, "status", "open"),
-        "adjustments_fulfilled": commands.count_where(adjustments, "status", "fulfilled"),
-        "adjustments_by_category": commands.counts_by(
-            adjustments, "category", ADJUSTMENT_CATEGORIES
+        "audits": window.count("access_audits", "audited_at", status="recorded"),
+        "latest_score_bps": int(latest["score_bps"]) if latest is not None else 0,
+        "open_defects": sum(open_by_severity.values()),
+        "open_by_severity": open_by_severity,
+        "critical_open": open_by_severity["critical"],
+        "closed_defects": store.count("access_defects", {"status": "closed"}),
+        "checks": window.count("access_checks", "checked_at", status="recorded"),
+        "faulty_checks": window.count(
+            "access_checks", "checked_at", status="recorded", result="faulty"
+        ),
+        "adjustments": sum(adjustment_statuses.values()),
+        "adjustments_open": adjustment_statuses["open"],
+        "adjustments_fulfilled": adjustment_statuses["fulfilled"],
+        "adjustments_by_category": store.group_counts(
+            "access_adjustments",
+            "category",
+            window=("requested_at", start, end),
+            choices=ADJUSTMENT_CATEGORIES,
         ),
     }
