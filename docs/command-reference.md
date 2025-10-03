@@ -67,6 +67,24 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline air list` | viewer | `--level`, `--status`, `--sheet-id`, `--limit` | List air readings. |
 | `rinkline air record` | operator | `--sheet-id`, `--measured-at`, `--co-ppm`, `--no2-ppm`, `--co2-ppm`, `--ventilation-on` | Record an air reading; level derived. |
 | `rinkline air summary` | viewer | `--from`, `--to` | Levels over a window. |
+| `rinkline allotments catalogue` | viewer | — | Crops and soil types. |
+| `rinkline allotments harvest` | operator | `--planting-id`, `--harvested-at`, `--harvested-grams` | Harvest a planting. |
+| `rinkline allotments inspect` | operator | `--tenancy-id`, `--inspected-at`, `--inspector-name`, `--cultivated-bp`, `--weeds-bp` | Inspect a plot. |
+| `rinkline allotments inspections` | manager | `--result`, `--status`, `--limit` | Inspection register (manager). |
+| `rinkline allotments let` | manager | `--plot-id`, `--tenant-id`, `--starts-at`, `--ends-at` | Let a vacant plot (manager). |
+| `rinkline allotments plantings` | manager | `--crop`, `--status`, `--limit` | Planting register (manager). |
+| `rinkline allotments plot-add` | manager | `--code`, `--area-m2`, `--soil`, `--water-connected`, `--shed` | Register a plot (manager). |
+| `rinkline allotments plots` | manager | `--soil`, `--status`, `--limit` | Plot register (manager). |
+| `rinkline allotments position` | manager | `--plot-id` | One plot's tenancy and harvest (manager). |
+| `rinkline allotments quote` | viewer | `--area-m2`, `--water-connected`, `--crop`, `--bed-length-cm` | Rent, plants, and expected yield. |
+| `rinkline allotments sow` | operator | `--tenancy-id`, `--crop`, `--area-m2`, `--sown-at` | Sow a crop. |
+| `rinkline allotments summary` | manager | `--from`, `--to` | Allotment summary over a window (manager). |
+| `rinkline allotments tenancies` | manager | `--status`, `--plot-id`, `--limit` | Tenancy register (manager). |
+| `rinkline allotments tenancies-due` | manager | `--at`, `--within-days` | Tenancies ending soon (manager). |
+| `rinkline allotments tenancy-end` | manager | `--tenancy-id`, `--ended-at` | End a tenancy (manager). |
+| `rinkline allotments tenant-add` | manager | `--name`, `--email`, `--household-size`, `--distance-m`, `--joined-at` | Register a tenant (manager). |
+| `rinkline allotments tenants` | manager | `--status`, `--limit` | Tenant register (manager). |
+| `rinkline allotments water-read` | operator | `--plot-id`, `--read-at`, `--opening-litres`, `--closing-litres` | Read a water meter. |
 | `rinkline ammonia act` | operator | `--check-id`, `--action`, `--acted-at` | Record an action against a check. |
 | `rinkline ammonia actions` | viewer | `--action`, `--check-id`, `--limit` | List recorded actions. |
 | `rinkline ammonia alerts` | viewer | — | Latest uncleared alert per zone. |
@@ -160,6 +178,25 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline assets summary` | manager | `--from`, `--to` | Asset summary (manager). |
 | `rinkline assets value` | manager | `--asset-id`, `--valued-at` | Value an asset (manager). |
 | `rinkline assets write-off` | manager | `--asset-id`, `--at` | Write off an asset (manager). |
+| `rinkline astronomy catalogue` | viewer | — | Telescope and object kinds. |
+| `rinkline astronomy eyepiece-add` | manager | `--code`, `--focal-mm`, `--field-degrees` | Register an eyepiece (manager). |
+| `rinkline astronomy eyepieces` | manager | `--status`, `--limit` | Eyepiece register (manager). |
+| `rinkline astronomy loan` | manager | `--telescope-id`, `--observer-id`, `--starts-at`, `--due-at` | Loan a telescope (manager). |
+| `rinkline astronomy loan-return` | operator | `--loan-id`, `--returned-at` | Return a telescope. |
+| `rinkline astronomy loans` | manager | `--status`, `--limit` | Loan register (manager). |
+| `rinkline astronomy night-add` | manager | `--title`, `--site-label`, `--starts-at`, `--ends-at`, `--bortle`, `--cloud-bp`, `--moon-bp`, `--wind-kmh` | Schedule an observing night (manager). |
+| `rinkline astronomy night-held` | operator | `--id` | Mark a night held. |
+| `rinkline astronomy nights` | manager | `--status`, `--limit` | Observing night register (manager). |
+| `rinkline astronomy observation-record` | operator | `--night-id`, `--telescope-id`, `--eyepiece-id`, `--observer-id`, `--object-name`, `--object-kind`, `--magnitude-tenths`, `--seeing-tenths`, `--observed-at` | Record an observation. |
+| `rinkline astronomy observations` | manager | `--object-kind`, `--status`, `--night-id`, `--limit` | Observation register (manager). |
+| `rinkline astronomy observer-add` | manager | `--name`, `--email`, `--joined-at` | Register an observer (manager). |
+| `rinkline astronomy observers` | manager | `--status`, `--limit` | Observer register (manager). |
+| `rinkline astronomy position` | manager | `--night-id` | One night's observations (manager). |
+| `rinkline astronomy quote` | viewer | `--aperture-mm`, `--focal-mm`, `--eyepiece-mm`, `--bortle` | Magnification and limiting magnitude. |
+| `rinkline astronomy summary` | manager | `--from`, `--to` | Astronomy summary over a window (manager). |
+| `rinkline astronomy telescope-add` | manager | `--code`, `--kind`, `--aperture-mm`, `--focal-mm`, `--serviced-at` | Register a telescope (manager). |
+| `rinkline astronomy telescopes` | manager | `--kind`, `--status`, `--limit` | Telescope register (manager). |
+| `rinkline astronomy telescopes-due` | manager | `--at`, `--within-days` | Telescope services lapsing soon (manager). |
 | `rinkline auction bids` | manager | `--status`, `--lot-id`, `--limit` | Bids on a lot (manager). |
 | `rinkline auction cancel-lot` | manager | `--lot-id` | Cancel a lot with no bids (manager). |
 | `rinkline auction catalogue` | viewer | — | Auction increment and deposit rules. |
@@ -392,6 +429,42 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline chemicals spill` | operator | `--chemical-id`, `--spilled-at`, `--litres-tenths` | Report a spill. |
 | `rinkline chemicals stock` | manager | `--zone`, `--hazard-class`, `--status`, `--limit` | Chemical stock (manager). |
 | `rinkline chemicals summary` | manager | `--from`, `--to` | Chemical summary (manager). |
+| `rinkline chess catalogue` | viewer | — | Openings and puzzle themes. |
+| `rinkline chess game-record` | operator | `--night-id`, `--white-id`, `--black-id`, `--board`, `--opening`, `--result`, `--moves`, `--played-at` | Record a rated game. |
+| `rinkline chess games` | manager | `--opening`, `--result`, `--night-id`, `--limit` | Game register (manager). |
+| `rinkline chess members-due` | manager | `--at`, `--within-days` | Memberships lapsing soon (manager). |
+| `rinkline chess night-add` | manager | `--title`, `--starts-at`, `--ends-at`, `--boards`, `--fee-cents` | Schedule a club night (manager). |
+| `rinkline chess nights` | manager | `--status`, `--limit` | Club night register (manager). |
+| `rinkline chess pay` | manager | `--player-id`, `--night-id`, `--amount-cents`, `--paid-at` | Pay a club-night fee (manager). |
+| `rinkline chess payments` | manager | `--status`, `--night-id`, `--limit` | Fee payment register (manager). |
+| `rinkline chess player-add` | manager | `--name`, `--email`, `--rating`, `--puzzle-rating`, `--member-until` | Register a player (manager). |
+| `rinkline chess players` | manager | `--status`, `--limit` | Player register (manager). |
+| `rinkline chess position` | manager | `--night-id` | One night's boards and fees (manager). |
+| `rinkline chess puzzle-add` | manager | `--code`, `--theme`, `--rating`, `--solution-moves` | Add a puzzle (manager). |
+| `rinkline chess puzzle-attempt` | operator | `--puzzle-id`, `--player-id`, `--attempted-at`, `--solved`, `--seconds` | Attempt a puzzle. |
+| `rinkline chess puzzles` | manager | `--theme`, `--status`, `--limit` | Puzzle register (manager). |
+| `rinkline chess quote` | viewer | `--rating`, `--opponent-rating`, `--score-bp`, `--games-played` | Rating delta for a result shape. |
+| `rinkline chess standings` | manager | `--night-id` | One night's standings (manager). |
+| `rinkline chess summary` | manager | `--from`, `--to` | Chess summary over a window (manager). |
+| `rinkline choir attendance-mark` | operator | `--rehearsal-id`, `--singer-id`, `--present` | Mark attendance. |
+| `rinkline choir balance` | manager | — | Voice balance (manager). |
+| `rinkline choir catalogue` | viewer | — | Voice parts and piece languages. |
+| `rinkline choir copy-issue` | operator | `--piece-id`, `--singer-id`, `--issued-at` | Issue a music copy. |
+| `rinkline choir copy-return` | operator | `--issue-id` | Return a music copy. |
+| `rinkline choir eligibility` | manager | `--singer-id` | One singer's eligibility (manager). |
+| `rinkline choir performance-add` | manager | `--title`, `--starts-at`, `--venue-label`, `--base-ticket-cents`, `--interval` | Schedule a performance (manager). |
+| `rinkline choir performances` | manager | `--status`, `--limit` | Performance register (manager). |
+| `rinkline choir piece-add` | manager | `--title`, `--composer`, `--language`, `--duration-seconds`, `--difficulty`, `--copies` | Add a piece (manager). |
+| `rinkline choir pieces` | manager | `--language`, `--status`, `--limit` | Piece library (manager). |
+| `rinkline choir position` | manager | `--performance-id` | One performance's programme (manager). |
+| `rinkline choir programme-add` | manager | `--performance-id`, `--piece-id`, `--position` | Add a programme piece (manager). |
+| `rinkline choir quote` | viewer | `--base-cents`, `--pieces`, `--interval`, `--piece-seconds` | Ticket fee and programme length. |
+| `rinkline choir rehearsal-add` | manager | `--title`, `--starts-at`, `--ends-at`, `--venue-label`, `--conductor-name` | Schedule a rehearsal (manager). |
+| `rinkline choir rehearsal-held` | operator | `--id` | Mark a rehearsal held. |
+| `rinkline choir rehearsals` | manager | `--status`, `--limit` | Rehearsal register (manager). |
+| `rinkline choir singer-add` | manager | `--name`, `--email`, `--part`, `--range-semitones`, `--sight-reading-bp`, `--joined-at` | Register a singer (manager). |
+| `rinkline choir singers` | manager | `--part`, `--status`, `--limit` | Singer register (manager). |
+| `rinkline choir summary` | manager | `--from`, `--to` | Choir summary over a window (manager). |
 | `rinkline cleaning actions` | viewer | — | Open corrective actions. |
 | `rinkline cleaning audit` | operator | `--zone-id`, `--audited-at`, `--floors-score`, `--toilets-score`, `--lockers-score`, `--glass-score` | Score an audit; result derived. |
 | `rinkline cleaning audits` | viewer | `--result`, `--status`, `--zone-id`, `--limit` | List hygiene audits. |
@@ -739,6 +812,25 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline farmersmarket traders-due` | manager | `--at`, `--within-days` | Licences lapsing soon (manager). |
 | `rinkline farmersmarket waste` | manager | `--category`, `--status`, `--day-id`, `--limit` | Waste register (manager). |
 | `rinkline farmersmarket waste-record` | operator | `--day-id`, `--weighed-at`, `--category`, `--weight-grams` | Weigh one waste stream. |
+| `rinkline fencing bout-record` | operator | `--competition-id`, `--piste-id`, `--left-id`, `--right-id`, `--kind`, `--left-hits`, `--right-hits`, `--yellow-cards`, `--red-cards`, `--fenced-at` | Record a bout. |
+| `rinkline fencing bouts` | manager | `--kind`, `--winner`, `--competition-id`, `--limit` | Bout register (manager). |
+| `rinkline fencing catalogue` | viewer | — | Weapons and bout kinds. |
+| `rinkline fencing competition-add` | manager | `--title`, `--weapon`, `--starts-at`, `--ends-at`, `--capacity`, `--base-fee-cents` | Schedule a competition (manager). |
+| `rinkline fencing competition-start` | operator | `--id` | Start a competition. |
+| `rinkline fencing competitions` | manager | `--weapon`, `--status`, `--limit` | Competition register (manager). |
+| `rinkline fencing enter` | manager | `--competition-id`, `--fencer-id`, `--weapons-entered` | Enter a competition (manager). |
+| `rinkline fencing entries` | manager | `--weapon`, `--status`, `--competition-id`, `--limit` | Entry register (manager). |
+| `rinkline fencing entry-check-in` | operator | `--id` | Check in an entrant. |
+| `rinkline fencing fencer-add` | manager | `--name`, `--email`, `--weapon`, `--licence-until` | Register a fencer (manager). |
+| `rinkline fencing fencers` | manager | `--weapon`, `--status`, `--limit` | Fencer register (manager). |
+| `rinkline fencing kit-check` | operator | `--fencer-id`, `--checked-at`, `--checker-name`, `--weight-grams`, `--blade-cm`, `--mask-punch-grams` | Check a fencer's kit. |
+| `rinkline fencing licences-due` | manager | `--at`, `--within-days` | Licences lapsing soon (manager). |
+| `rinkline fencing piste-add` | manager | `--code`, `--length-m`, `--conductive` | Register a piste (manager). |
+| `rinkline fencing pistes` | manager | `--status`, `--limit` | Piste register (manager). |
+| `rinkline fencing position` | manager | `--competition-id` | One competition's entries and fees (manager). |
+| `rinkline fencing quote` | viewer | `--base-cents`, `--weapons-entered`, `--victories`, `--bouts` | Entry fee and victory share. |
+| `rinkline fencing standings` | manager | `--competition-id` | Pool standings (manager). |
+| `rinkline fencing summary` | manager | `--from`, `--to` | Fencing summary over a window (manager). |
 | `rinkline filmhire book` | manager | `--id` | Book once the deposit is paid (manager). |
 | `rinkline filmhire cancel` | manager | `--id`, `--cancelled-at` | Cancel a shoot; deposit by notice (manager). |
 | `rinkline filmhire catalogue` | viewer | — | Film hire pricing rules. |
@@ -1628,6 +1720,27 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline polling stations` | viewer | `--status`, `--limit` | Polling stations booked. |
 | `rinkline polling summary` | manager | `--from`, `--to` | Polling summary (manager). |
 | `rinkline polling tally` | operator | `--station-id`, `--hour-ending-at`, `--voters` | Tally one hour's voters. |
+| `rinkline pottery catalogue` | viewer | — | Clays and firing cones. |
+| `rinkline pottery firing-add` | manager | `--kiln-id`, `--kind`, `--cone`, `--starts-at`, `--ends-at`, `--operator-name` | Schedule a firing (manager). |
+| `rinkline pottery firing-complete` | operator | `--firing-id`, `--cracked-piece-ids` | Unload a cooled firing. |
+| `rinkline pottery firing-cool` | operator | `--id` | Move a firing to cooling. |
+| `rinkline pottery firing-start` | operator | `--id` | Start a firing. |
+| `rinkline pottery firings` | manager | `--kind`, `--status`, `--kiln-id`, `--limit` | Firing register (manager). |
+| `rinkline pottery glaze-add` | manager | `--code`, `--name`, `--colour`, `--stock-grams`, `--food-safe` | Add a glaze (manager). |
+| `rinkline pottery glaze-restock` | manager | `--glaze-id`, `--grams` | Restock a glaze (manager). |
+| `rinkline pottery glaze-use` | operator | `--piece-id`, `--glaze-id`, `--area-cm2`, `--coats` | Glaze a bisque piece. |
+| `rinkline pottery glazes` | manager | `--status`, `--limit` | Glaze register (manager). |
+| `rinkline pottery kiln-add` | manager | `--code`, `--name`, `--shelf-cm2`, `--max-celsius`, `--serviced-at` | Register a kiln (manager). |
+| `rinkline pottery kilns` | manager | `--status`, `--limit` | Kiln register (manager). |
+| `rinkline pottery kilns-due` | manager | `--at`, `--within-days` | Kiln services lapsing soon (manager). |
+| `rinkline pottery load` | operator | `--firing-id`, `--piece-id` | Load a piece into a firing. |
+| `rinkline pottery loads` | manager | `--status`, `--firing-id`, `--limit` | Load register (manager). |
+| `rinkline pottery piece-add` | manager | `--maker-name`, `--maker-email`, `--clay`, `--description`, `--weight-grams`, `--diameter-cm`, `--height-mm`, `--made-at` | Register a piece (manager). |
+| `rinkline pottery piece-collect` | operator | `--id` | Collect a fired piece. |
+| `rinkline pottery pieces` | manager | `--clay`, `--status`, `--limit` | Piece register (manager). |
+| `rinkline pottery position` | manager | `--firing-id` | One firing's load and fees (manager). |
+| `rinkline pottery quote` | viewer | `--clay`, `--wet-mm`, `--weight-grams`, `--cone`, `--kind` | Fired size and firing fee. |
+| `rinkline pottery summary` | manager | `--from`, `--to` | Pottery summary over a window (manager). |
 | `rinkline powerskating assess` | operator | `--clinic-id`, `--skater-name`, `--assessed-at`, `--stride-cm`, `--edge-score`, `--speed-tenths-kmh` | Record an assessment (operator). |
 | `rinkline powerskating assessments` | manager | `--status`, `--clinic-id`, `--limit` | Assessment register (manager). |
 | `rinkline powerskating cancel` | manager | `--id` | Cancel a clinic (manager). |
@@ -1984,6 +2097,24 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline seeding resolve-dispute` | manager | `--id`, `--upheld` | Resolve a points dispute (manager). |
 | `rinkline seeding summary` | manager | `--from`, `--to` | Seeding summary (manager). |
 | `rinkline seeding withdraw` | operator | `--id`, `--at` | Withdraw; a reserve inherits the seed. |
+| `rinkline seedlibrary borrow` | operator | `--packet-id`, `--member-id`, `--packets`, `--borrowed-at`, `--due-at` | Borrow seed packets. |
+| `rinkline seedlibrary catalogue` | viewer | — | Seed families and member tiers. |
+| `rinkline seedlibrary germination-test` | operator | `--packet-id`, `--tested-at`, `--tester-name`, `--sown`, `--sprouted` | Record a germination test. |
+| `rinkline seedlibrary loans` | manager | `--status`, `--limit` | Loan register (manager). |
+| `rinkline seedlibrary loans-due` | manager | `--at`, `--within-days` | Seed loans due soon (manager). |
+| `rinkline seedlibrary member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline seedlibrary members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
+| `rinkline seedlibrary packet-add` | manager | `--variety-id`, `--packed-year`, `--packets`, `--fresh-viability-bp`, `--donor-name` | Add packets (manager). |
+| `rinkline seedlibrary packet-restock` | manager | `--packet-id`, `--packets` | Restock packets (manager). |
+| `rinkline seedlibrary packets` | manager | `--status`, `--variety-id`, `--limit` | Packet register (manager). |
+| `rinkline seedlibrary position` | manager | `--variety-id`, `--at-year` | One variety's packets and loans (manager). |
+| `rinkline seedlibrary quote` | viewer | `--family`, `--fresh-bp`, `--years-stored`, `--harvest-grams` | Viability and packet count. |
+| `rinkline seedlibrary return` | operator | `--loan-id`, `--returned-at`, `--returned-grams`, `--at-year` | Return seed from a loan. |
+| `rinkline seedlibrary sowable` | viewer | `--month` | Varieties sowable in a month. |
+| `rinkline seedlibrary summary` | manager | `--from`, `--to` | Seed summary over a window (manager). |
+| `rinkline seedlibrary varieties` | manager | `--family`, `--status`, `--limit` | Variety register (manager). |
+| `rinkline seedlibrary variety-add` | manager | `--code`, `--name`, `--family`, `--sow-from-month`, `--sow-to-month`, `--packet-grams` | Add a variety (manager). |
+| `rinkline seedlibrary viability` | manager | `--packet-id`, `--at-year` | One packet's viability (manager). |
 | `rinkline sensory book` | manager | `--room-id`, `--booker-name`, `--booker-email`, `--starts-at`, `--party-size`, `--booked-at` | Book a calm session (manager). |
 | `rinkline sensory booking-cancel` | manager | `--id`, `--cancelled-at` | Cancel on the refund ladder (manager). |
 | `rinkline sensory bookings` | manager | `--status`, `--room-id`, `--limit` | Booking register (manager). |
