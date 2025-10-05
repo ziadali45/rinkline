@@ -219,19 +219,36 @@ def bows_due(store: Store, at: datetime, within_days: int) -> list[Record]:
 
 
 def range_position(store: Store, range_id: int) -> Record:
-    """Sessions, archers, money, and arrows for one range."""
+    """Sessions, archers, money, and arrows for one range.
+
+    Bookings and ends are aggregated through bound-parameter
+    joins on the session's range, so another range's register is
+    never loaded to be filtered by id sets in Python; the only
+    rows that leave the database are the two aggregate rows.
+    """
     archery_range = _range(store, range_id)
-    sessions = store.list("archery_sessions", where={"range_id": range_id})
-    session_ids = {int(row["id"]) for row in sessions}
-    bookings = [
-        row for row in store.list("archery_bookings") if int(row["session_id"]) in session_ids
-    ]
-    booking_ids = {int(row["id"]) for row in bookings}
-    ends = [
-        row
-        for row in store.list("archery_ends", where={"status": "recorded"})
-        if int(row["booking_id"]) in booking_ids
-    ]
+    booking_totals = store.conn.execute(
+        "SELECT"
+        " COALESCE(SUM(CASE WHEN b.status != 'cancelled' THEN 1 ELSE 0 END), 0)"
+        " AS archers,"
+        " COALESCE(SUM(b.paid_cents), 0) AS paid_cents,"
+        " COALESCE(SUM(b.refunded_cents), 0) AS refunded_cents"
+        " FROM archery_bookings b"
+        " JOIN archery_sessions s ON s.id = b.session_id"
+        " WHERE s.range_id = ?",
+        (range_id,),
+    ).fetchone()
+    end_totals = store.conn.execute(
+        "SELECT"
+        " COALESCE(SUM(e.arrows), 0) AS arrows_shot,"
+        " COALESCE(SUM(e.points), 0) AS points,"
+        " COALESCE(SUM(e.golds), 0) AS golds"
+        " FROM archery_ends e"
+        " JOIN archery_bookings b ON b.id = e.booking_id"
+        " JOIN archery_sessions s ON s.id = b.session_id"
+        " WHERE s.range_id = ? AND e.status = ?",
+        (range_id, "recorded"),
+    ).fetchone()
     return {
         "range_id": range_id,
         "code": archery_range["code"],
@@ -241,33 +258,31 @@ def range_position(store: Store, range_id: int) -> Record:
         "sessions_by_status": store.group_counts(
             "archery_sessions", "status", where={"range_id": range_id}, choices=SESSION_STATUSES
         ),
-        "archers": len([row for row in bookings if row["status"] != "cancelled"]),
-        "paid_cents": sum(int(row["paid_cents"]) for row in bookings),
-        "refunded_cents": sum(int(row["refunded_cents"]) for row in bookings),
-        "arrows_shot": sum(int(row["arrows"]) for row in ends),
-        "points": sum(int(row["points"]) for row in ends),
-        "golds": sum(int(row["golds"]) for row in ends),
+        "archers": int(booking_totals["archers"]),
+        "paid_cents": int(booking_totals["paid_cents"]),
+        "refunded_cents": int(booking_totals["refunded_cents"]),
+        "arrows_shot": int(end_totals["arrows_shot"]),
+        "points": int(end_totals["points"]),
+        "golds": int(end_totals["golds"]),
     }
 
 
 def archery_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Sessions, archers, money, and scoring over a window."""
     window = store.window(start, end)
-    sessions = window.rows("archery_sessions", "starts_at")
-    ends = window.rows("archery_ends", "shot_at", status="recorded")
-    arrows = sum(int(row["arrows"]) for row in ends)
-    points = sum(int(row["points"]) for row in ends)
+    arrows = window.total("archery_ends", "arrows", "shot_at", status="recorded")
+    points = window.total("archery_ends", "points", "shot_at", status="recorded")
     return {
-        "sessions": len(sessions),
+        "sessions": window.count("archery_sessions", "starts_at"),
         "bookings_by_status": store.group_counts(
             "archery_bookings", "status", choices=BOOKING_STATUSES
         ),
         "paid_cents": store.sum_field("archery_bookings", "paid_cents"),
         "refunded_cents": store.sum_field("archery_bookings", "refunded_cents"),
-        "ends": len(ends),
+        "ends": window.count("archery_ends", "shot_at", status="recorded"),
         "arrows_shot": arrows,
         "points": points,
-        "golds": sum(int(row["golds"]) for row in ends),
+        "golds": window.total("archery_ends", "golds", "shot_at", status="recorded"),
         "score_basis_points": score_basis_points(points, arrows) if arrows else 0,
         "bows_available": store.count("archery_bows", {"status": "available"}),
         "inspection_failures": window.count(
