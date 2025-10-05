@@ -10,33 +10,24 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from rinkline.climbing_wall_domain import ASCENT_SPEC as ASCENT_SPEC
 from rinkline.climbing_wall_domain import BELAY_FRESH_MINUTES as BELAY_FRESH_MINUTES
 from rinkline.climbing_wall_domain import BELAY_KNOTS as BELAY_KNOTS
-from rinkline.climbing_wall_domain import BELAY_SPEC as BELAY_SPEC
 from rinkline.climbing_wall_domain import BLOCK_MINUTES as BLOCK_MINUTES
-from rinkline.climbing_wall_domain import BOOKING_SPEC as BOOKING_SPEC
 from rinkline.climbing_wall_domain import BOOKING_STATUSES as BOOKING_STATUSES
 from rinkline.climbing_wall_domain import FALL_REVIEW_CM as FALL_REVIEW_CM
-from rinkline.climbing_wall_domain import FALL_SPEC as FALL_SPEC
 from rinkline.climbing_wall_domain import HARNESS_DEPOSIT_CENTS as HARNESS_DEPOSIT_CENTS
 from rinkline.climbing_wall_domain import HARNESS_FEE_CENTS as HARNESS_FEE_CENTS
 from rinkline.climbing_wall_domain import HARNESS_INSPECTION_DAYS as HARNESS_INSPECTION_DAYS
 from rinkline.climbing_wall_domain import HARNESS_SIZES as HARNESS_SIZES
-from rinkline.climbing_wall_domain import HARNESS_SPEC as HARNESS_SPEC
 from rinkline.climbing_wall_domain import HARNESS_STATUSES as HARNESS_STATUSES
-from rinkline.climbing_wall_domain import HIRE_SPEC as HIRE_SPEC
 from rinkline.climbing_wall_domain import HIRE_STATUSES as HIRE_STATUSES
 from rinkline.climbing_wall_domain import LANE_CAPACITY as LANE_CAPACITY
 from rinkline.climbing_wall_domain import MAX_CLIMB_MINUTES as MAX_CLIMB_MINUTES
 from rinkline.climbing_wall_domain import PEAK_UPLIFT_BASIS_POINTS as PEAK_UPLIFT_BASIS_POINTS
 from rinkline.climbing_wall_domain import ROUTE_GRADES as ROUTE_GRADES
 from rinkline.climbing_wall_domain import ROUTE_LIFE_DAYS as ROUTE_LIFE_DAYS
-from rinkline.climbing_wall_domain import ROUTE_SPEC as ROUTE_SPEC
 from rinkline.climbing_wall_domain import ROUTE_STATUSES as ROUTE_STATUSES
-from rinkline.climbing_wall_domain import SPECS as SPECS
 from rinkline.climbing_wall_domain import WALL_KINDS as WALL_KINDS
-from rinkline.climbing_wall_domain import WALL_SPEC as WALL_SPEC
 from rinkline.climbing_wall_domain import _wall as _wall
 from rinkline.climbing_wall_domain import ascent_points as ascent_points
 from rinkline.climbing_wall_domain import basis_points as basis_points
@@ -50,6 +41,15 @@ from rinkline.climbing_wall_domain import grams_from_kg as grams_from_kg
 from rinkline.climbing_wall_domain import harness_due_at as harness_due_at
 from rinkline.climbing_wall_domain import route_retires_at as route_retires_at
 from rinkline.climbing_wall_domain import wall_capacity as wall_capacity
+from rinkline.climbing_wall_specs import ASCENT_SPEC as ASCENT_SPEC
+from rinkline.climbing_wall_specs import BELAY_SPEC as BELAY_SPEC
+from rinkline.climbing_wall_specs import BOOKING_SPEC as BOOKING_SPEC
+from rinkline.climbing_wall_specs import FALL_SPEC as FALL_SPEC
+from rinkline.climbing_wall_specs import HARNESS_SPEC as HARNESS_SPEC
+from rinkline.climbing_wall_specs import HIRE_SPEC as HIRE_SPEC
+from rinkline.climbing_wall_specs import ROUTE_SPEC as ROUTE_SPEC
+from rinkline.climbing_wall_specs import SPECS as SPECS
+from rinkline.climbing_wall_specs import WALL_SPEC as WALL_SPEC
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
