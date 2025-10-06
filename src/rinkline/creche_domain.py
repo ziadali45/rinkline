@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import creating, recorded_spec, specs_of
+from rinkline.store_spec import creating, recorded_spec, require_computed, specs_of
 
 INCIDENT_KINDS = ("bump", "bite", "allergy", "illness", "other")
 MIN_BOOKING_MINUTES = 30
@@ -130,8 +130,7 @@ def _check_booking(store: Store, values: Record) -> None:
     child = store.get("creche_children", int(values["child_id"]))
     room = _room(store, int(child["room_id"]))
     expected = fee_cents(int(room["hourly_cents"]), minutes)
-    if int(values["fee_cents"]) != expected:
-        raise ValidationError(f"fee_cents must be the computed {expected}")
+    require_computed(values, "fee_cents", expected)
     if not creating(values):
         return
     if child["status"] != "registered":
@@ -155,8 +154,7 @@ def _check_booking(store: Store, values: Record) -> None:
 def _check_ratio(_store: Store, values: Record) -> None:
     needed = staff_needed(int(values["children_present"]), int(values["under_two_present"]))
     expected = 1 if int(values["staff_present"]) >= needed else 0
-    if int(values["passed"]) != expected:
-        raise ValidationError(f"passed must be the computed {expected} for {needed} staff needed")
+    require_computed(values, "passed", expected)
 
 
 def _check_incident(store: Store, values: Record) -> None:
