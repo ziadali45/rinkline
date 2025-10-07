@@ -13,7 +13,13 @@ from datetime import datetime, timedelta
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, recorded_spec, specs_of
+from rinkline.store_spec import (
+    SERVICE_TRANSITIONS,
+    creating,
+    recorded_spec,
+    require_computed,
+    specs_of,
+)
 from rinkline.units import ml_from_litres as ml_from_litres
 
 SCREENING_VALID_DAYS = 180
@@ -109,8 +115,7 @@ def _check_session(store: Store, values: Record) -> None:
             f"exceeds the {cap}-second cap"
         )
     expected = fee_cents(int(chamber["minute_cents"]), int(values["duration_seconds"]))
-    if int(values["fee_cents"]) != expected:
-        raise ValidationError(f"fee_cents must be the computed {expected}")
+    require_computed(values, "fee_cents", expected)
     if not creating(values):
         return
     if chamber["status"] != "in_service":
@@ -149,8 +154,7 @@ def _check_session(store: Store, values: Record) -> None:
 
 def _check_screening(_store: Store, values: Record) -> None:
     expected = 1 if screening_clears(int(values["systolic"]), int(values["diastolic"])) else 0
-    if int(values["cleared"]) != expected:
-        raise ValidationError(f"cleared must be the computed {expected} for this blood pressure")
+    require_computed(values, "cleared", expected)
 
 
 def _check_oxygen(_store: Store, values: Record) -> None:
