@@ -37,26 +37,28 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.parties_followup import (
+    feedback_followup,
+    feedback_position,
+    followup_position,
+    host_swap,
+    list_followups,
+    list_swaps,
+    record_followup,
+    swap_host,
+)
 from rinkline.parties_hosts import (
     confirm_host,
     feedback_add,
-    feedback_followup,
-    feedback_position,
     feedback_review,
-    followup_position,
     host_add,
-    host_swap,
     list_feedback,
-    list_followups,
     list_hosts,
-    list_swaps,
     party_staffing,
     record_feedback,
-    record_followup,
     review_feedback,
     roster_host,
     staffing,
-    swap_host,
 )
 from rinkline.parties_payments import balance, paid_cents, pay, recorded_payments
 from rinkline.parties_services import (

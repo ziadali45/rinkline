@@ -14,6 +14,7 @@ from datetime import datetime
 from rinkline import commands
 from rinkline.dates import format_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.parties_followup import FOLLOWUP_SPECS
 from rinkline.parties_hosts import HOST_SPECS
 from rinkline.parties_payments import PAYMENT_SPEC
 from rinkline.refunds import notice_refund_cents
@@ -134,7 +135,7 @@ GUEST_SPEC = spec(
 )
 
 
-SPECS = {s.table: s for s in (BOOKING_SPEC, PAYMENT_SPEC, GUEST_SPEC, *HOST_SPECS)}
+SPECS = {s.table: s for s in (BOOKING_SPEC, PAYMENT_SPEC, GUEST_SPEC, *HOST_SPECS, *FOLLOWUP_SPECS)}
 
 
 def party_summary(store: Store, start: datetime, end: datetime) -> Record:
