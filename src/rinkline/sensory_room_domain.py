@@ -25,7 +25,13 @@ from rinkline.store import (
     status,
     text,
 )
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, recorded_spec, specs_of
+from rinkline.store_spec import (
+    SERVICE_TRANSITIONS,
+    creating,
+    recorded_spec,
+    require_computed,
+    specs_of,
+)
 
 EQUIPMENT_KINDS = ("bubble_tube", "fibre_optics", "weighted_blanket", "swing", "projector", "other")
 CLEANING_METHODS = ("wipe", "launder", "steam", "uv")
@@ -92,8 +98,7 @@ def _check_booking(store: Store, values: Record) -> None:
     expected = session_fee_cents(
         int(room["price_cents"]), int(values["party_size"]), int(room["capacity"])
     )
-    if int(values["fee_cents"]) != expected:
-        raise ValidationError(f"fee_cents must be the computed {expected}")
+    require_computed(values, "fee_cents", expected)
     if not creating(values):
         return
     if room["status"] != "open":
@@ -137,8 +142,7 @@ def _check_reading(store: Store, values: Record) -> None:
         )
         else 0
     )
-    if int(values["passed"]) != expected:
-        raise ValidationError(f"passed must be the computed {expected} for this room")
+    require_computed(values, "passed", expected)
 
 
 ROOM_SPEC = spec(
