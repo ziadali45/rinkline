@@ -1,6 +1,7 @@
 """The permission map: minimum role per command, pinned both ways.
 
-The command groups live in ``permissions_public`` (viewer/operator)
+The command groups live in ``permissions_public`` (viewer),
+``permissions_operator`` (operator),
 and ``permissions_restricted`` (manager/admin), grouped by noun with
 every verb named explicitly, so each file stays reviewable and a
 slice's whole surface per role reads at a glance. This module
@@ -18,7 +19,8 @@ are written in the restricted file, not derived from a pattern.
 from __future__ import annotations
 
 from rinkline.errors import ConfigError
-from rinkline.permissions_public import OPERATOR_GROUPS, VIEWER_GROUPS
+from rinkline.permissions_operator import OPERATOR_GROUPS
+from rinkline.permissions_public import VIEWER_GROUPS
 from rinkline.permissions_restricted import ADMIN_GROUPS, MANAGER_GROUPS
 
 ROLES = ("viewer", "operator", "manager", "admin")

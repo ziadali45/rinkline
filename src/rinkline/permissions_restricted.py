@@ -11,7 +11,10 @@ appearing here must never also appear in ``permissions_public``;
 
 from __future__ import annotations
 
-from rinkline.permissions_manager import MANAGER_GROUPS as MANAGER_GROUPS
+from rinkline.permissions_manager import MANAGER_GROUPS as _MANAGER_GROUPS
+from rinkline.permissions_manager_late import MANAGER_GROUPS_LATE
+
+MANAGER_GROUPS: dict[str, str] = {**_MANAGER_GROUPS, **MANAGER_GROUPS_LATE}
 
 ADMIN_GROUPS: dict[str, str] = {
     "actors": "add deactivate",
