@@ -253,4 +253,13 @@ SLICE_NAMES = (
     "hearing_tests",
     "farmers_market",
     "repair_cafe",
+    # Community depth: chess, pottery, allotments, choir, fencing,
+    # astronomy, and the seed library.
+    "chess_club",
+    "pottery_studio",
+    "allotments",
+    "choir",
+    "fencing_club",
+    "astronomy_club",
+    "seed_library",
 )
