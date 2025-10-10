@@ -38,6 +38,18 @@ def creating(values: Record) -> bool:
     return "id" not in values
 
 
+def require_computed(values: Record, field: str, expected: int) -> None:
+    """Refuse a stored integer that is not the computed value.
+
+    Slices pin derived money and shares on the row so history
+    stays explainable, and each validator spelled the same
+    compare-and-refuse; the refusal lives here once, naming the
+    field and the exact computed value the caller derived.
+    """
+    if int(values[field]) != expected:
+        raise ValidationError(f"{field} must be the computed {expected}")
+
+
 _KINDS = ("text", "int", "float", "bool", "ts")
 _IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
 
