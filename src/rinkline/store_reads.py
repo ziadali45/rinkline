@@ -14,7 +14,7 @@ from __future__ import annotations
 import builtins
 import sqlite3
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from rinkline.dates import format_ts, overlaps, parse_ts
@@ -218,6 +218,38 @@ class ReadQueries:
         return self.list_between(
             table, field, format_ts(start), format_ts(end), where=where, exclude=exclude
         )
+
+    def list_due(
+        self,
+        table: str,
+        field: str,
+        at: datetime,
+        within_days: int,
+        *,
+        where: Mapping[str, Any] | None = None,
+        max_days: int = 365,
+    ) -> builtins.list[Record]:
+        """Rows whose ``field`` lapses inside a stated horizon.
+
+        Due lists across slices repeated the horizon validation,
+        the half-open window, and the calendar days-left stamp;
+        that shape lives here once. The window is bound-parameter
+        SQL and ``days_left`` counts calendar dates, so a deadline
+        at 09:00 is thirty days away on the morning thirty dates
+        earlier, not twenty-nine whole spans.
+        """
+        if not 0 <= within_days <= max_days:
+            raise ValidationError(f"within_days must be 0-{max_days}")
+        rows = self.list_between(
+            table,
+            field,
+            format_ts(at),
+            format_ts(at + timedelta(days=within_days)),
+            where=where,
+        )
+        for row in rows:
+            row["days_left"] = (parse_ts(str(row[field])).date() - at.date()).days
+        return rows
 
     def overlapping(
         self,
