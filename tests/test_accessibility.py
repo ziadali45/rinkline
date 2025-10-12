@@ -173,3 +173,47 @@ def test_sensitive_accessibility_commands_need_manager(ctx_factory: Ctx) -> None
         require_permission(ctx_factory("manager").actor, command)
     require_permission(ctx_factory("operator").actor, "accessibility adjustment-add")
     require_permission(ctx_factory("viewer").actor, "accessibility catalogue")
+
+
+def test_summary_aggregates_exclude_outside_window_and_closed(
+    ctx_factory: Ctx, store: Store
+) -> None:
+    audit(ctx_factory)
+    # A later audit outside the window must not become the latest
+    # score, and its defect is closed before the summary runs.
+    access.audit(
+        ctx_factory("manager"),
+        {
+            "audited_at": "2027-04-01T09:00:00Z",
+            "report_at": "2027-04-02T09:00:00Z",
+            "auditor": "access team",
+            "standard": "BS 8300",
+            "results": "lift:pass,hearing_loop:pass",
+        },
+    )
+    access.check(
+        ctx_factory("operator"),
+        {"feature": "lift", "checked_at": "2027-02-06T09:00:00Z", "result": "faulty"},
+    )
+    access.check(
+        ctx_factory("operator"),
+        {"feature": "lift", "checked_at": "2027-04-06T09:00:00Z", "result": "faulty"},
+    )
+    report = access.accessibility_summary(
+        store, datetime(2027, 2, 1, tzinfo=UTC), datetime(2027, 3, 1, tzinfo=UTC)
+    )
+    assert report["audits"] == 1
+    assert report["latest_score_bps"] == 5000
+    assert report["checks"] == 1
+    assert report["faulty_checks"] == 1
+    # Standing register: the audit defect plus both check defects
+    # are open whatever the window, none closed yet.
+    assert report["open_defects"] == 3
+    assert report["critical_open"] == 3
+    assert report["closed_defects"] == 0
+    assert report["adjustments"] == 0
+    empty = access.accessibility_summary(
+        store, datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC)
+    )
+    assert empty["audits"] == 0
+    assert empty["latest_score_bps"] == 0
