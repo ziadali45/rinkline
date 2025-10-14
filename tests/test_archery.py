@@ -216,3 +216,34 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
     )
     assert booking["fee_cents"] == 900
     assert booking["bow_id"] is None
+
+
+def test_range_position_aggregates_exclude_other_ranges(store: Store) -> None:
+    north = _range(store)
+    south = store.create(
+        "archery_ranges",
+        {"code": "RNG-2", "name": "South field", "lanes": 2, "max_distance_m": 70},
+    )
+    north_session = _session(store, int(north["id"]))
+    south_session = _session(store, int(south["id"]))
+    north_booking = _book(store, int(north_session["id"]), "ana@example.org", 1)
+    south_booking = _book(store, int(south_session["id"]), "bea@example.org", 1)
+    store.patch("archery_bookings", int(north_booking["id"]), paid_cents=900)
+    store.patch("archery_bookings", int(south_booking["id"]), paid_cents=700)
+    ar.check_in_archer(store, int(north_booking["id"]), "2027-01-10T10:00:00Z")
+    ar.check_in_archer(store, int(south_booking["id"]), "2027-01-10T10:00:00Z")
+    ar.record_end(store, int(north_booking["id"]), "2027-01-10T10:30:00Z", 6, 54, 3, 0)
+    ar.record_end(store, int(south_booking["id"]), "2027-01-10T10:30:00Z", 6, 60, 6, 0)
+    position = ar.range_position(store, int(north["id"]))
+    assert position["archers"] == 1
+    assert position["paid_cents"] == 900
+    assert position["refunded_cents"] == 0
+    assert position["arrows_shot"] == 6
+    assert position["points"] == 54
+    assert position["golds"] == 3
+    summary = ar.archery_summary(store, JAN, FEB)
+    assert summary["sessions"] == 2
+    assert summary["ends"] == 2
+    assert summary["arrows_shot"] == 12
+    assert summary["points"] == 114
+    assert summary["golds"] == 9
