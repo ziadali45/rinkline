@@ -281,6 +281,31 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline boards renew` | manager | `--id`, `--days` | Renew back-to-back (manager). |
 | `rinkline boards show` | viewer | `--id` | Show one contract; email hidden below manager. |
 | `rinkline boards summary` | manager | `--from`, `--to` | Contract value by position (manager). |
+| `rinkline bookclub borrow` | operator | `--copy-id`, `--member-id`, `--borrowed-at` | Borrow a copy. |
+| `rinkline bookclub catalogue` | viewer | — | Genres and member tiers. |
+| `rinkline bookclub copies` | manager | `--condition`, `--status`, `--title-id`, `--limit` | Copy register (manager). |
+| `rinkline bookclub copy-add` | manager | `--title-id`, `--code`, `--condition`, `--shelf` | Add a copy (manager). |
+| `rinkline bookclub copy-reserve` | operator | `--copy-id` | Reserve an available copy. |
+| `rinkline bookclub loans` | manager | `--status`, `--limit` | Loan register (manager). |
+| `rinkline bookclub loans-due` | manager | `--at`, `--within-days` | Loans due soon (manager). |
+| `rinkline bookclub lost` | manager | `--loan-id`, `--reported-at` | Report a borrowed copy lost (manager). |
+| `rinkline bookclub meeting-add` | manager | `--title-id`, `--starts-at`, `--ends-at`, `--location`, `--capacity` | Add a meeting (manager). |
+| `rinkline bookclub meeting-attend` | operator | `--meeting-id`, `--member-id`, `--checked-at` | Take a meeting seat. |
+| `rinkline bookclub meeting-hold` | operator | `--meeting-id` | Mark a meeting held. |
+| `rinkline bookclub meeting-position` | manager | `--meeting-id` | One meeting's seats (manager). |
+| `rinkline bookclub meetings` | manager | `--status`, `--title-id`, `--limit` | Meeting register (manager). |
+| `rinkline bookclub member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline bookclub member-position` | manager | `--member-id` | One member's loans (manager). |
+| `rinkline bookclub members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
+| `rinkline bookclub overdue` | manager | `--at` | Overdue loans with fees (manager). |
+| `rinkline bookclub quote` | viewer | `--pages`, `--pages-per-day`, `--starts-at`, `--tier` | Reading days and loan terms. |
+| `rinkline bookclub rate` | operator | `--title-id`, `--member-id`, `--rated-at`, `--stars` | Rate a title. |
+| `rinkline bookclub ratings` | manager | `--title-id`, `--limit` | Rating register (manager). |
+| `rinkline bookclub return` | operator | `--loan-id`, `--returned-at`, `--condition` | Return a borrowed copy. |
+| `rinkline bookclub summary` | manager | `--from`, `--to` | Book club summary over a window (manager). |
+| `rinkline bookclub title-add` | manager | `--code`, `--title`, `--author`, `--genre`, `--pages`, `--published-year` | Add a title (manager). |
+| `rinkline bookclub title-position` | manager | `--title-id` | One title's copies and rating (manager). |
+| `rinkline bookclub titles` | manager | `--genre`, `--status`, `--limit` | Title register (manager). |
 | `rinkline bootdrying catalogue` | viewer | — | Cycle length, temperature, hygiene interval. |
 | `rinkline bootdrying cycle` | operator | `--rack-id`, `--started-at`, `--ends-at`, `--pairs`, `--wh-per-pair`, `--loaded-by` | Run a drying cycle. |
 | `rinkline bootdrying cycle-complete` | operator | `--id`, `--at` | Complete a drying cycle. |
@@ -299,6 +324,33 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline bootoven ovens` | viewer | `--status`, `--limit` | Boot ovens. |
 | `rinkline bootoven punch` | operator | `--customer-name`, `--spot`, `--millimetres`, `--pressed-at` | Punch a shell spot. |
 | `rinkline bootoven summary` | manager | `--from`, `--to` | Boot oven summary (manager). |
+| `rinkline bowls catalogue` | viewer | — | Divisions and surfaces. |
+| `rinkline bowls coaching` | manager | `--status`, `--limit` | Coaching register (manager). |
+| `rinkline bowls coaching-book` | operator | `--player-id`, `--coach-name`, `--starts-at`, `--ends-at`, `--players` | Book a coaching session. |
+| `rinkline bowls coaching-hold` | operator | `--coaching-id` | Mark coaching held. |
+| `rinkline bowls end-record` | operator | `--match-id`, `--home-shots`, `--away-shots`, `--recorded-at` | Record the next end. |
+| `rinkline bowls ends` | manager | `--match-id`, `--limit` | End register (manager). |
+| `rinkline bowls match-abandon` | operator | `--match-id` | Abandon an in-play match. |
+| `rinkline bowls match-finish` | operator | `--match-id` | Finish a completed match. |
+| `rinkline bowls match-position` | manager | `--match-id` | One match's score (manager). |
+| `rinkline bowls match-start` | operator | `--match-id` | Start a scheduled match. |
+| `rinkline bowls matches` | manager | `--status`, `--rink-id`, `--limit` | Match register (manager). |
+| `rinkline bowls matches-due` | manager | `--at`, `--within-days` | Matches starting soon (manager). |
+| `rinkline bowls player-add` | manager | `--name`, `--email`, `--team-id`, `--handicap`, `--joined-at` | Add a player (manager). |
+| `rinkline bowls player-position` | manager | `--player-id` | One player's coaching (manager). |
+| `rinkline bowls players` | manager | `--status`, `--team-id`, `--limit` | Player register (manager). |
+| `rinkline bowls quote` | viewer | `--division`, `--minutes`, `--home-shots`, `--away-shots`, `--players` | Rink fee, coaching share, and points. |
+| `rinkline bowls rink-add` | manager | `--code`, `--name`, `--surface`, `--length-m` | Add a rink (manager). |
+| `rinkline bowls rinks` | manager | `--surface`, `--status`, `--limit` | Rink register (manager). |
+| `rinkline bowls schedule` | operator | `--rink-id`, `--home-team-id`, `--away-team-id`, `--starts-at`, `--ends-at`, `--ends-planned` | Schedule a match. |
+| `rinkline bowls set-add` | manager | `--code`, `--owner-name`, `--weight-grams`, `--bias`, `--size` | Add a set of bowls (manager). |
+| `rinkline bowls set-loan` | operator | `--set-id` | Loan a set of bowls. |
+| `rinkline bowls set-return` | operator | `--set-id` | Return a set of bowls. |
+| `rinkline bowls sets` | manager | `--bias`, `--status`, `--limit` | Bowl set register (manager). |
+| `rinkline bowls summary` | manager | `--from`, `--to` | Bowls summary over a window (manager). |
+| `rinkline bowls team-add` | manager | `--code`, `--name`, `--division`, `--captain-name`, `--captain-email` | Add a team (manager). |
+| `rinkline bowls team-position` | manager | `--team-id` | One team's points (manager). |
+| `rinkline bowls teams` | manager | `--division`, `--status`, `--limit` | Team register (manager). |
 | `rinkline brine alerts` | viewer | — | Circuits too weak for duty. |
 | `rinkline brine catalogue` | viewer | — | Freeze table and safety margin. |
 | `rinkline brine circuit-add` | manager | `--code`, `--serves`, `--capacity-litres`, `--volume-litres`, `--strength-tenths-pct`, `--duty-temp-tenths-c` | Add a circuit (manager). |
@@ -539,6 +591,31 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline coaches availability-list` | operator | `--coach-id`, `--limit` | List availability windows. |
 | `rinkline coaches available` | viewer | `--starts-at`, `--ends-at`, `--level` | Coaches free and certified for a slot. |
 | `rinkline coaches list` | manager | `--status`, `--limit` | List coaches with rates. |
+| `rinkline codingclub catalogue` | viewer | — | Languages and difficulties. |
+| `rinkline codingclub cohort-add` | manager | `--code`, `--name`, `--language`, `--starts-at`, `--ends-at`, `--capacity`, `--weekly-fee-cents` | Add a cohort (manager). |
+| `rinkline codingclub cohort-position` | manager | `--cohort-id` | One cohort's learners (manager). |
+| `rinkline codingclub cohorts` | manager | `--language`, `--status`, `--limit` | Cohort register (manager). |
+| `rinkline codingclub enrol` | operator | `--cohort-id`, `--name`, `--email`, `--level`, `--joined-at` | Enrol a learner in a cohort. |
+| `rinkline codingclub learner-activate` | operator | `--learner-id` | Activate an enrolled learner. |
+| `rinkline codingclub learner-graduate` | manager | `--learner-id` | Graduate an active learner (manager). |
+| `rinkline codingclub learner-position` | manager | `--learner-id` | One learner's experience (manager). |
+| `rinkline codingclub learners` | manager | `--level`, `--status`, `--cohort-id`, `--limit` | Learner register (manager). |
+| `rinkline codingclub mentor-add` | manager | `--name`, `--email`, `--specialty`, `--max-learners` | Add a mentor (manager). |
+| `rinkline codingclub mentor-position` | manager | `--mentor-id`, `--cohort-id` | One mentor's load (manager). |
+| `rinkline codingclub mentors` | manager | `--specialty`, `--status`, `--limit` | Mentor register (manager). |
+| `rinkline codingclub project-add` | manager | `--cohort-id`, `--title`, `--difficulty`, `--due-at` | Add a project (manager). |
+| `rinkline codingclub projects` | manager | `--difficulty`, `--status`, `--cohort-id`, `--limit` | Project register (manager). |
+| `rinkline codingclub quote` | viewer | `--difficulty`, `--tests-passed`, `--tests-total`, `--days-late`, `--weekly-cents` | Score, band, experience, and fee. |
+| `rinkline codingclub resubmit` | operator | `--submission-id` | Resubmit after changes requested. |
+| `rinkline codingclub review` | operator | `--submission-id`, `--mentor-id`, `--reviewed-at`, `--verdict` | Review a submission. |
+| `rinkline codingclub reviews` | manager | `--verdict`, `--limit` | Review register (manager). |
+| `rinkline codingclub session-add` | operator | `--cohort-id`, `--mentor-id`, `--starts-at`, `--ends-at`, `--topic` | Schedule a session. |
+| `rinkline codingclub session-hold` | operator | `--session-id` | Mark a session held. |
+| `rinkline codingclub sessions` | manager | `--status`, `--cohort-id`, `--limit` | Session register (manager). |
+| `rinkline codingclub sessions-due` | manager | `--at`, `--within-days` | Sessions starting soon (manager). |
+| `rinkline codingclub submissions` | manager | `--status`, `--project-id`, `--limit` | Submission register (manager). |
+| `rinkline codingclub submit` | operator | `--project-id`, `--learner-id`, `--submitted-at`, `--tests-passed`, `--tests-total` | Submit a project. |
+| `rinkline codingclub summary` | manager | `--from`, `--to` | Coding club summary over a window (manager). |
 | `rinkline complaints ack` | manager | `--id`, `--acknowledged-at` | Acknowledge a complaint (manager). |
 | `rinkline complaints catalogue` | viewer | — | Severities, clocks, compensation caps. |
 | `rinkline complaints investigate` | manager | `--complaint-id`, `--investigator-name`, `--line-manager-name`, `--started-at` | Open an investigation (manager). |
@@ -1484,6 +1561,29 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline mixingvalves summary` | manager | `--from`, `--to` | Mixing valve summary (manager). |
 | `rinkline mixingvalves test` | operator | `--valve-id`, `--tested-at`, `--hot-tenths-c`, `--cold-tenths-c`, `--mixed-tenths-c`, `--shutoff-seconds`, `--operator-name` | Test blend and fail-safe shutoff. |
 | `rinkline mixingvalves valves` | viewer | `--kind`, `--status`, `--limit` | Thermostatic mixing valves. |
+| `rinkline modelrailway catalogue` | viewer | — | Scales and power kinds. |
+| `rinkline modelrailway enter` | operator | `--exhibition-id`, `--layout-id`, `--operator-name`, `--operator-email` | Enter a layout in an exhibition. |
+| `rinkline modelrailway entries` | manager | `--status`, `--exhibition-id`, `--limit` | Entry register (manager). |
+| `rinkline modelrailway entry-confirm` | manager | `--entry-id` | Confirm an exhibition entry (manager). |
+| `rinkline modelrailway entry-withdraw` | operator | `--entry-id` | Withdraw an exhibition entry. |
+| `rinkline modelrailway exhibition-add` | manager | `--title`, `--starts-at`, `--ends-at`, `--venue`, `--capacity`, `--base-fee-cents` | Add an exhibition (manager). |
+| `rinkline modelrailway exhibition-position` | manager | `--exhibition-id` | One exhibition's entries (manager). |
+| `rinkline modelrailway exhibitions` | manager | `--status`, `--limit` | Exhibition register (manager). |
+| `rinkline modelrailway exhibitions-due` | manager | `--at`, `--within-days` | Exhibitions starting soon (manager). |
+| `rinkline modelrailway fault-repair` | operator | `--fault-id` | Move a fault into the workshop. |
+| `rinkline modelrailway fault-report` | operator | `--locomotive-id`, `--reported-at`, `--reporter-name`, `--kind`, `--severity` | Report a locomotive fault. |
+| `rinkline modelrailway fault-resolve` | manager | `--fault-id`, `--cost-cents` | Resolve a fault at a stated cost (manager). |
+| `rinkline modelrailway faults` | manager | `--kind`, `--status`, `--limit` | Fault register (manager). |
+| `rinkline modelrailway faults-open` | manager | `--at` | Open faults by priority (manager). |
+| `rinkline modelrailway layout-add` | manager | `--code`, `--name`, `--scale`, `--gauge-mm`, `--frontage-m`, `--length-m`, `--owner-name` | Add a layout (manager). |
+| `rinkline modelrailway layout-position` | manager | `--layout-id` | One layout's locos and sessions (manager). |
+| `rinkline modelrailway layouts` | manager | `--scale`, `--status`, `--limit` | Layout register (manager). |
+| `rinkline modelrailway loco-add` | manager | `--code`, `--name`, `--layout-id`, `--scale`, `--power-kind`, `--decoder-address`, `--weight-grams` | Add a locomotive (manager). |
+| `rinkline modelrailway locos` | manager | `--scale`, `--status`, `--layout-id`, `--limit` | Locomotive register (manager). |
+| `rinkline modelrailway quote` | viewer | `--scale`, `--model-mm-per-second`, `--rise-mm`, `--run-mm`, `--frontage-m` | Scale speed, gradient, and frontage fee. |
+| `rinkline modelrailway session-record` | operator | `--layout-id`, `--starts-at`, `--ends-at`, `--operator-name`, `--trains-run`, `--derailments` | Record a running session. |
+| `rinkline modelrailway sessions` | manager | `--layout-id`, `--limit` | Session register (manager). |
+| `rinkline modelrailway summary` | manager | `--from`, `--to` | Model railway summary over a window (manager). |
 | `rinkline mouthguards catalogue` | viewer | — | Guard kinds, thickness floors, prices. |
 | `rinkline mouthguards collect` | operator | `--order-id`, `--collected-at` | Collect a fitted guard. |
 | `rinkline mouthguards dispatch` | manager | `--order-id`, `--dispatched-at`, `--lab-name`, `--cost-cents` | Dispatch to the lab (manager). |
@@ -1665,6 +1765,33 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline pests summary` | manager | `--from`, `--to` | Pest summary (manager). |
 | `rinkline pests treat` | manager | `--visit-id`, `--treated-at`, `--method`, `--justification`, `--cost-cents` | Record a treatment (manager). |
 | `rinkline pests visit` | operator | `--visited-at`, `--technician`, `--stations-checked`, `--stations-with-take`, `--take-grams`, `--station-codes` | Record a technician visit. |
+| `rinkline photography book` | operator | `--outing-id`, `--member-id` | Book an outing place. |
+| `rinkline photography booking-cancel` | operator | `--booking-id` | Cancel an outing booking. |
+| `rinkline photography booking-checkin` | operator | `--booking-id` | Check in an outing booking. |
+| `rinkline photography bookings` | manager | `--status`, `--outing-id`, `--limit` | Booking register (manager). |
+| `rinkline photography camera-add` | manager | `--code`, `--make`, `--model`, `--sensor`, `--mount`, `--crop-tenths`, `--megapixels` | Add a camera body (manager). |
+| `rinkline photography camera-loan` | operator | `--camera-id` | Loan a camera body. |
+| `rinkline photography camera-return` | operator | `--camera-id` | Return a loaned camera body. |
+| `rinkline photography cameras` | manager | `--sensor`, `--status`, `--limit` | Camera register (manager). |
+| `rinkline photography catalogue` | viewer | — | Categories and papers. |
+| `rinkline photography entries` | manager | `--category`, `--status`, `--limit` | Entry register (manager). |
+| `rinkline photography entry-judge` | operator | `--entry-id`, `--judge-name`, `--judged-at`, `--composition`, `--technical`, `--impact` | Record a judge's marks. |
+| `rinkline photography entry-submit` | operator | `--member-id`, `--title`, `--category`, `--submitted-at` | Submit a competition entry. |
+| `rinkline photography leaderboard` | manager | `--category`, `--limit` | Judged entries by score (manager). |
+| `rinkline photography lens-add` | manager | `--code`, `--camera-id`, `--mount`, `--focal-mm`, `--aperture-tenths`, `--weight-grams` | Add a lens (manager). |
+| `rinkline photography lenses` | manager | `--mount`, `--status`, `--camera-id`, `--limit` | Lens register (manager). |
+| `rinkline photography member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline photography member-position` | manager | `--member-id` | One member's bookings and entries (manager). |
+| `rinkline photography members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
+| `rinkline photography outing-add` | manager | `--title`, `--starts-at`, `--ends-at`, `--location`, `--capacity`, `--fee-cents` | Add an outing (manager). |
+| `rinkline photography outing-position` | manager | `--outing-id` | One outing's bookings (manager). |
+| `rinkline photography outings` | manager | `--status`, `--limit` | Outing register (manager). |
+| `rinkline photography outings-due` | manager | `--at`, `--within-days` | Outings starting soon (manager). |
+| `rinkline photography print-collect` | operator | `--print-id` | Collect a printed order. |
+| `rinkline photography print-order` | operator | `--entry-id`, `--ordered-at`, `--width-mm`, `--height-mm`, `--paper` | Order a print of an entry. |
+| `rinkline photography prints` | manager | `--paper`, `--status`, `--limit` | Print register (manager). |
+| `rinkline photography quote` | viewer | `--focal-mm`, `--sensor`, `--aperture-tenths`, `--width-mm`, `--height-mm` | Effective focal length and print need. |
+| `rinkline photography summary` | manager | `--from`, `--to` | Photography summary over a window (manager). |
 | `rinkline photos book-slot` | operator | `--day-id`, `--squad-label`, `--starts-at`, `--players` | Book a squad slot. |
 | `rinkline photos catalogue` | viewer | — | Package prices and slot limits. |
 | `rinkline photos complete-day` | manager | `--id`, `--at` | Complete a photo day (manager). |
@@ -2394,6 +2521,30 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline terminals settle` | manager | `--terminal-id`, `--settled-at`, `--gross-cents`, `--refunds-cents`, `--fee-bps`, `--banked-cents` | Settle a batch (manager). |
 | `rinkline terminals summary` | manager | `--from`, `--to` | Card terminal summary (manager). |
 | `rinkline terminals upload` | operator | `--id`, `--uploaded-at` | Upload a stored offline sale. |
+| `rinkline textile book` | operator | `--loom-id`, `--member-id`, `--starts-at`, `--ends-at` | Book a loom. |
+| `rinkline textile booking-cancel` | operator | `--booking-id` | Cancel a loom booking. |
+| `rinkline textile booking-checkin` | operator | `--booking-id` | Check in a loom booking. |
+| `rinkline textile booking-complete` | operator | `--booking-id` | Complete a loom booking. |
+| `rinkline textile bookings` | manager | `--status`, `--loom-id`, `--limit` | Booking register (manager). |
+| `rinkline textile bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline textile catalogue` | viewer | — | Loom kinds and fibres. |
+| `rinkline textile dye` | operator | `--yarn-lot-id`, `--dyed-at`, `--dyer-name`, `--grams`, `--dye-grams`, `--shade` | Dye a yarn quantity. |
+| `rinkline textile inspect` | operator | `--loom-id`, `--checked-at`, `--checker-name`, `--tension-bp` | Inspect loom tension. |
+| `rinkline textile loom-add` | manager | `--code`, `--name`, `--kind`, `--width-cm`, `--shafts` | Add a loom (manager). |
+| `rinkline textile loom-position` | manager | `--loom-id` | One loom's projects and bookings (manager). |
+| `rinkline textile looms` | manager | `--kind`, `--status`, `--limit` | Loom register (manager). |
+| `rinkline textile member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline textile members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
+| `rinkline textile project-add` | manager | `--member-id`, `--loom-id`, `--title`, `--width-cm`, `--warp-cm`, `--sett-per-cm` | Add a weaving project (manager). |
+| `rinkline textile project-advance` | operator | `--project-id`, `--target` | Advance a project stage. |
+| `rinkline textile project-position` | manager | `--project-id` | One project's yarn (manager). |
+| `rinkline textile projects` | manager | `--status`, `--loom-id`, `--limit` | Project register (manager). |
+| `rinkline textile quote` | viewer | `--width-cm`, `--warp-cm`, `--sett-per-cm`, `--grams-per-metre`, `--minutes` | Warp ends, yarn needed, and hire fee. |
+| `rinkline textile summary` | manager | `--from`, `--to` | Textile summary over a window (manager). |
+| `rinkline textile yarn` | manager | `--fibre`, `--status`, `--limit` | Yarn lot register (manager). |
+| `rinkline textile yarn-add` | manager | `--code`, `--fibre`, `--colour`, `--grams-total`, `--grams-left`, `--price-cents-per-100g` | Add a yarn lot (manager). |
+| `rinkline textile yarn-restock` | manager | `--yarn-lot-id`, `--grams` | Restock a yarn lot (manager). |
+| `rinkline textile yarn-use` | operator | `--yarn-lot-id`, `--project-id`, `--used-at`, `--grams` | Use yarn on a project. |
 | `rinkline tickets availability` | viewer | `--game-id` | Seats left per section. |
 | `rinkline tickets cancel` | operator | `--id`, `--cancelled-at` | Cancel an order; refund by notice. |
 | `rinkline tickets check-in` | operator | `--order-id`, `--seats`, `--at` | Admit seats against a confirmed order. |
