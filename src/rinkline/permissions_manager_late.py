@@ -216,4 +216,33 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
         "loans loans-due member-add members packet-add packet-restock packets "
         "position summary variety-add varieties viability"
     ),
+    "modelrailway": (
+        "entries entry-confirm exhibition-add exhibition-position exhibitions "
+        "exhibitions-due fault-resolve faults faults-open layout-add "
+        "layout-position layouts loco-add locos sessions summary"
+    ),
+    "photography": (
+        "bookings camera-add cameras entries leaderboard lens-add lenses "
+        "member-add member-position members outing-add outing-position "
+        "outings outings-due prints summary"
+    ),
+    "bookclub": (
+        "copies copy-add loans loans-due lost meeting-add meeting-position "
+        "meetings member-add member-position members overdue ratings "
+        "summary title-add title-position titles"
+    ),
+    "codingclub": (
+        "cohort-add cohort-position cohorts learner-graduate "
+        "learner-position learners mentor-add mentor-position mentors "
+        "project-add projects reviews sessions sessions-due submissions summary"
+    ),
+    "textile": (
+        "bookings bookings-due loom-add loom-position looms member-add members "
+        "project-add project-position projects summary yarn yarn-add yarn-restock"
+    ),
+    "bowls": (
+        "coaching ends match-position matches matches-due player-add "
+        "player-position players rink-add rinks set-add sets summary "
+        "team-add team-position teams"
+    ),
 }

@@ -222,4 +222,10 @@ VIEWER_GROUPS: dict[str, str] = {
     "fencing": "catalogue quote",
     "astronomy": "catalogue quote",
     "seedlibrary": "catalogue quote sowable",
+    "modelrailway": "catalogue quote",
+    "photography": "catalogue quote",
+    "bookclub": "catalogue quote",
+    "codingclub": "catalogue quote",
+    "textile": "catalogue quote",
+    "bowls": "catalogue quote",
 }

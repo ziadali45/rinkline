@@ -262,4 +262,12 @@ SLICE_NAMES = (
     "fencing_club",
     "astronomy_club",
     "seed_library",
+    # Community depth next: model railway, photography, book club,
+    # coding club, textile studio, and indoor bowls.
+    "model_railway",
+    "photography_club",
+    "book_club",
+    "coding_club",
+    "textile_studio",
+    "indoor_bowls",
 )

@@ -217,4 +217,18 @@ OPERATOR_GROUPS: dict[str, str] = {
     "fencing": "bout-record competition-start entry-check-in kit-check",
     "astronomy": "loan-return night-held observation-record",
     "seedlibrary": "borrow germination-test return",
+    "modelrailway": "enter entry-withdraw fault-repair fault-report session-record",
+    "photography": (
+        "book booking-cancel booking-checkin camera-loan camera-return "
+        "entry-judge entry-submit print-collect print-order"
+    ),
+    "bookclub": "borrow copy-reserve meeting-attend meeting-hold rate return",
+    "codingclub": "enrol learner-activate resubmit review session-add session-hold submit",
+    "textile": (
+        "book booking-cancel booking-checkin booking-complete dye inspect project-advance yarn-use"
+    ),
+    "bowls": (
+        "coaching-book coaching-hold end-record match-abandon match-finish "
+        "match-start schedule set-loan set-return"
+    ),
 }
