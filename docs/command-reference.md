@@ -93,6 +93,33 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline ammonia list` | viewer | `--plant-zone`, `--level`, `--status`, `--limit` | List detector checks. |
 | `rinkline ammonia record` | operator | `--plant-zone`, `--checked-at`, `--detector-ppm`, `--calibration-due-at` | Record a detector check; level derived. |
 | `rinkline ammonia summary` | viewer | `--from`, `--to` | Levels and peaks over a window. |
+| `rinkline angling catalogue` | viewer | — | Water kinds, categories, and species. |
+| `rinkline angling catch` | operator | `--entry-id`, `--species`, `--weight-grams`, `--length-mm`, `--caught-at`, `--returned` | Weigh a fish in. |
+| `rinkline angling enter` | operator | `--match-id`, `--member-id`, `--peg-number` | Enter a member at a peg. |
+| `rinkline angling entry-checkin` | operator | `--entry-id` | Check an entry in. |
+| `rinkline angling entry-withdraw` | operator | `--entry-id` | Withdraw an entry. |
+| `rinkline angling inspect` | operator | `--water-id`, `--checked-at`, `--checker-name`, `--oxygen-x10`, `--ph-x10` | Check water chemistry. |
+| `rinkline angling match-cancel` | operator | `--match-id` | Cancel a match. |
+| `rinkline angling match-complete` | operator | `--match-id`, `--at` | Complete a match after its end. |
+| `rinkline angling match-schedule` | operator | `--water-id`, `--title`, `--starts-at`, `--ends-at`, `--entry-fee-cents` | Schedule a match. |
+| `rinkline angling match-start` | operator | `--match-id` | Start a match. |
+| `rinkline angling matches` | manager | `--status`, `--water-id`, `--limit` | Match register (manager). |
+| `rinkline angling matches-due` | manager | `--at`, `--within-days` | Matches starting soon (manager). |
+| `rinkline angling member-add` | manager | `--name`, `--email`, `--category`, `--joined-at` | Register a member (manager). |
+| `rinkline angling member-position` | manager | `--member-id` | One member's record (manager). |
+| `rinkline angling members` | manager | `--category`, `--status`, `--limit` | Member register (manager). |
+| `rinkline angling permit-issue` | operator | `--member-id`, `--water-id`, `--starts-at`, `--ends-at` | Issue a fishing permit. |
+| `rinkline angling permit-revoke` | manager | `--permit-id` | Revoke a permit (manager). |
+| `rinkline angling permits` | manager | `--status`, `--water-id`, `--limit` | Permit register (manager). |
+| `rinkline angling permits-expire` | operator | `--at` | Expire permits past their end. |
+| `rinkline angling permits-expiring` | manager | `--at`, `--within-days` | Permits ending soon (manager). |
+| `rinkline angling quote` | viewer | `--category`, `--starts-at`, `--ends-at`, `--species` | Permit fee and specimen line. |
+| `rinkline angling standings` | manager | `--match-id` | Match weigh-in ranking (manager). |
+| `rinkline angling stock` | operator | `--water-id`, `--species`, `--fish-count`, `--total-grams`, `--supplier-name`, `--stocked-at`, `--cost-cents` | Stock a water with fish. |
+| `rinkline angling summary` | manager | `--from`, `--to` | Angling summary over a window (manager). |
+| `rinkline angling water-add` | manager | `--code`, `--name`, `--kind`, `--pegs-count` | Add a water (manager). |
+| `rinkline angling water-position` | manager | `--water-id` | One water's position (manager). |
+| `rinkline angling waters` | manager | `--kind`, `--status`, `--limit` | Water register (manager). |
 | `rinkline antidoping catalogue` | viewer | — | Sample kinds and void reasons. |
 | `rinkline antidoping handover` | manager | `--sample-id`, `--courier-name`, `--seal-number`, `--handed-over-at` | Hand a sample to a courier (manager). |
 | `rinkline antidoping kit-add` | manager | `--kit-code`, `--seal-number`, `--kind`, `--received-at` | Add a sample kit (manager). |
@@ -351,6 +378,31 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline bowls team-add` | manager | `--code`, `--name`, `--division`, `--captain-name`, `--captain-email` | Add a team (manager). |
 | `rinkline bowls team-position` | manager | `--team-id` | One team's points (manager). |
 | `rinkline bowls teams` | manager | `--division`, `--status`, `--limit` | Team register (manager). |
+| `rinkline bridge catalogue` | viewer | — | Grades, movements, and directions. |
+| `rinkline bridge deals` | manager | `--status`, `--session-id`, `--limit` | Deal register (manager). |
+| `rinkline bridge deck-add` | manager | `--code`, `--pattern` | Add a card deck (manager). |
+| `rinkline bridge deck-inspect` | operator | `--deck-id`, `--checked-at`, `--checker-name`, `--cards-counted`, `--marked-cards` | Count and check a deck. |
+| `rinkline bridge decks` | manager | `--status`, `--limit` | Deck register (manager). |
+| `rinkline bridge enter` | operator | `--session-id`, `--pair-id`, `--direction`, `--table-number` | Enter a pair in a session. |
+| `rinkline bridge entry-checkin` | operator | `--entry-id` | Check an entered pair in. |
+| `rinkline bridge entry-withdraw` | operator | `--entry-id` | Withdraw an entered pair. |
+| `rinkline bridge member-add` | manager | `--name`, `--email`, `--grade`, `--joined-at` | Register a member (manager). |
+| `rinkline bridge members` | manager | `--grade`, `--status`, `--limit` | Member register (manager). |
+| `rinkline bridge pair-add` | manager | `--code`, `--first-member-id`, `--second-member-id` | Form a pair (manager). |
+| `rinkline bridge pair-position` | manager | `--pair-id` | One pair's record (manager). |
+| `rinkline bridge pairs` | manager | `--status`, `--limit` | Pair register (manager). |
+| `rinkline bridge quote` | viewer | `--level`, `--strain`, `--double-state`, `--tricks-taken`, `--vulnerable` | Contract score and IMP swing. |
+| `rinkline bridge result` | operator | `--deal-id`, `--ns-pair-id`, `--ew-pair-id`, `--contract-level`, `--strain`, `--double-state`, `--declarer-side`, `--tricks-taken` | Record a board result; score derived. |
+| `rinkline bridge session-cancel` | operator | `--session-id` | Cancel a session. |
+| `rinkline bridge session-complete` | manager | `--session-id` | Complete a fully scored session (manager). |
+| `rinkline bridge session-schedule` | operator | `--title`, `--movement`, `--starts-at`, `--ends-at`, `--tables-count`, `--boards-planned` | Schedule a duplicate session. |
+| `rinkline bridge session-start` | operator | `--session-id` | Start a session; boards are laid out. |
+| `rinkline bridge sessions` | manager | `--movement`, `--status`, `--limit` | Session register (manager). |
+| `rinkline bridge sessions-due` | manager | `--at`, `--within-days` | Sessions starting soon (manager). |
+| `rinkline bridge standings` | manager | `--session-id` | Session matchpoint ranking (manager). |
+| `rinkline bridge summary` | manager | `--from`, `--to` | Bridge summary over a window (manager). |
+| `rinkline bridge table-add` | manager | `--code`, `--name` | Add a table (manager). |
+| `rinkline bridge tables` | manager | `--status`, `--limit` | Table register (manager). |
 | `rinkline brine alerts` | viewer | — | Circuits too weak for duty. |
 | `rinkline brine catalogue` | viewer | — | Freeze table and safety margin. |
 | `rinkline brine circuit-add` | manager | `--code`, `--serves`, `--capacity-litres`, `--volume-litres`, `--strength-tenths-pct`, `--duty-temp-tenths-c` | Add a circuit (manager). |
@@ -771,6 +823,28 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline cyclestore remove-abandoned` | manager | `--id`, `--removed-at`, `--lock-cut-authorised-by` | Remove after notice (manager). |
 | `rinkline cyclestore repair-report` | operator | `--rack-id`, `--reported-at`, `--fault` | Report a rack repair. |
 | `rinkline cyclestore summary` | manager | `--from`, `--to` | Cycle store summary (manager). |
+| `rinkline darts board-add` | manager | `--code`, `--name`, `--kind` | Add a board (manager). |
+| `rinkline darts boards` | manager | `--kind`, `--status`, `--limit` | Board register (manager). |
+| `rinkline darts catalogue` | viewer | — | Board kinds and divisions. |
+| `rinkline darts fine-issue` | manager | `--match-id`, `--player-id`, `--reason`, `--amount-cents`, `--issued-at` | Fine a player over a match (manager). |
+| `rinkline darts fine-settle` | operator | `--fine-id`, `--target` | Pay or waive a fine. |
+| `rinkline darts fines` | manager | `--status`, `--player-id`, `--limit` | Fine register (manager). |
+| `rinkline darts inspect` | operator | `--board-id`, `--checked-at`, `--checker-name`, `--wear-bp`, `--bull-height-mm`, `--oche-mm` | Inspect a board's wear and geometry. |
+| `rinkline darts leg-abandon` | operator | `--leg-id` | Abandon a leg in progress. |
+| `rinkline darts match-cancel` | operator | `--match-id` | Cancel a match. |
+| `rinkline darts match-position` | manager | `--match-id` | One match's leg score (manager). |
+| `rinkline darts match-schedule` | operator | `--board-id`, `--home-player-id`, `--away-player-id`, `--starts-at`, `--ends-at`, `--start-score`, `--legs-to-win` | Schedule a match on a board. |
+| `rinkline darts match-start` | operator | `--match-id` | Start a match; leg one opens. |
+| `rinkline darts matches` | manager | `--status`, `--board-id`, `--limit` | Match register (manager). |
+| `rinkline darts matches-due` | manager | `--at`, `--within-days` | Matches starting soon (manager). |
+| `rinkline darts player-add` | manager | `--name`, `--email`, `--division`, `--joined-at` | Register a player (manager). |
+| `rinkline darts player-position` | manager | `--player-id` | One player's record (manager). |
+| `rinkline darts players` | manager | `--division`, `--status`, `--limit` | Player register (manager). |
+| `rinkline darts practice` | operator | `--player-id`, `--practiced-at`, `--visits`, `--points`, `--checkouts-hit`, `--checkouts-tried` | Log a practice session. |
+| `rinkline darts quote` | viewer | `--remaining`, `--division`, `--legs-to-win` | Checkout route and match fee. |
+| `rinkline darts standings` | manager | `--division` | Division league table (manager). |
+| `rinkline darts summary` | manager | `--from`, `--to` | Darts summary over a window (manager). |
+| `rinkline darts visit` | operator | `--leg-id`, `--player-id`, `--thrown-at`, `--segments`, `--multipliers`, `--checkout-double` | Record a three-dart visit. |
 | `rinkline dehumidifiers alerts` | viewer | `--at` | Humid and fog-risk units. |
 | `rinkline dehumidifiers catalogue` | viewer | — | Humidity bands and targets. |
 | `rinkline dehumidifiers dew-point` | viewer | `--temp-tenths-c`, `--rh-pct` | Dew point arithmetic. |
@@ -1651,6 +1725,35 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline officials show` | manager | `--id` | Show one official (manager). |
 | `rinkline officials status` | manager | `--id`, `--status`, `--at` | Suspend, reinstate, or retire (manager). |
 | `rinkline officials summary` | manager | `--from`, `--to` | Assignment totals (manager). |
+| `rinkline orienteering area-add` | manager | `--code`, `--name`, `--terrain`, `--map-scale` | Add an area (manager). |
+| `rinkline orienteering areas` | manager | `--terrain`, `--status`, `--limit` | Area register (manager). |
+| `rinkline orienteering catalogue` | viewer | — | Terrains, classes, and formats. |
+| `rinkline orienteering control-add` | manager | `--course-id`, `--control-number`, `--code`, `--feature`, `--points` | Place a control (manager). |
+| `rinkline orienteering controls` | manager | `--status`, `--course-id`, `--limit` | Control register (manager). |
+| `rinkline orienteering course-add` | manager | `--area-id`, `--name`, `--class-code`, `--length-m`, `--climb-m`, `--controls-count` | Add a course (manager). |
+| `rinkline orienteering course-position` | manager | `--course-id` | One course's position (manager). |
+| `rinkline orienteering courses` | manager | `--class-code`, `--status`, `--limit` | Course register (manager). |
+| `rinkline orienteering enter` | operator | `--event-id`, `--member-id`, `--course-id`, `--start-at`, `--dibber-number` | Enter a member with a dibber. |
+| `rinkline orienteering entry-start` | operator | `--entry-id` | Start a competitor. |
+| `rinkline orienteering entry-withdraw` | operator | `--entry-id` | Withdraw an entry. |
+| `rinkline orienteering event-cancel` | operator | `--event-id` | Cancel an event. |
+| `rinkline orienteering event-complete` | manager | `--event-id` | Complete an event (manager). |
+| `rinkline orienteering event-schedule` | operator | `--area-id`, `--title`, `--format-name`, `--starts-at`, `--ends-at`, `--controls-planned`, `--time-limit-minutes` | Schedule an event. |
+| `rinkline orienteering event-start` | operator | `--event-id` | Start an event. |
+| `rinkline orienteering events` | manager | `--format`, `--status`, `--limit` | Event register (manager). |
+| `rinkline orienteering events-due` | manager | `--at`, `--within-days` | Events starting soon (manager). |
+| `rinkline orienteering finish` | operator | `--entry-id`, `--finish-at` | Finish a competitor. |
+| `rinkline orienteering kit-add` | manager | `--code`, `--kind` | Add a timing kit (manager). |
+| `rinkline orienteering kit-inspect` | operator | `--kit-id`, `--checked-at`, `--checker-name`, `--battery-bp`, `--signal-ok` | Check a timing kit. |
+| `rinkline orienteering kits` | manager | `--status`, `--limit` | Timing kit register (manager). |
+| `rinkline orienteering member-add` | manager | `--name`, `--class-code`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline orienteering member-position` | manager | `--member-id` | One member's record (manager). |
+| `rinkline orienteering members` | manager | `--class-code`, `--status`, `--limit` | Member register (manager). |
+| `rinkline orienteering punch` | operator | `--entry-id`, `--control-id`, `--punched-at` | Punch a control. |
+| `rinkline orienteering quote` | viewer | `--length-m`, `--climb-m`, `--class-code`, `--format-name`, `--controls-planned` | Estimated winning time and entry fee. |
+| `rinkline orienteering results` | manager | `--event-id` | Event results ranking (manager). |
+| `rinkline orienteering splits` | manager | `--entry-id` | Leg splits with time lost (manager). |
+| `rinkline orienteering summary` | manager | `--from`, `--to` | Orienteering summary over a window (manager). |
 | `rinkline panels catalogue` | viewer | — | Panel positions and grading. |
 | `rinkline panels due` | viewer | `--at` | Panels due inspection. |
 | `rinkline panels impact` | operator | `--panel-id`, `--hit-at`, `--speed-band`, `--description` | Log a panel impact. |
@@ -1904,6 +2007,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline pricing retire-rule` | manager | `--id`, `--at` | Retire a pricing rule (manager). |
 | `rinkline pricing rules` | viewer | `--session-kind`, `--status`, `--limit` | Pricing rules. |
 | `rinkline pricing summary` | manager | `--from`, `--to` | Pricing summary (manager). |
+| `rinkline printmaking book` | operator | `--press-id`, `--member-id`, `--starts-at`, `--ends-at` | Book a press. |
+| `rinkline printmaking booking-cancel` | operator | `--booking-id` | Cancel a press booking. |
+| `rinkline printmaking booking-checkin` | operator | `--booking-id` | Check in a press booking. |
+| `rinkline printmaking booking-complete` | operator | `--booking-id` | Complete a press booking. |
+| `rinkline printmaking bookings` | manager | `--status`, `--press-id`, `--limit` | Booking register (manager). |
+| `rinkline printmaking bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline printmaking catalogue` | viewer | — | Press kinds, techniques, and tiers. |
+| `rinkline printmaking edition-close` | operator | `--edition-id` | Close an edition early. |
+| `rinkline printmaking edition-open` | operator | `--plate-id`, `--edition-size`, `--artist-proofs`, `--base-price-cents`, `--started-at` | Open an edition on a plate. |
+| `rinkline printmaking edition-position` | manager | `--edition-id` | One edition's counts (manager). |
+| `rinkline printmaking editions` | manager | `--status`, `--limit` | Edition register (manager). |
+| `rinkline printmaking impression` | operator | `--edition-id`, `--paper-lot-id`, `--ink-lot-id`, `--printed-at`, `--printer-name`, `--quality`, `--coverage-bp` | Pull one impression. |
+| `rinkline printmaking ink` | manager | `--status`, `--limit` | Ink lot register (manager). |
+| `rinkline printmaking ink-add` | manager | `--code`, `--colour`, `--grams-total`, `--grams-left`, `--price-cents-per-100g` | Add an ink lot (manager). |
+| `rinkline printmaking ink-restock` | operator | `--ink-lot-id`, `--grams` | Restock an ink lot. |
+| `rinkline printmaking inspect` | operator | `--press-id`, `--checked-at`, `--checker-name`, `--pressure-bp` | Inspect press pressure. |
+| `rinkline printmaking member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline printmaking members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
+| `rinkline printmaking paper` | manager | `--status`, `--limit` | Paper lot register (manager). |
+| `rinkline printmaking paper-add` | manager | `--code`, `--paper-name`, `--sheets-total`, `--sheets-left`, `--sheet-width-mm`, `--sheet-height-mm`, `--price-cents-per-sheet` | Add a paper lot (manager). |
+| `rinkline printmaking paper-restock` | operator | `--paper-lot-id`, `--sheets` | Restock a paper lot. |
+| `rinkline printmaking plate-add` | manager | `--member-id`, `--title`, `--technique`, `--width-mm`, `--height-mm` | Add a plate (manager). |
+| `rinkline printmaking plates` | manager | `--technique`, `--status`, `--limit` | Plate register (manager). |
+| `rinkline printmaking press-add` | manager | `--code`, `--name`, `--kind`, `--bed-width-mm`, `--bed-length-mm` | Add a press (manager). |
+| `rinkline printmaking press-position` | manager | `--press-id` | One press's bookings (manager). |
+| `rinkline printmaking presses` | manager | `--kind`, `--status`, `--limit` | Press register (manager). |
+| `rinkline printmaking quote` | viewer | `--edition-size`, `--base-price-cents`, `--width-mm`, `--height-mm`, `--coverage-bp` | Edition revenue, paper, and ink. |
+| `rinkline printmaking summary` | manager | `--from`, `--to` | Printmaking summary over a window (manager). |
 | `rinkline proshop add` | manager | `--sku`, `--name`, `--category`, `--size-label`, `--price-cents`, `--cost-cents`, `--stock`, `--reorder-level`, `--warranty-months` | Add a retail item (manager). |
 | `rinkline proshop list` | viewer | `--category`, `--status` | List items; cost hidden below manager. |
 | `rinkline proshop low-stock` | operator | — | Items at or under reorder level. |
@@ -2533,7 +2664,7 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline textile loom-add` | manager | `--code`, `--name`, `--kind`, `--width-cm`, `--shafts` | Add a loom (manager). |
 | `rinkline textile loom-position` | manager | `--loom-id` | One loom's projects and bookings (manager). |
 | `rinkline textile looms` | manager | `--kind`, `--status`, `--limit` | Loom register (manager). |
-| `rinkline textile member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline textile member-add` | manager | `--name`, `--tier`, `--email`, `--joined-at` | Register a member (manager). |
 | `rinkline textile members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
 | `rinkline textile project-add` | manager | `--member-id`, `--loom-id`, `--title`, `--width-cm`, `--warp-cm`, `--sett-per-cm` | Add a weaving project (manager). |
 | `rinkline textile project-advance` | operator | `--project-id`, `--target` | Advance a project stage. |
@@ -2746,6 +2877,33 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline wifi start-session` | operator | `--voucher-id`, `--device-label`, `--started-at` | Start a device session. |
 | `rinkline wifi summary` | manager | `--from`, `--to` | Wifi summary (manager). |
 | `rinkline wifi vouchers` | manager | `--tier`, `--status`, `--limit` | Wifi vouchers (manager). |
+| `rinkline woodwork bench-add` | manager | `--code`, `--name`, `--bench-type`, `--vice-count` | Add a bench (manager). |
+| `rinkline woodwork bench-position` | manager | `--bench-id` | One bench's bookings (manager). |
+| `rinkline woodwork benches` | manager | `--bench-type`, `--status`, `--limit` | Bench register (manager). |
+| `rinkline woodwork book` | operator | `--bench-id`, `--member-id`, `--starts-at`, `--ends-at` | Book a bench. |
+| `rinkline woodwork booking-cancel` | operator | `--booking-id` | Cancel a bench booking. |
+| `rinkline woodwork booking-checkin` | operator | `--booking-id` | Check in a bench booking. |
+| `rinkline woodwork booking-complete` | operator | `--booking-id` | Complete a bench booking. |
+| `rinkline woodwork bookings` | manager | `--status`, `--bench-id`, `--limit` | Booking register (manager). |
+| `rinkline woodwork bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline woodwork catalogue` | viewer | — | Bench types, species, tools, finishes. |
+| `rinkline woodwork finish` | operator | `--project-id`, `--finish`, `--coats`, `--applied-at` | Apply a finish to a project. |
+| `rinkline woodwork member-add` | manager | `--name`, `--skill`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline woodwork members` | manager | `--skill`, `--status`, `--limit` | Member register (manager). |
+| `rinkline woodwork moisture` | operator | `--project-id`, `--measured-at`, `--moisture-bp` | Record a moisture reading. |
+| `rinkline woodwork project-add` | manager | `--member-id`, `--title`, `--species`, `--length-mm`, `--width-mm`, `--thickness-mm` | Add a project (manager). |
+| `rinkline woodwork project-advance` | operator | `--project-id`, `--target` | Advance a project stage. |
+| `rinkline woodwork project-position` | manager | `--project-id` | One project's position (manager). |
+| `rinkline woodwork projects` | manager | `--species`, `--status`, `--limit` | Project register (manager). |
+| `rinkline woodwork quote` | viewer | `--length-mm`, `--width-mm`, `--thickness-mm`, `--board-length-mm`, `--board-width-mm`, `--board-thickness-mm`, `--skill`, `--minutes` | Board feet, boards needed, bench fee. |
+| `rinkline woodwork sharpen` | operator | `--tool-id`, `--sharpened-at`, `--sharpener-name`, `--angle-degrees` | Hone a tool at a checked angle. |
+| `rinkline woodwork summary` | manager | `--from`, `--to` | Woodwork summary over a window (manager). |
+| `rinkline woodwork timber` | manager | `--species`, `--status`, `--limit` | Timber lot register (manager). |
+| `rinkline woodwork timber-add` | manager | `--code`, `--species`, `--length-mm`, `--width-mm`, `--thickness-mm`, `--boards-total`, `--boards-left`, `--price-cents-per-board` | Add a timber lot (manager). |
+| `rinkline woodwork timber-restock` | operator | `--timber-lot-id`, `--boards` | Restock a timber lot. |
+| `rinkline woodwork timber-use` | operator | `--project-id`, `--timber-lot-id`, `--boards`, `--used-at` | Draw boards for a project. |
+| `rinkline woodwork tool-add` | manager | `--code`, `--name`, `--kind` | Add a tool (manager). |
+| `rinkline woodwork tools` | manager | `--kind`, `--status`, `--limit` | Tool register (manager). |
 | `rinkline wristbands buy` | manager | `--stock-id`, `--bought-at`, `--bands`, `--cost-cents`, `--supplier` | Buy wristbands (manager). |
 | `rinkline wristbands catalogue` | viewer | — | Band colours, kinds, and spoil reasons. |
 | `rinkline wristbands discontinue` | manager | `--id`, `--at` | Discontinue a stock line (manager). |
