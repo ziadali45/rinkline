@@ -23,6 +23,7 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
+from datetime import timedelta
 from itertools import pairwise
 
 from rinkline import commands
@@ -118,11 +119,14 @@ def record_reading(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options()
 def latest(ctx: commands.Context, _args: commands.Args) -> list[Record]:
-    """Latest reading per sheet, oldest sheet first."""
-    by_sheet: dict[int, Record] = {}
-    for row in ctx.store.list("air_readings", order="measured_at"):
-        by_sheet[int(row["sheet_id"])] = row
-    return [by_sheet[sheet_id] for sheet_id in sorted(by_sheet)]
+    """Latest reading per sheet, oldest sheet first.
+
+    The winner per sheet is picked in SQL (``latest_by`` ranks by
+    measured_at, id breaking ties); only one row per sheet leaves
+    the database instead of the whole reading history.
+    """
+    by_sheet = ctx.store.latest_by("air_readings", "sheet_id", "measured_at")
+    return [by_sheet[sheet_id] for sheet_id in sorted(by_sheet, key=int)]
 
 
 @commands.options()
@@ -182,13 +186,15 @@ def exposure_minutes(rows: list[Record]) -> Record:
 def exposure(ctx: commands.Context, args: commands.Args) -> Record:
     sheet = ctx.store.get("ice_sheets", commands.require_int(args, "sheet_id"))
     start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list(
-            "air_readings", where={"sheet_id": sheet["id"]}, order="measured_at"
-        )
-        if start <= parse_ts(str(row["measured_at"])) < end
-    ]
+    # Half-open [from, to) window and sheet filter are bound SQL
+    # parameters; only the window's readings leave the database.
+    # Stored stamps are whole seconds; ceil fractional bounds so
+    # the SQL window matches the parsed comparison exactly.
+    start = start.replace(microsecond=0) + timedelta(seconds=1) if start.microsecond else start
+    end = end.replace(microsecond=0) + timedelta(seconds=1) if end.microsecond else end
+    rows = ctx.store.between(
+        "air_readings", "measured_at", start, end, where={"sheet_id": sheet["id"]}
+    )
     report = exposure_minutes(rows)
     report["sheet_id"] = sheet["id"]
     report["peak_co_ppm"] = max((float(row["co_ppm"]) for row in rows), default=None)
@@ -199,20 +205,22 @@ def exposure(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Levels across all sheets over an explicit window."""
-    rows = commands.window_rows(ctx.store, "air_readings", "measured_at", args)
-    by_level: dict[str, int] = {}
-    for row in rows:
-        by_level[str(row["level"])] = by_level.get(str(row["level"]), 0) + 1
+    """Levels across all sheets over an explicit window.
+
+    Counts and grouping run in SQL over the bound window; no
+    reading row leaves the database for a summary figure.
+    """
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    readings = window.count("air_readings", "measured_at")
+    grouped = ctx.store.group_counts("air_readings", "level", window=("measured_at", start, end))
+    by_level = {level: n for level, n in grouped.items() if n}
+    ventilation_off = window.count("air_readings", "measured_at", ventilation_on=0)
     return {
-        "readings": len(rows),
+        "readings": readings,
         "by_level": by_level,
-        "alerts_open": sum(1 for row in rows if row["status"] == "alert"),
-        "ventilation_off_share": (
-            round(sum(1 for row in rows if not int(row["ventilation_on"])) / len(rows), 4)
-            if rows
-            else None
-        ),
+        "alerts_open": window.count("air_readings", "measured_at", status="alert"),
+        "ventilation_off_share": (round(ventilation_off / readings, 4) if readings else None),
     }
 
 
