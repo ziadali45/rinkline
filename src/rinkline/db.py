@@ -8,7 +8,7 @@ downgrade) refuses to proceed instead of guessing.
 
 from __future__ import annotations
 
-import contextlib
+import logging
 import os
 import re
 import sqlite3
@@ -42,11 +42,26 @@ def quote_identifier(name: str) -> str:
     return f'"{name}"'
 
 
+_LOG = logging.getLogger(__name__)
+
+
 def _restrict_permissions(path: Path) -> None:
-    """The database holds token hashes; keep it owner-only (0600)."""
-    # Exotic filesystems: SQLite still works, perms are best-effort.
-    with contextlib.suppress(OSError):
+    """The database holds token hashes; keep it owner-only (0600).
+
+    On an exotic filesystem chmod may fail while SQLite still
+    works, so the failure is not fatal — but it is never silent:
+    a database that could not be restricted is logged at warning
+    level with the path and the OS error, so an operator can see
+    that token hashes may be readable beyond the owner.
+    """
+    try:
         os.chmod(path, 0o600)
+    except OSError as exc:
+        _LOG.warning(
+            "could not restrict database permissions to 0600 for %s: %s",
+            path,
+            exc,
+        )
 
 
 def connect(path: str | Path) -> sqlite3.Connection:
