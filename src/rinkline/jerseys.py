@@ -22,118 +22,21 @@ from __future__ import annotations
 
 from rinkline import commands
 from rinkline.dates import parse_ts
-from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
-
-GARMENTS = ("home_jersey", "away_jersey", "practice_jersey", "socks", "shell_pants")
-SIZES = ("youth_s", "youth_m", "youth_l", "adult_s", "adult_m", "adult_l", "adult_xl", "goalie")
-CONDITIONS = ("good", "worn", "torn", "stained", "lost")
-DAMAGE_FEE_CENTS = {"good": 0, "worn": 0, "torn": 2_500, "stained": 1_000, "lost": 10_000}
-LATE_FEE_CENTS_PER_DAY = 200
-DEFAULT_DEPOSIT_CENTS = 5_000
-
-
-def settlement_cents(deposit_cents: int, due_at: str, returned_at: str, condition: str) -> Record:
-    """Exact deposit settlement: late fee plus damage, capped."""
-    if condition not in DAMAGE_FEE_CENTS:
-        raise ValidationError(f"unknown condition {condition!r}")
-    late_days = max((parse_ts(returned_at, "returned_at") - parse_ts(due_at)).days, 0)
-    late_fee = late_days * LATE_FEE_CENTS_PER_DAY
-    damage = DAMAGE_FEE_CENTS[condition]
-    charged = min(deposit_cents, late_fee + damage)
-    return {
-        "late_days": late_days,
-        "late_fee_cents": late_fee,
-        "damage_fee_cents": damage,
-        "charged_cents": charged,
-        "refund_cents": deposit_cents - charged,
-    }
-
-
-def _validate_item(store: Store, values: Record) -> None:
-    if values["status"] == "retired":
-        return
-    for other in store.list("kit_items", where={"team_name": values["team_name"]}):
-        if other["id"] == values.get("id") or other["status"] == "retired":
-            continue
-        if other["garment"] == values["garment"] and int(other["number"]) == int(values["number"]):
-            raise ConflictError(
-                f"{values['team_name']} already has a live {values['garment']} "
-                f"numbered {values['number']}"
-            )
-
-
-def _validate_issue(store: Store, values: Record) -> None:
-    item = store.get("kit_items", int(values["item_id"]))
-    if "id" not in values and item["status"] != "available":
-        raise ConflictError(f"garment #{item['id']} is {item['status']}")
-    if parse_ts(str(values["due_at"])) <= parse_ts(str(values["issued_at"])):
-        raise ValidationError("due_at must be after issued_at")
-    if values["status"] == "returned" and not values.get("returned_at"):
-        raise ValidationError("returned issues need returned_at")
-
-
-def _validate_batch(_store: Store, values: Record) -> None:
-    if int(values["pieces_returned"]) > int(values["pieces_sent"]):
-        raise ValidationError("laundry cannot return more pieces than it took")
-    if values["status"] == "returned" and not values.get("returned_at"):
-        raise ValidationError("returned batches need returned_at")
-
-
-ITEM_SPEC = Spec(
-    table="kit_items",
-    fields=(
-        text("team_name", max_length=60),
-        text("garment", choices=GARMENTS),
-        text("size", choices=SIZES),
-        count("number", minimum=1, maximum=99),
-        text("condition", choices=CONDITIONS, default="good"),
-        status("available", ("available", "issued", "laundry", "repair", "lost", "retired")),
-    ),
-    transitions={
-        "available": ("issued", "laundry", "repair", "retired"),
-        "issued": ("available", "laundry", "repair", "lost"),
-        "laundry": ("available", "repair", "retired"),
-        "repair": ("available", "retired"),
-        "lost": ("retired",),
-    },
-    validate=_validate_item,
+from rinkline.errors import ValidationError
+from rinkline.jerseys_domain import BATCH_SPEC as BATCH_SPEC
+from rinkline.jerseys_domain import CONDITIONS as CONDITIONS
+from rinkline.jerseys_domain import (
+    DAMAGE_FEE_CENTS,
+    DEFAULT_DEPOSIT_CENTS,
+    GARMENTS,
+    LATE_FEE_CENTS_PER_DAY,
+    SIZES,
 )
-
-ISSUE_SPEC = Spec(
-    table="kit_issues",
-    fields=(
-        ref("item_id"),
-        text("player_name", max_length=80),
-        stamp("issued_at"),
-        stamp("due_at"),
-        stamp("returned_at", required=False),
-        money("deposit_cents", default=DEFAULT_DEPOSIT_CENTS),
-        text("return_condition", choices=("", *CONDITIONS), required=False, default=""),
-        money("charged_cents", default=0),
-        money("refund_cents", default=0),
-        status("issued", ("issued", "returned", "lost")),
-    ),
-    transitions={"issued": ("returned", "lost")},
-    validate=_validate_issue,
-)
-
-BATCH_SPEC = Spec(
-    table="laundry_batches",
-    fields=(
-        stamp("sent_at"),
-        stamp("returned_at", required=False),
-        count("pieces_sent", minimum=1, maximum=10_000),
-        count("pieces_returned", maximum=10_000, default=0),
-        money("cost_cents", default=0),
-        text("vendor", max_length=60),
-        status("sent", ("sent", "returned")),
-    ),
-    transitions={"sent": ("returned",)},
-    validate=_validate_batch,
-)
-
-SPECS = {spec.table: spec for spec in (ITEM_SPEC, ISSUE_SPEC, BATCH_SPEC)}
+from rinkline.jerseys_domain import ISSUE_SPEC as ISSUE_SPEC
+from rinkline.jerseys_domain import ITEM_SPEC as ITEM_SPEC
+from rinkline.jerseys_domain import SPECS as SPECS
+from rinkline.jerseys_domain import settlement_cents as settlement_cents
+from rinkline.store import Record
 
 
 @commands.options()
@@ -280,24 +183,22 @@ def laundry_return(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Deposits held, charges, and laundry cost (manager)."""
-    issues = commands.window_rows(ctx.store, "kit_issues", "issued_at", args)
-    batches = commands.window_rows(ctx.store, "laundry_batches", "sent_at", args)
-    items = ctx.store.list("kit_items")
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
     return {
-        "garments": len(items),
-        "available": sum(1 for row in items if row["status"] == "available"),
-        "issued_now": sum(1 for row in items if row["status"] == "issued"),
-        "deposits_held_cents": sum(
-            int(row["deposit_cents"]) for row in issues if row["status"] == "issued"
+        "garments": ctx.store.count("kit_items"),
+        "available": ctx.store.count("kit_items", {"status": "available"}),
+        "issued_now": ctx.store.count("kit_items", {"status": "issued"}),
+        "deposits_held_cents": window.total(
+            "kit_issues", "deposit_cents", "issued_at", status="issued"
         ),
-        "charged_cents": sum(int(row["charged_cents"]) for row in issues),
-        "refunded_cents": sum(int(row["refund_cents"]) for row in issues),
-        "laundry_cost_cents": sum(int(row["cost_cents"]) for row in batches),
-        "laundry_pieces_missing": sum(
-            int(row["pieces_sent"]) - int(row["pieces_returned"])
-            for row in batches
-            if row["status"] == "returned"
-        ),
+        "charged_cents": window.total("kit_issues", "charged_cents", "issued_at"),
+        "refunded_cents": window.total("kit_issues", "refund_cents", "issued_at"),
+        "laundry_cost_cents": window.total("laundry_batches", "cost_cents", "sent_at"),
+        "laundry_pieces_missing": window.total(
+            "laundry_batches", "pieces_sent", "sent_at", status="returned"
+        )
+        - window.total("laundry_batches", "pieces_returned", "sent_at", status="returned"),
     }
 
 
