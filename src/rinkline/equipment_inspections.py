@@ -26,83 +26,21 @@ from datetime import timedelta
 
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
-from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
-
-# category -> (life_years, portable)
-CATEGORIES: dict[str, tuple[int, bool]] = {
-    "resurfacer": (12, False),
-    "edger": (8, True),
-    "skate_sharpener": (10, True),
-    "compressor": (15, False),
-    "dehumidifier": (10, False),
-    "boards": (20, True),
-    "goal_frame": (6, True),
-    "timing_system": (7, True),
-}
-MAX_CHECKOUT_DAYS = 14
-SCRAP_FRACTION = 0.10
-RETURN_CONDITIONS = ("good", "damaged")
-PASS_SCORE = 80
-ADVISORY_SCORE = 60
-
-
-def service_due_at(item: Record) -> str:
-    base = item.get("last_serviced_at") or item["purchased_at"]
-    due = parse_ts(str(base)) + timedelta(days=int(item["service_interval_days"]))
-    return format_ts(due)
-
-
-def book_value_cents(item: Record, at: str) -> int:
-    """Straight-line value at a date, floored at scrap value."""
-    life_years, _portable = CATEGORIES[str(item["category"])]
-    price = int(item["purchase_price_cents"])
-    age_days = (parse_ts(at, "at") - parse_ts(str(item["purchased_at"]))).days
-    if age_days < 0:
-        raise ValidationError("valuation date is before purchase")
-    life_days = life_years * 365
-    remaining = max(0, life_days - age_days)
-    straight = price * remaining // life_days
-    scrap = int(price * SCRAP_FRACTION)
-    return max(straight, scrap)
-
-
-def result_for_score(checklist_score: int) -> str:
-    if not 0 <= checklist_score <= 100:
-        raise ValidationError(f"checklist_score must be 0-100: {checklist_score}")
-    if checklist_score >= PASS_SCORE:
-        return "pass"
-    if checklist_score >= ADVISORY_SCORE:
-        return "advisory"
-    return "fail"
-
-
-def _validate_inspection(store: Store, values: Record) -> None:
-    item = store.get("equipment_items", int(values["equipment_id"]))
-    if item["status"] == "retired":
-        raise ConflictError(f"asset {item['asset_tag']} is retired")
-    inspected = parse_ts(str(values["inspected_at"]), "inspected_at")
-    if inspected < parse_ts(str(item["purchased_at"])):
-        raise ValidationError("inspected_at is before the asset was purchased")
-    values["result"] = result_for_score(int(values["checklist_score"]))
-
-
-INSPECTION_SPEC = Spec(
-    table="equipment_inspections",
-    fields=(
-        ref("equipment_id"),
-        stamp("inspected_at"),
-        text("inspector_name"),
-        text("result", choices=("pass", "advisory", "fail"), default="pass"),
-        count("checklist_score", maximum=100),
-        text("notes", 300, required=False, default=""),
-        status("recorded", ("recorded", "action_required", "cleared")),
-    ),
-    transitions={"action_required": ("cleared",)},
-    before_create=_validate_inspection,
+from rinkline.equipment_inspections_domain import ADVISORY_SCORE as ADVISORY_SCORE
+from rinkline.equipment_inspections_domain import CATEGORIES as CATEGORIES
+from rinkline.equipment_inspections_domain import INSPECTION_SPEC as INSPECTION_SPEC
+from rinkline.equipment_inspections_domain import (
+    MAX_CHECKOUT_DAYS,
+    RETURN_CONDITIONS,
 )
-
-SPECS = {INSPECTION_SPEC.table: INSPECTION_SPEC}
+from rinkline.equipment_inspections_domain import PASS_SCORE as PASS_SCORE
+from rinkline.equipment_inspections_domain import SCRAP_FRACTION as SCRAP_FRACTION
+from rinkline.equipment_inspections_domain import SPECS as SPECS
+from rinkline.equipment_inspections_domain import book_value_cents as book_value_cents
+from rinkline.equipment_inspections_domain import result_for_score as result_for_score
+from rinkline.equipment_inspections_domain import service_due_at as service_due_at
+from rinkline.errors import ConflictError, ValidationError
+from rinkline.store import Record
 
 list_inspections = commands.lister(
     "equipment_inspections", order="inspected_at", int_filters=("equipment_id",)
@@ -182,20 +120,24 @@ def inspections_due(ctx: commands.Context, args: commands.Args) -> list[Record]:
 @commands.options("from", "to")
 def inspection_summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Inspection outcomes over an explicit window (manager)."""
-    rows = commands.window_rows(ctx.store, "equipment_inspections", "inspected_at", args)
-    by_result = {"pass": 0, "advisory": 0, "fail": 0}
-    for row in rows:
-        by_result[str(row["result"])] += 1
-    open_findings = sum(1 for row in rows if row["status"] == "action_required")
-    average = (
-        round(sum(int(row["checklist_score"]) for row in rows) / len(rows), 2) if rows else None
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    inspections = window.count("equipment_inspections", "inspected_at")
+    by_result = ctx.store.group_counts(
+        "equipment_inspections",
+        "result",
+        window=("inspected_at", start, end),
+        choices=("pass", "advisory", "fail"),
     )
+    score_total = window.total("equipment_inspections", "checklist_score", "inspected_at")
     return {
-        "inspections": len(rows),
+        "inspections": inspections,
         "by_result": by_result,
-        "open_findings": open_findings,
-        "average_score": average,
-        "fail_rate": round(by_result["fail"] / len(rows), 4) if rows else None,
+        "open_findings": window.count(
+            "equipment_inspections", "inspected_at", status="action_required"
+        ),
+        "average_score": round(score_total / inspections, 2) if inspections else None,
+        "fail_rate": round(by_result["fail"] / inspections, 4) if inspections else None,
     }
 
 
@@ -303,12 +245,14 @@ def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Register value at a date: purchase total and book value."""
     at = commands.require(args, "at")
     parse_ts(at, "at")
-    rows = [row for row in ctx.store.list("equipment_items") if row["status"] != "retired"]
+    rows = ctx.store.list("equipment_items", exclude={"status": "retired"})
     return {
         "at": format_ts(parse_ts(at, "at")),
         "assets": len(rows),
         "by_status": commands.by_status(rows),
-        "purchase_total_cents": commands.total_cents(rows, "purchase_price_cents"),
+        "purchase_total_cents": ctx.store.sum_field(
+            "equipment_items", "purchase_price_cents", exclude={"status": "retired"}
+        ),
         "book_value_cents": sum(book_value_cents(row, at) for row in rows),
     }
 
