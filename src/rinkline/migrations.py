@@ -16,6 +16,8 @@ from dataclasses import dataclass
 
 from rinkline.migrations_clubhouse import CLUBHOUSE_ROWS
 from rinkline.migrations_community import COMMUNITY_ROWS
+from rinkline.migrations_community_final import COMMUNITY_FINAL_ROWS
+from rinkline.migrations_community_final_late import COMMUNITY_FINAL_LATE_ROWS
 from rinkline.migrations_community_last import COMMUNITY_LAST_ROWS
 from rinkline.migrations_community_late import COMMUNITY_LATE_ROWS
 from rinkline.migrations_community_next import COMMUNITY_NEXT_ROWS
@@ -128,6 +130,8 @@ _ROWS = (
     + COMMUNITY_LATE_ROWS
     + COMMUNITY_NEXT_ROWS
     + COMMUNITY_LAST_ROWS
+    + COMMUNITY_FINAL_ROWS
+    + COMMUNITY_FINAL_LATE_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
