@@ -245,4 +245,29 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
         "player-position players rink-add rinks set-add sets summary "
         "team-add team-position teams"
     ),
+    "darts": (
+        "board-add boards fine-issue fines match-position matches matches-due "
+        "player-add player-position players standings summary"
+    ),
+    "bridge": (
+        "deals deck-add decks member-add members pair-add pair-position pairs "
+        "session-complete sessions sessions-due standings summary table-add tables"
+    ),
+    "angling": (
+        "matches matches-due member-add member-position members permit-revoke permits "
+        "permits-expiring standings summary water-add water-position waters"
+    ),
+    "printmaking": (
+        "bookings bookings-due edition-position editions ink ink-add member-add members paper "
+        "paper-add plate-add plates press-add press-position presses summary"
+    ),
+    "orienteering": (
+        "area-add areas control-add controls course-add course-position courses "
+        "event-complete events events-due kit-add kits member-add member-position members "
+        "results splits summary"
+    ),
+    "woodwork": (
+        "bench-add bench-position benches bookings bookings-due member-add members "
+        "project-add project-position projects summary timber timber-add tool-add tools"
+    ),
 }

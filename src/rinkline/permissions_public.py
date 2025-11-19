@@ -228,4 +228,10 @@ VIEWER_GROUPS: dict[str, str] = {
     "codingclub": "catalogue quote",
     "textile": "catalogue quote",
     "bowls": "catalogue quote",
+    "darts": "catalogue quote",
+    "bridge": "catalogue quote",
+    "angling": "catalogue quote",
+    "printmaking": "catalogue quote",
+    "orienteering": "catalogue quote",
+    "woodwork": "catalogue quote",
 }

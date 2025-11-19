@@ -270,4 +270,12 @@ SLICE_NAMES = (
     "coding_club",
     "textile_studio",
     "indoor_bowls",
+    # Community depth final: darts, bridge, angling, printmaking,
+    # orienteering, and the woodwork shop.
+    "darts_league",
+    "bridge_club",
+    "angling_club",
+    "printmaking_studio",
+    "orienteering_club",
+    "woodwork_shop",
 )

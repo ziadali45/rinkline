@@ -231,4 +231,27 @@ OPERATOR_GROUPS: dict[str, str] = {
         "coaching-book coaching-hold end-record match-abandon match-finish "
         "match-start schedule set-loan set-return"
     ),
+    "darts": (
+        "fine-settle inspect leg-abandon match-cancel match-schedule match-start practice visit"
+    ),
+    "bridge": (
+        "deck-inspect enter entry-checkin entry-withdraw result session-cancel "
+        "session-schedule session-start"
+    ),
+    "angling": (
+        "catch enter entry-checkin entry-withdraw inspect match-cancel match-complete "
+        "match-schedule match-start permit-issue permits-expire stock"
+    ),
+    "printmaking": (
+        "book booking-cancel booking-checkin booking-complete edition-close edition-open "
+        "impression ink-restock inspect paper-restock"
+    ),
+    "orienteering": (
+        "enter entry-start entry-withdraw event-cancel event-schedule event-start finish "
+        "kit-inspect punch"
+    ),
+    "woodwork": (
+        "book booking-cancel booking-checkin booking-complete finish moisture project-advance "
+        "sharpen timber-restock timber-use"
+    ),
 }
