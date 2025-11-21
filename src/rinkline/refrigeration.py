@@ -29,8 +29,10 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts
+from rinkline.dates import format_ts, minutes_between, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.refrigeration_energy import (
     classify,
@@ -57,8 +59,12 @@ __all__ = [
 
 
 def _previous_reading(store: Store, sheet_id: int) -> Record | None:
-    rows = store.list("energy_readings", where={"sheet_id": sheet_id}, order="recorded_at")
-    return rows[-1] if rows else None
+    """The sheet's newest reading, fetched with LIMIT 1 in SQL.
+
+    Insert validation needs only the predecessor; loading the
+    whole history per insert made recording quadratic.
+    """
+    return store.latest("energy_readings", where={"sheet_id": sheet_id}, order="recorded_at")
 
 
 def _validate_reading(store: Store, values: Record) -> None:
@@ -117,11 +123,16 @@ def _validate_ack(store: Store, values: Record) -> None:
         str(reading["recorded_at"])
     ):
         raise ValidationError("acknowledged_at is before the reading was recorded")
-    for other in store.list("alert_acknowledgements", where={"reading_id": reading["id"]}):
-        if other["status"] in ("acknowledged", "escalated"):
-            raise ConflictError(
-                f"reading #{reading['id']} already acknowledged by {other['acknowledged_by']!r}"
-            )
+    open_acks = store.list(
+        "alert_acknowledgements",
+        where={"reading_id": reading["id"], "status": ("acknowledged", "escalated")},
+        limit=1,
+    )
+    if open_acks:
+        other = open_acks[0]
+        raise ConflictError(
+            f"reading #{reading['id']} already acknowledged by {other['acknowledged_by']!r}"
+        )
 
 
 ACK_SPEC = Spec(
@@ -168,30 +179,48 @@ def _window_rows(ctx: commands.Context, args: commands.Args) -> tuple[int, list[
     sheet_id = commands.require_int(args, "sheet_id")
     ctx.store.get("ice_sheets", sheet_id)
     start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list(
-            "energy_readings", where={"sheet_id": sheet_id}, order="recorded_at"
-        )
-        if start <= parse_ts(str(row["recorded_at"])) <= end
-    ]
-    return sheet_id, rows
+    # Inclusive [from, to] window (the reports' long-standing
+    # boundary) as bound parameters; identifiers are literals
+    # here, never input, and only window rows leave the database.
+    # Stored stamps are whole seconds; ceil a fractional start
+    # so the SQL bound matches the parsed comparison exactly
+    # (a fractional end floors correctly through format_ts).
+    if start.microsecond:
+        start = start.replace(microsecond=0) + timedelta(seconds=1)
+    cursor = ctx.store.conn.execute(
+        "SELECT * FROM energy_readings"
+        " WHERE sheet_id = ? AND recorded_at >= ? AND recorded_at <= ?"
+        " ORDER BY recorded_at",
+        (sheet_id, format_ts(start), format_ts(end)),
+    )
+    return sheet_id, [dict(row) for row in cursor]
 
 
 @commands.options("sheet_id")
 def alerts(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    """Latest reading per sheet that is not ok, worst first, ack-aware."""
-    latest: dict[int, Record] = {}
-    for row in ctx.store.list("energy_readings", order="recorded_at"):
-        latest[int(row["sheet_id"])] = row
+    """Latest reading per sheet that is not ok, worst first, ack-aware.
+
+    The latest reading per sheet is ranked in SQL and the sheet
+    filter is a bound parameter; acknowledgements are fetched
+    only for the alerting readings, by id set and open status.
+    """
+    where = {"sheet_id": commands.require_int(args, "sheet_id")} if "sheet_id" in args else None
+    latest = ctx.store.latest_by("energy_readings", "sheet_id", "recorded_at", where=where)
     rows = [row for row in latest.values() if row["status"] != "ok"]
-    if "sheet_id" in args:
-        rows = [row for row in rows if str(row["sheet_id"]) == args["sheet_id"]]
-    open_acks = {
-        int(ack["reading_id"]): ack
-        for ack in ctx.store.list("alert_acknowledgements")
-        if ack["status"] in ("acknowledged", "escalated")
-    }
+    open_acks = (
+        {
+            int(ack["reading_id"]): ack
+            for ack in ctx.store.list(
+                "alert_acknowledgements",
+                where={
+                    "reading_id": tuple(int(row["id"]) for row in rows),
+                    "status": ("acknowledged", "escalated"),
+                },
+            )
+        }
+        if rows
+        else {}
+    )
     for row in rows:
         ack = open_acks.get(int(row["id"]))
         row["acknowledged"] = ack is not None
@@ -298,10 +327,18 @@ def exposure_report(ctx: commands.Context, args: commands.Args) -> Record:
 def forecast_report(ctx: commands.Context, args: commands.Args) -> Record:
     sheet_id = commands.require_int(args, "sheet_id")
     ctx.store.get("ice_sheets", sheet_id)
-    rows = ctx.store.list("energy_readings", where={"sheet_id": sheet_id}, order="recorded_at")
+    # The forecast extrapolates first-to-last; fetch exactly
+    # those two rows (LIMIT 1 each way) plus a SQL count for
+    # the stated basis, not the sheet's whole history.
+    where = {"sheet_id": sheet_id}
+    first = ctx.store.list("energy_readings", where=where, order="recorded_at", limit=1)
+    last = ctx.store.latest("energy_readings", where=where, order="recorded_at")
+    basis = ctx.store.count("energy_readings", where)
+    rows = [*first, last] if last is not None and basis > 1 else first
     result = forecast(
         rows, commands.require_int(args, "days"), commands.require_int(args, "cents_per_kwh")
     )
+    result["basis_readings"] = basis
     result["sheet_id"] = sheet_id
     return result
 
