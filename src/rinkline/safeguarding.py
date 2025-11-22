@@ -22,121 +22,22 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, ref, stamp, status, text
-
-SEVERITIES = ("low", "medium", "high")
-CATEGORIES = (
-    "neglect",
-    "physical",
-    "emotional",
-    "sexual",
-    "bullying",
-    "exploitation",
-    "unsafe_practice",
-    "other",
+from rinkline.safeguarding_domain import ACTION_SPEC as ACTION_SPEC
+from rinkline.safeguarding_domain import BAR_SPEC as BAR_SPEC
+from rinkline.safeguarding_domain import CASE_SPEC as CASE_SPEC
+from rinkline.safeguarding_domain import (
+    CATEGORIES,
+    OUTCOMES,
+    REFERRAL_HOURS,
+    SEVERITIES,
 )
-REFERRAL_HOURS = {"high": 24, "medium": 72, "low": 0}
-OUTCOMES = (
-    "no_further_action",
-    "support_plan",
-    "referred_statutory",
-    "staff_disciplinary",
-    "barred",
-    "unsubstantiated",
-)
-
-
-def referral_deadline(reported_at: str, severity: str) -> str | None:
-    """Statutory referral deadline for a severity, or None for low."""
-    if severity not in REFERRAL_HOURS:
-        raise ValidationError(f"unknown severity {severity!r}")
-    hours = REFERRAL_HOURS[severity]
-    if not hours:
-        return None
-    return format_ts(parse_ts(reported_at, "reported_at") + timedelta(hours=hours))
-
-
-def is_late_referral(reported_at: str, severity: str, referred_at: str) -> bool:
-    """True when a referral missed its computed deadline."""
-    deadline = referral_deadline(reported_at, severity)
-    return deadline is not None and parse_ts(referred_at, "referred_at") > parse_ts(deadline)
-
-
-def _validate_case(_store: Store, values: Record) -> None:
-    if values["severity"] == "high" and not str(values.get("immediate_action") or "").strip():
-        raise ValidationError("high severity needs the immediate action taken")
-
-
-def _validate_action(store: Store, values: Record) -> None:
-    case = store.get("safeguarding_cases", int(values["case_id"]))
-    if case["status"] == "closed" and "id" not in values:
-        raise ConflictError("case is closed; actions cannot be added")
-    if parse_ts(str(values["acted_at"])) < parse_ts(str(case["reported_at"])):
-        raise ValidationError("action cannot predate the report")
-
-
-def _validate_bar(_store: Store, values: Record) -> None:
-    if not str(values["reason"]).strip():
-        raise ValidationError("a bar needs a recorded reason")
-
-
-CASE_SPEC = Spec(
-    table="safeguarding_cases",
-    fields=(
-        stamp("reported_at"),
-        text("reported_by", max_length=60),
-        text("subject_ref", max_length=40),
-        text("category", choices=CATEGORIES),
-        text("severity", choices=SEVERITIES),
-        text("immediate_action", max_length=200, required=False, default=""),
-        stamp("referral_deadline_at", required=False),
-        stamp("referred_at", required=False),
-        text("outcome", choices=OUTCOMES, required=False, default=None),
-        text("closed_by", max_length=60, required=False, default=""),
-        status("open", ("open", "referred", "monitoring", "closed")),
-    ),
-    transitions={
-        "open": ("referred", "monitoring", "closed"),
-        "referred": ("monitoring", "closed"),
-        "monitoring": ("referred", "closed"),
-    },
-    validate=_validate_case,
-)
-
-ACTION_SPEC = Spec(
-    table="safeguarding_actions",
-    fields=(
-        ref("case_id"),
-        stamp("acted_at"),
-        text("acted_by", max_length=60),
-        text("action", max_length=200),
-        status("recorded", ("recorded", "void")),
-    ),
-    transitions={"recorded": ("void",)},
-    validate=_validate_action,
-)
-
-BAR_SPEC = Spec(
-    table="safeguarding_bars",
-    fields=(
-        text("person_ref", max_length=40),
-        stamp("barred_at"),
-        text("reason", max_length=200),
-        text("barred_by", max_length=60),
-        stamp("lifted_at", required=False),
-        text("lift_reason", max_length=200, required=False, default=""),
-        status("barred", ("barred", "lifted")),
-    ),
-    transitions={"barred": ("lifted",)},
-    validate=_validate_bar,
-)
-
-SPECS = {s.table: s for s in (CASE_SPEC, ACTION_SPEC, BAR_SPEC)}
+from rinkline.safeguarding_domain import SPECS as SPECS
+from rinkline.safeguarding_domain import is_late_referral as is_late_referral
+from rinkline.safeguarding_domain import referral_deadline as referral_deadline
+from rinkline.store import Record
 
 catalogue = commands.catalogue_of(
     categories=CATEGORIES,
@@ -291,21 +192,30 @@ def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Case counts only; no names leave this command (manager)."""
-    cases = commands.window_rows(ctx.store, "safeguarding_cases", "reported_at", args)
-    bars = ctx.store.list("safeguarding_bars")
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    # Late referrals depend on each case's severity deadline, so
+    # that one figure still reads the window's cases; every
+    # count beside it aggregates in SQL.
+    cases = window.rows("safeguarding_cases", "reported_at")
     return {
         "cases": len(cases),
-        "high": commands.count_where(cases, "severity", "high"),
-        "open": commands.count_where(cases, "status", "open"),
-        "closed": commands.count_where(cases, "status", "closed"),
+        "high": window.count("safeguarding_cases", "reported_at", severity="high"),
+        "open": window.count("safeguarding_cases", "reported_at", status="open"),
+        "closed": window.count("safeguarding_cases", "reported_at", status="closed"),
         "late_referrals": sum(
             1
             for c in cases
             if c.get("referred_at")
             and is_late_referral(str(c["reported_at"]), str(c["severity"]), str(c["referred_at"]))
         ),
-        "active_bars": commands.count_where(bars, "status", "barred"),
-        "by_category": {name: commands.count_where(cases, "category", name) for name in CATEGORIES},
+        "active_bars": ctx.store.count("safeguarding_bars", {"status": "barred"}),
+        "by_category": ctx.store.group_counts(
+            "safeguarding_cases",
+            "category",
+            window=("reported_at", start, end),
+            choices=tuple(CATEGORIES),
+        ),
     }
 
 
