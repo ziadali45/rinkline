@@ -23,103 +23,21 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
-from rinkline.dates import minutes_between, parse_ts, require_order
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, email, flag, ref, stamp, status, text
-
-ZONES = ("entrance", "concourse", "rink_side", "car_park", "plant_room", "box_office")
-CRITICAL_ZONES = ("entrance", "plant_room", "box_office")
-LEGAL_BASES = ("police_request", "insurance_claim", "safeguarding", "court_order", "subject_access")
-MIN_RETENTION_DAYS = 7
-MAX_RETENTION_DAYS = 90
-MAX_FOOTAGE_MINUTES = 4 * 60
-
-
-def _validate_camera(_store: Store, values: Record) -> None:
-    retention = int(values["retention_days"])
-    if not MIN_RETENTION_DAYS <= retention <= MAX_RETENTION_DAYS:
-        raise ValidationError(
-            f"retention_days must be {MIN_RETENTION_DAYS}-{MAX_RETENTION_DAYS}: {retention}"
-        )
-    if int(values["privacy_masked"]) and not str(values.get("mask_note") or "").strip():
-        raise ValidationError("a privacy-masked camera must declare its mask_note")
-
-
-def _validate_request(store: Store, values: Record) -> None:
-    camera = store.get("cameras", int(values["camera_id"]))
-    starts = parse_ts(str(values["footage_from"]), "footage_from")
-    ends = parse_ts(str(values["footage_to"]), "footage_to")
-    require_order(starts, ends, "footage window")
-    span = minutes_between(starts, ends)
-    if span > MAX_FOOTAGE_MINUTES:
-        raise ValidationError(
-            f"one request covers at most {MAX_FOOTAGE_MINUTES} minutes of footage"
-        )
-    if values["status"] == "requested" and camera["status"] == "retired":
-        raise ConflictError(f"camera {camera['code']} is retired")
-    if (
-        str(values["legal_basis"]) == "subject_access"
-        and not str(values.get("subject_name") or "").strip()
-    ):
-        raise ValidationError("subject_access requests must name the subject")
-
-
-CAMERA_SPEC = Spec(
-    table="cameras",
-    fields=(
-        text("code", max_length=20),
-        text("zone", choices=ZONES),
-        count("retention_days", minimum=1, maximum=365),
-        flag("privacy_masked"),
-        text("mask_note", max_length=120, required=False),
-        stamp("installed_at"),
-        status("online", ("online", "offline", "retired")),
-    ),
-    unique=("code",),
-    transitions={"online": ("offline", "retired"), "offline": ("online", "retired")},
-    validate=_validate_camera,
+from rinkline.security_domain import CAMERA_SPEC as CAMERA_SPEC
+from rinkline.security_domain import (
+    CRITICAL_ZONES,
+    LEGAL_BASES,
+    MAX_FOOTAGE_MINUTES,
+    MAX_RETENTION_DAYS,
+    MIN_RETENTION_DAYS,
+    ZONES,
 )
-
-REQUEST_SPEC = Spec(
-    table="footage_requests",
-    fields=(
-        ref("camera_id"),
-        text("requester_name", max_length=60),
-        email("requester_email"),
-        text("organisation", max_length=80),
-        text("legal_basis", choices=LEGAL_BASES),
-        text("subject_name", max_length=60, required=False),
-        stamp("footage_from"),
-        stamp("footage_to"),
-        stamp("requested_at"),
-        text("decision_note", max_length=200, required=False),
-        stamp("disclosed_at", required=False),
-        status(
-            "requested",
-            ("requested", "approved", "refused", "disclosed", "withdrawn"),
-        ),
-    ),
-    transitions={
-        "requested": ("approved", "refused", "withdrawn"),
-        "approved": ("disclosed", "withdrawn"),
-    },
-    validate=_validate_request,
-)
-
-FAULT_SPEC = Spec(
-    table="camera_faults",
-    fields=(
-        ref("camera_id"),
-        stamp("reported_at"),
-        text("symptom", max_length=120),
-        text("severity", choices=("minor", "major", "critical")),
-        stamp("restored_at", required=False),
-        status("open", ("open", "restored", "written_off")),
-    ),
-    transitions={"open": ("restored", "written_off")},
-)
-
-SPECS = {spec.table: spec for spec in (CAMERA_SPEC, REQUEST_SPEC, FAULT_SPEC)}
+from rinkline.security_domain import FAULT_SPEC as FAULT_SPEC
+from rinkline.security_domain import REQUEST_SPEC as REQUEST_SPEC
+from rinkline.security_domain import SPECS as SPECS
+from rinkline.store import Record
 
 
 @commands.options()
@@ -283,16 +201,19 @@ def purge_due(ctx: commands.Context, args: commands.Args) -> list[Record]:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    requests = commands.window_rows(ctx.store, "footage_requests", "requested_at", args)
-    faults = commands.window_rows(ctx.store, "camera_faults", "reported_at", args)
+    """Footage requests, faults, and camera state over a window."""
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
     return {
-        "requests": len(requests),
-        "requests_by_status": commands.by_status(requests),
-        "disclosed": sum(1 for row in requests if row["status"] == "disclosed"),
-        "faults": len(faults),
-        "faults_open": sum(1 for row in faults if row["status"] == "open"),
-        "cameras_online": ctx.store.count("cameras", where={"status": "online"}),
-        "cameras_offline": ctx.store.count("cameras", where={"status": "offline"}),
+        "requests": window.count("footage_requests", "requested_at"),
+        "requests_by_status": ctx.store.group_counts(
+            "footage_requests", "status", window=("requested_at", start, end)
+        ),
+        "disclosed": window.count("footage_requests", "requested_at", status="disclosed"),
+        "faults": window.count("camera_faults", "reported_at"),
+        "faults_open": window.count("camera_faults", "reported_at", status="open"),
+        "cameras_online": ctx.store.count("cameras", {"status": "online"}),
+        "cameras_offline": ctx.store.count("cameras", {"status": "offline"}),
     }
 
 
