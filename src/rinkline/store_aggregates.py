@@ -145,6 +145,21 @@ class AggregateQueries:
             counts[_group_key(row["grp"])] = int(row["n"])
         return counts
 
+    def grouped(
+        self, specs: tuple[tuple[str, str, str, tuple[str, ...]], ...]
+    ) -> dict[str, dict[str, int]]:
+        """Several standing group counts in one call, keyed by label.
+
+        Summary services spelled ``group_counts`` per catalogue
+        axis; naming each axis once as (label, table, field,
+        choices) keeps the summary a table of what it reports,
+        with the same seeded zeroes and bound-parameter SQL.
+        """
+        return {
+            label: self.group_counts(table, field, choices=choices)
+            for label, table, field, choices in specs
+        }
+
     def list_lower(
         self,
         table: str,
