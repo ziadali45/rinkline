@@ -1076,6 +1076,35 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline foodsafety record` | operator | `--point-id`, `--read-at`, `--temp-tenths-c`, `--corrective-action`, `--reader-name` | Record a temperature reading. |
 | `rinkline foodsafety release` | manager | `--id`, `--at` | Release a quarantined point (manager). |
 | `rinkline foodsafety summary` | manager | `--from`, `--to` | Reading totals (manager). |
+| `rinkline forge book` | operator | `--hearth-id`, `--member-id`, `--starts-at`, `--ends-at` | Book hearth time. |
+| `rinkline forge booking-cancel` | operator | `--booking-id` | Cancel a hearth booking. |
+| `rinkline forge booking-checkin` | operator | `--booking-id` | Check in a hearth booking. |
+| `rinkline forge booking-complete` | operator | `--booking-id` | Complete a hearth booking. |
+| `rinkline forge bookings` | manager | `--status`, `--hearth-id`, `--limit` | Booking register (manager). |
+| `rinkline forge bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline forge catalogue` | viewer | — | Hearth kinds, grades, projects, tools. |
+| `rinkline forge coal` | manager | `--status`, `--limit` | Coal lot register (manager). |
+| `rinkline forge coal-add` | manager | `--code`, `--kg-total`, `--kg-left`, `--price-cents-per-kg` | Add a coal lot (manager). |
+| `rinkline forge coal-burn` | operator | `--coal-lot-id`, `--kg`, `--burned-at` | Burn coal from a lot. |
+| `rinkline forge dress` | operator | `--tool-id`, `--dressed-at`, `--dresser-name`, `--flatness-um` | Dress a tool face. |
+| `rinkline forge hearth-add` | manager | `--code`, `--name`, `--kind`, `--firepot-mm` | Add a hearth (manager). |
+| `rinkline forge hearth-position` | manager | `--hearth-id` | One hearth's bookings (manager). |
+| `rinkline forge hearths` | manager | `--kind`, `--status`, `--limit` | Hearth register (manager). |
+| `rinkline forge member-add` | manager | `--name`, `--skill`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline forge members` | manager | `--skill`, `--status`, `--limit` | Member register (manager). |
+| `rinkline forge project-add` | manager | `--member-id`, `--title`, `--kind`, `--grade`, `--target-grams` | Add a project (manager). |
+| `rinkline forge project-advance` | operator | `--project-id`, `--target` | Advance a project stage. |
+| `rinkline forge project-position` | manager | `--project-id` | One project's position (manager). |
+| `rinkline forge projects` | manager | `--kind`, `--grade`, `--status`, `--limit` | Project register (manager). |
+| `rinkline forge quench` | operator | `--project-id`, `--quenched-at`, `--smith-name`, `--medium`, `--temp-c`, `--hardness-hrc-x10` | Record a quench. |
+| `rinkline forge quote` | viewer | `--grade`, `--bars`, `--price-cents-per-bar`, `--forged-grams`, `--finished-grams`, `--temper-temp-c`, `--skill`, `--hearth-kind`, `--minutes` | Steel cost, grind loss, temper, fee. |
+| `rinkline forge steel` | manager | `--grade`, `--status`, `--limit` | Steel lot register (manager). |
+| `rinkline forge steel-add` | manager | `--code`, `--grade`, `--bar-weight-grams`, `--bars-total`, `--bars-left`, `--price-cents-per-bar` | Add a steel lot (manager). |
+| `rinkline forge steel-restock` | operator | `--steel-lot-id`, `--bars` | Restock a steel lot. |
+| `rinkline forge steel-use` | operator | `--project-id`, `--steel-lot-id`, `--bars`, `--used-at` | Draw bars for a project. |
+| `rinkline forge summary` | manager | `--from`, `--to` | Forge summary over a window (manager). |
+| `rinkline forge tool-add` | manager | `--code`, `--name`, `--kind` | Add a tool (manager). |
+| `rinkline forge tools` | manager | `--kind`, `--status`, `--limit` | Tool register (manager). |
 | `rinkline gameclock catalogue` | viewer | — | Levels, drift and horn limits. |
 | `rinkline gameclock clearance` | viewer | `--clock-id`, `--at` | May this clock run a game? |
 | `rinkline gameclock clock-add` | manager | `--code`, `--sheet-label`, `--display-digits` | Add a game clock (manager). |
@@ -1125,6 +1154,36 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline giftcards transfer` | operator | `--code`, `--to-recipient`, `--transferred-at` | Transfer a card to a new recipient. |
 | `rinkline giftcards unfreeze` | manager | `--id` | Unfreeze a card (manager only). |
 | `rinkline giftcards void` | manager | `--id` | Void a card (manager only). |
+| `rinkline glassblowing anneal` | operator | `--piece-id`, `--started-at`, `--annealer-name`, `--soak`, `--cooling-rate-c-per-hour` | Record an annealing run. |
+| `rinkline glassblowing batch-add` | manager | `--code`, `--colour`, `--grams-total`, `--grams-left`, `--cullet-grams`, `--price-cents-per-kg` | Add a glass batch (manager). |
+| `rinkline glassblowing batch-position` | manager | `--batch-id` | One batch's stock (manager). |
+| `rinkline glassblowing batch-restock` | operator | `--batch-id`, `--grams` | Melt more glass into a batch. |
+| `rinkline glassblowing batches` | manager | `--colour`, `--status`, `--limit` | Glass batch register (manager). |
+| `rinkline glassblowing book` | operator | `--furnace-id`, `--member-id`, `--starts-at`, `--ends-at` | Book furnace time. |
+| `rinkline glassblowing booking-cancel` | operator | `--booking-id` | Cancel a furnace booking. |
+| `rinkline glassblowing booking-checkin` | operator | `--booking-id` | Check in a furnace booking. |
+| `rinkline glassblowing booking-complete` | operator | `--booking-id` | Complete a furnace booking. |
+| `rinkline glassblowing bookings` | manager | `--status`, `--furnace-id`, `--limit` | Booking register (manager). |
+| `rinkline glassblowing bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline glassblowing catalogue` | viewer | — | Furnace kinds, colours, pieces, tools. |
+| `rinkline glassblowing frit` | manager | `--colour`, `--status`, `--limit` | Frit lot register (manager). |
+| `rinkline glassblowing frit-add` | manager | `--code`, `--colour`, `--grams-total`, `--grams-left`, `--price-cents-per-kg` | Add a frit lot (manager). |
+| `rinkline glassblowing frit-use` | operator | `--piece-id`, `--frit-lot-id`, `--grams`, `--used-at` | Roll a gather in frit. |
+| `rinkline glassblowing furnace-add` | manager | `--code`, `--name`, `--kind`, `--capacity-kg` | Add a furnace (manager). |
+| `rinkline glassblowing furnace-position` | manager | `--furnace-id` | One furnace's bookings (manager). |
+| `rinkline glassblowing furnaces` | manager | `--kind`, `--status`, `--limit` | Furnace register (manager). |
+| `rinkline glassblowing gather` | operator | `--piece-id`, `--batch-id`, `--grams`, `--gathered-at` | Gather molten glass for a piece. |
+| `rinkline glassblowing inspect` | operator | `--tool-id`, `--checked-at`, `--checker-name`, `--wall-mm-x10` | Measure a tool wall. |
+| `rinkline glassblowing member-add` | manager | `--name`, `--skill`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline glassblowing members` | manager | `--skill`, `--status`, `--limit` | Member register (manager). |
+| `rinkline glassblowing piece-add` | manager | `--member-id`, `--title`, `--kind`, `--colour`, `--target-grams`, `--thickness-mm` | Add a piece (manager). |
+| `rinkline glassblowing piece-advance` | operator | `--piece-id`, `--target` | Advance a piece stage. |
+| `rinkline glassblowing piece-position` | manager | `--piece-id` | One piece's position (manager). |
+| `rinkline glassblowing pieces` | manager | `--kind`, `--colour`, `--status`, `--limit` | Piece register (manager). |
+| `rinkline glassblowing quote` | viewer | `--kind`, `--thickness-mm`, `--target-grams`, `--price-cents-per-kg`, `--skill`, `--furnace-kind`, `--capacity-kg`, `--minutes` | Soak, cooling, gather cost, booking fee. |
+| `rinkline glassblowing summary` | manager | `--from`, `--to` | Glassblowing summary over a window (manager). |
+| `rinkline glassblowing tool-add` | manager | `--code`, `--name`, `--kind` | Add a tool (manager). |
+| `rinkline glassblowing tools` | manager | `--kind`, `--status`, `--limit` | Tool register (manager). |
 | `rinkline goalframes catalogue` | viewer | — | Sizes, peg kinds, mesh limit. |
 | `rinkline goalframes displacement` | operator | `--frame-id`, `--game-label`, `--period-number`, `--occurred-at`, `--play-stopped` | Record a frame displacement. |
 | `rinkline goalframes frame-add` | manager | `--code`, `--sheet-label`, `--size`, `--net-installed-at` | Add a goal frame (manager). |
@@ -1428,6 +1487,36 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline leases position` | manager | `--lease-id` | One lease's position (manager). |
 | `rinkline leases return` | operator | `--lease-id`, `--returned-at`, `--condition`, `--damage-cents` | Return a leased item. |
 | `rinkline leases summary` | manager | `--from`, `--to` | Lease summary (manager). |
+| `rinkline leather bench-add` | manager | `--code`, `--name`, `--kind` | Add a bench (manager). |
+| `rinkline leather bench-position` | manager | `--bench-id` | One bench's bookings (manager). |
+| `rinkline leather benches` | manager | `--kind`, `--status`, `--limit` | Bench register (manager). |
+| `rinkline leather book` | operator | `--bench-id`, `--member-id`, `--starts-at`, `--ends-at` | Book a bench. |
+| `rinkline leather booking-cancel` | operator | `--booking-id` | Cancel a bench booking. |
+| `rinkline leather booking-checkin` | operator | `--booking-id` | Check in a bench booking. |
+| `rinkline leather booking-complete` | operator | `--booking-id` | Complete a bench booking. |
+| `rinkline leather bookings` | manager | `--status`, `--bench-id`, `--limit` | Booking register (manager). |
+| `rinkline leather bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline leather catalogue` | viewer | — | Bench kinds, species, items, tools. |
+| `rinkline leather cut` | operator | `--project-id`, `--hide-id`, `--area-dm2`, `--cut-at` | Cut panels from a hide. |
+| `rinkline leather dye` | operator | `--project-id`, `--colour`, `--coats`, `--dyed-at` | Dye a project. |
+| `rinkline leather hide-add` | manager | `--code`, `--species`, `--thickness-mm-x10`, `--area-dm2-total`, `--area-dm2-left`, `--price-cents-per-dm2` | Add a hide (manager). |
+| `rinkline leather hide-restock` | operator | `--hide-id`, `--area-dm2` | Return area to a hide. |
+| `rinkline leather hides` | manager | `--species`, `--status`, `--limit` | Hide register (manager). |
+| `rinkline leather member-add` | manager | `--name`, `--skill`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline leather members` | manager | `--skill`, `--status`, `--limit` | Member register (manager). |
+| `rinkline leather project-add` | manager | `--member-id`, `--title`, `--item`, `--species`, `--area-dm2`, `--seam-cm` | Add a project (manager). |
+| `rinkline leather project-advance` | operator | `--project-id`, `--target` | Advance a project stage. |
+| `rinkline leather project-position` | manager | `--project-id` | One project's position (manager). |
+| `rinkline leather projects` | manager | `--item`, `--species`, `--status`, `--limit` | Project register (manager). |
+| `rinkline leather quote` | viewer | `--species`, `--hide-dm2`, `--project-dm2`, `--seam-cm`, `--stitches-per-cm-x10`, `--colour`, `--coats`, `--skill`, `--minutes` | Usable area, hides, stitches, dye, fee. |
+| `rinkline leather stitch` | operator | `--project-id`, `--stitched-at`, `--stitcher-name`, `--seam-cm`, `--stitches-per-cm-x10` | Record stitching on a project. |
+| `rinkline leather strop` | operator | `--tool-id`, `--stropped-at`, `--stropper-name`, `--angle-degrees` | Strop a tool edge. |
+| `rinkline leather summary` | manager | `--from`, `--to` | Leather summary over a window (manager). |
+| `rinkline leather thread` | manager | `--colour`, `--status`, `--limit` | Thread lot register (manager). |
+| `rinkline leather thread-add` | manager | `--code`, `--colour`, `--metres-total`, `--metres-left`, `--price-cents-per-metre` | Add a thread lot (manager). |
+| `rinkline leather thread-use` | operator | `--project-id`, `--thread-lot-id`, `--metres`, `--used-at` | Draw thread for a seam. |
+| `rinkline leather tool-add` | manager | `--code`, `--name`, `--kind` | Add a tool (manager). |
+| `rinkline leather tools` | manager | `--kind`, `--status`, `--limit` | Tool register (manager). |
 | `rinkline lessons add` | manager | `--coach-id`, `--sheet-id`, `--title`, `--level`, `--starts-at`, `--ends-at`, `--capacity` | Schedule a group lesson. |
 | `rinkline lessons assess` | operator | `--id`, `--assessment-score` | Assess an enrolment; promotion rule applies. |
 | `rinkline lessons badge-award` | manager | `--student-name`, `--level`, `--skill`, `--awarded-at`, `--coach-id`, `--score` | Award a skill badge. |
@@ -1725,6 +1814,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline officials show` | manager | `--id` | Show one official (manager). |
 | `rinkline officials status` | manager | `--id`, `--status`, `--at` | Suspend, reinstate, or retire (manager). |
 | `rinkline officials summary` | manager | `--from`, `--to` | Assignment totals (manager). |
+| `rinkline orchard book` | operator | `--press-id`, `--member-id`, `--starts-at`, `--ends-at` | Book the cider press. |
+| `rinkline orchard booking-cancel` | operator | `--booking-id` | Cancel a press booking. |
+| `rinkline orchard booking-checkin` | operator | `--booking-id` | Check in a press booking. |
+| `rinkline orchard booking-complete` | operator | `--booking-id` | Complete a press booking. |
+| `rinkline orchard bookings` | manager | `--status`, `--press-id`, `--limit` | Booking register (manager). |
+| `rinkline orchard bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline orchard catalogue` | viewer | — | Soils, tiers, varieties, rootstocks. |
+| `rinkline orchard graft-add` | manager | `--tree-id`, `--scion-variety`, `--grafted-at`, `--grafter-name` | Record a graft (manager). |
+| `rinkline orchard graft-outcome` | operator | `--graft-id`, `--took` | Settle a graft outcome. |
+| `rinkline orchard grafts` | manager | `--scion-variety`, `--status`, `--limit` | Graft register (manager). |
+| `rinkline orchard harvest` | operator | `--tree-id`, `--harvested-at`, `--picker-name`, `--fruit-grams`, `--brix-bp` | Record a harvest. |
+| `rinkline orchard inspect` | operator | `--tree-id`, `--checked-at`, `--checker-name`, `--canker-bp` | Inspect a tree for canker. |
+| `rinkline orchard member-add` | manager | `--name`, `--tier`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline orchard members` | manager | `--tier`, `--status`, `--limit` | Member register (manager). |
+| `rinkline orchard plot-add` | manager | `--code`, `--name`, `--soil`, `--area-m2` | Add a plot (manager). |
+| `rinkline orchard plot-position` | manager | `--plot-id` | One plot's trees (manager). |
+| `rinkline orchard plots` | manager | `--soil`, `--status`, `--limit` | Plot register (manager). |
+| `rinkline orchard press-add` | manager | `--code`, `--name`, `--capacity-kg` | Add a press (manager). |
+| `rinkline orchard presses` | manager | `--status`, `--limit` | Press register (manager). |
+| `rinkline orchard pressing` | operator | `--press-id`, `--member-id`, `--variety`, `--fruit-grams`, `--pressed-at` | Press a load of fruit. |
+| `rinkline orchard prune` | operator | `--tree-id`, `--pruned-at`, `--pruner-name`, `--cuts`, `--wood-grams` | Record a pruning. |
+| `rinkline orchard quote` | viewer | `--variety`, `--fruit-grams`, `--brix-bp`, `--rootstock`, `--age-years`, `--tier`, `--capacity-kg`, `--minutes` | Juice, grade, expected crop, press fee. |
+| `rinkline orchard spray` | operator | `--tree-id`, `--substance`, `--dose-ml`, `--sprayed-at`, `--sprayer-name` | Spray a tree. |
+| `rinkline orchard summary` | manager | `--from`, `--to` | Orchard summary over a window (manager). |
+| `rinkline orchard tree-add` | manager | `--plot-id`, `--label`, `--variety`, `--rootstock`, `--planted-at` | Plant a tree (manager). |
+| `rinkline orchard tree-advance` | operator | `--tree-id`, `--target` | Advance a tree stage. |
+| `rinkline orchard tree-position` | manager | `--tree-id`, `--at` | One tree's position (manager). |
+| `rinkline orchard trees` | manager | `--variety`, `--rootstock`, `--status`, `--limit` | Tree register (manager). |
 | `rinkline orienteering area-add` | manager | `--code`, `--name`, `--terrain`, `--map-scale` | Add an area (manager). |
 | `rinkline orienteering areas` | manager | `--terrain`, `--status`, `--limit` | Area register (manager). |
 | `rinkline orienteering catalogue` | viewer | — | Terrains, classes, and formats. |
@@ -2254,6 +2371,38 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline safeguarding refer` | manager | `--id`, `--referred-at` | Refer to authority (manager). |
 | `rinkline safeguarding report` | manager | `--reported-at`, `--subject-ref`, `--category`, `--severity`, `--immediate-action` | Open a case (manager). |
 | `rinkline safeguarding summary` | manager | `--from`, `--to` | Case counts, no names (manager). |
+| `rinkline sailing boat-add` | manager | `--code`, `--name`, `--boat-class`, `--sail-area-m2-x10` | Add a boat (manager). |
+| `rinkline sailing boat-position` | manager | `--boat-id` | One boat's position (manager). |
+| `rinkline sailing boats` | manager | `--boat-class`, `--status`, `--limit` | Boat register (manager). |
+| `rinkline sailing book` | operator | `--boat-id`, `--member-id`, `--starts-at`, `--ends-at`, `--crew` | Book a boat. |
+| `rinkline sailing booking-cancel` | operator | `--booking-id` | Cancel a boat booking. |
+| `rinkline sailing booking-checkout` | operator | `--booking-id` | Check out a boat booking. |
+| `rinkline sailing booking-return` | operator | `--booking-id` | Return a checked-out boat. |
+| `rinkline sailing bookings` | manager | `--status`, `--boat-id`, `--limit` | Booking register (manager). |
+| `rinkline sailing bookings-due` | manager | `--at`, `--within-days` | Bookings starting soon (manager). |
+| `rinkline sailing catalogue` | viewer | — | Boat classes, levels, sail kinds. |
+| `rinkline sailing entries` | manager | `--status`, `--race-id`, `--limit` | Entry register (manager). |
+| `rinkline sailing entry-add` | manager | `--race-id`, `--boat-id`, `--helm-id` | Enter a boat in a race (manager). |
+| `rinkline sailing entry-finish` | operator | `--entry-id`, `--elapsed-seconds` | Finish a race entry. |
+| `rinkline sailing entry-retire` | operator | `--entry-id` | Retire a race entry. |
+| `rinkline sailing inspect` | operator | `--boat-id`, `--checked-at`, `--checker-name`, `--rig-tension-bp` | Measure rig tension. |
+| `rinkline sailing member-add` | manager | `--name`, `--level`, `--email`, `--joined-at` | Register a member (manager). |
+| `rinkline sailing member-position` | manager | `--member-id` | One member's position (manager). |
+| `rinkline sailing members` | manager | `--level`, `--status`, `--limit` | Member register (manager). |
+| `rinkline sailing mooring-add` | manager | `--code`, `--name`, `--depth-m-x10` | Add a mooring (manager). |
+| `rinkline sailing mooring-assign` | operator | `--mooring-id`, `--boat-id`, `--assigned-at` | Assign a mooring to a boat. |
+| `rinkline sailing mooring-release` | operator | `--assignment-id` | Release a mooring assignment. |
+| `rinkline sailing moorings` | manager | `--status`, `--limit` | Mooring register (manager). |
+| `rinkline sailing outing` | operator | `--boat-id`, `--member-id`, `--departed-at`, `--returned-at`, `--distance-nm-x10` | Log an outing. |
+| `rinkline sailing quote` | viewer | `--boat-class`, `--level`, `--minutes`, `--course-nm-x10`, `--elapsed-seconds`, `--sail-kind`, `--patch-dm2` | Hire fee, corrected time, speed, patch. |
+| `rinkline sailing race-add` | manager | `--title`, `--boat-class`, `--starts-at`, `--ends-at`, `--course-nm-x10` | Schedule a race (manager). |
+| `rinkline sailing race-sail` | operator | `--race-id` | Mark a race sailed. |
+| `rinkline sailing races` | manager | `--boat-class`, `--status`, `--limit` | Race register (manager). |
+| `rinkline sailing repair` | operator | `--sail-id`, `--repaired-at`, `--repairer-name`, `--patch-dm2` | Patch a sail. |
+| `rinkline sailing results` | manager | `--race-id` | Race results in corrected order (manager). |
+| `rinkline sailing sail-add` | manager | `--code`, `--boat-id`, `--kind`, `--area-m2-x10` | Add a sail (manager). |
+| `rinkline sailing sails` | manager | `--kind`, `--status`, `--limit` | Sail register (manager). |
+| `rinkline sailing summary` | manager | `--from`, `--to` | Sailing summary over a window (manager). |
 | `rinkline sauna book` | manager | `--cabin-id`, `--guest-name`, `--guest-email`, `--starts-at`, `--ends-at`, `--guests`, `--private` | Book guests into a cabin (manager). |
 | `rinkline sauna booking-cancel` | manager | `--id`, `--cancelled-at` | Cancel on the refund ladder (manager). |
 | `rinkline sauna bookings` | manager | `--status`, `--cabin-id`, `--limit` | Booking register (manager). |
