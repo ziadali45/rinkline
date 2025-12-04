@@ -278,4 +278,10 @@ SLICE_NAMES = (
     "printmaking_studio",
     "orienteering_club",
     "woodwork_shop",
+    # Workshop depth: glass, forge, leather, orchard, sailing.
+    "glassblowing_studio",
+    "blacksmith_forge",
+    "leathercraft_workshop",
+    "orchard_club",
+    "sailing_club",
 )

@@ -254,4 +254,24 @@ OPERATOR_GROUPS: dict[str, str] = {
         "book booking-cancel booking-checkin booking-complete finish moisture project-advance "
         "sharpen timber-restock timber-use"
     ),
+    "glassblowing": (
+        "anneal batch-restock book booking-cancel booking-checkin booking-complete frit-use gather "
+        "inspect piece-advance"
+    ),
+    "forge": (
+        "book booking-cancel booking-checkin booking-complete coal-burn dress project-advance "
+        "quench steel-restock steel-use"
+    ),
+    "leather": (
+        "book booking-cancel booking-checkin booking-complete cut dye hide-restock thread-use "
+        "project-advance stitch strop"
+    ),
+    "orchard": (
+        "book booking-cancel booking-checkin booking-complete graft-outcome harvest inspect "
+        "pressing prune spray tree-advance"
+    ),
+    "sailing": (
+        "book booking-cancel booking-checkout booking-return entry-finish entry-retire "
+        "inspect mooring-assign mooring-release outing race-sail repair"
+    ),
 }

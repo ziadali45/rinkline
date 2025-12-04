@@ -270,4 +270,26 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
         "bench-add bench-position benches bookings bookings-due member-add members "
         "project-add project-position projects summary timber timber-add tool-add tools"
     ),
+    "glassblowing": (
+        "batch-add batch-position batches bookings bookings-due frit frit-add furnace-add "
+        "furnace-position furnaces member-add members piece-add piece-position pieces summary "
+        "tool-add tools"
+    ),
+    "forge": (
+        "bookings bookings-due coal coal-add hearth-add hearth-position hearths member-add "
+        "members project-add project-position projects steel steel-add summary tool-add tools"
+    ),
+    "leather": (
+        "bench-add bench-position benches bookings bookings-due hide-add hides member-add "
+        "members project-add project-position projects summary thread thread-add tool-add tools"
+    ),
+    "orchard": (
+        "bookings bookings-due graft-add grafts member-add members plot-add plot-position "
+        "plots press-add presses summary tree-add tree-position trees"
+    ),
+    "sailing": (
+        "boat-add boat-position boats bookings bookings-due entries entry-add member-add "
+        "member-position members mooring-add moorings race-add races results sail-add sails "
+        "summary"
+    ),
 }
