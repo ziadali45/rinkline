@@ -8,6 +8,16 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-27
+
+### Added
+
+- Community slices through migration 273 (clubs, studios and
+  workshops sharing the venue), SQL pushdown for air-quality and
+  refrigeration readings, and per-slice test files replacing the
+  grouped catch-all suites.
+
+
 ### Added
 
 - Seven venue slices: broomball (teams, fixtures, loaned kit),
