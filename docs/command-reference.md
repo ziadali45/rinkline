@@ -464,6 +464,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline camps quote` | viewer | `--price-cents`, `--ordinal` | Sibling price for a camp fee. |
 | `rinkline camps show` | viewer | `--id` | Show a camp with places left. |
 | `rinkline camps summary` | manager | `--from`, `--to` | Camp revenue and occupancy (manager). |
+| `rinkline canoes book` | operator | `--canoe-id`, `--member-id`, `--starts-at`, `--ends-at`, `--paddlers`, `--gear-kg` | Book a racked hull. |
+| `rinkline canoes buoyancy-check` | operator | `--canoe-id`, `--checked-at`, `--checker-name`, `--reserve-bp` | Check reserve buoyancy. |
+| `rinkline canoes catalogue` | viewer | — | Hull kinds, load ceilings, buoyancy floor. |
+| `rinkline canoes hull-add` | manager | `--code`, `--kind` | Add a hull (manager). |
+| `rinkline canoes hulls` | manager | `--kind`, `--status`, `--limit` | Canoe hulls (manager). |
+| `rinkline canoes launch` | operator | `--id` | Launch a booked hull. |
+| `rinkline canoes member-add` | manager | `--name`, `--email`, `--tier`, `--joined-at` | Register a member (manager). |
+| `rinkline canoes quote` | viewer | `--kind`, `--minutes`, `--tier`, `--paddlers`, `--gear-kg` | Price a trip and check its load. |
+| `rinkline canoes return` | operator | `--id` | Return a launched hull. |
+| `rinkline canoes summary` | manager | `--from`, `--to` | Canoe club summary (manager). |
 | `rinkline carbon catalogue` | viewer | — | Scopes, units, and sources. |
 | `rinkline carbon entries` | manager | `--status`, `--factor-id`, `--limit` | Emission entries (manager). |
 | `rinkline carbon factor-add` | manager | `--code`, `--scope`, `--source`, `--unit`, `--grams-co2e-per-unit`, `--valid-from` | Add an emission factor (manager). |
@@ -1716,6 +1726,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline memberships usage` | manager | `--from`, `--to` | Visits and renewal revenue (manager). |
 | `rinkline memberships visits` | operator | `--entry-type`, `--status`, `--membership-id`, `--limit` | List member visits. |
 | `rinkline memberships void-visit` | manager | `--id` | Void a recorded visit. |
+| `rinkline minerals catalogue` | viewer | — | Species, hardness, deposit rates. |
+| `rinkline minerals loan` | operator | `--specimen-id`, `--borrower-name`, `--loaned-at`, `--due-at` | Loan a cabinet specimen. |
+| `rinkline minerals loans` | manager | `--status`, `--limit` | Mineral loans (manager). |
+| `rinkline minerals lost` | operator | `--id` | Mark a loan lost. |
+| `rinkline minerals quote` | viewer | `--species`, `--weight-grams`, `--scratch-x10`, `--gravity-x100` | Deposit and identification verdicts. |
+| `rinkline minerals return` | operator | `--id`, `--returned-at` | Return a loaned specimen. |
+| `rinkline minerals specimen-add` | manager | `--code`, `--species`, `--weight-grams` | Add a specimen (manager). |
+| `rinkline minerals specimens` | manager | `--species`, `--status`, `--limit` | Mineral specimens (manager). |
+| `rinkline minerals summary` | manager | `--from`, `--to` | Mineral club summary (manager). |
+| `rinkline minerals test` | operator | `--specimen-id`, `--tested-at`, `--tester-name`, `--scratch-x10`, `--gravity-x100` | Scratch and gravity test. |
 | `rinkline mixingvalves catalogue` | viewer | — | Valve kinds and the safe blend band. |
 | `rinkline mixingvalves isolate` | operator | `--valve-id`, `--isolated-at`, `--reason`, `--operator-name` | Isolate a valve. |
 | `rinkline mixingvalves register` | manager | `--code`, `--kind`, `--location`, `--setpoint-tenths-c` | Register a valve (manager). |
@@ -2453,6 +2473,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline scouting report` | manager | `--player-id`, `--scout-name`, `--reported-at`, `--skating-bps`, `--puck-skill-bps`, `--hockey-sense-bps`, `--compete-bps`, `--recommendation` | File a graded report (manager). |
 | `rinkline scouting summary` | manager | `--from`, `--to` | Scouting summary (manager). |
 | `rinkline scouting viewing` | manager | `--player-id`, `--scout-name`, `--viewed-at`, `--game-label`, `--reference-year` | Log a viewing (manager). |
+| `rinkline sculptures block-add` | manager | `--code`, `--kind`, `--weight-kg` | Buy a block (manager). |
+| `rinkline sculptures blocks` | manager | `--kind`, `--status`, `--limit` | Sculpture blocks (manager). |
+| `rinkline sculptures catalogue` | viewer | — | Block kinds, prices, melt ceiling. |
+| `rinkline sculptures finish` | operator | `--id`, `--displayed-at` | Put a sculpture on display. |
+| `rinkline sculptures melt-check` | operator | `--id`, `--checked-at`, `--remaining-kg` | Weigh what melt has left. |
+| `rinkline sculptures pieces` | manager | `--detail`, `--status`, `--limit` | Ice sculptures (manager). |
+| `rinkline sculptures quote` | viewer | `--kind`, `--weight-kg`, `--detail` | Price a commission brief. |
+| `rinkline sculptures retire` | operator | `--id` | Retire a sculpture early. |
+| `rinkline sculptures start` | operator | `--block-id`, `--title`, `--carver-name`, `--detail`, `--started-at` | Start carving a stored block. |
+| `rinkline sculptures summary` | manager | `--from`, `--to` | Ice sculpture summary (manager). |
 | `rinkline season-passes catalogue` | viewer | — | Pass kinds and freeze rules. |
 | `rinkline season-passes expire` | manager | `--at` | Expire ended passes (manager). |
 | `rinkline season-passes freeze` | manager | `--id`, `--at` | Freeze a pass (manager). |
