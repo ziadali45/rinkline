@@ -6,49 +6,43 @@ validators, and specs — reads separately from the transactional
 services; ``glassblowing_studio`` wires the CLI. Weights are
 grams, temperatures whole degrees Celsius, money integer cents,
 and shares basis points.
+Reports live in ``glassblowing_studio_reports``.
 """
 
 from __future__ import annotations
 
-from rinkline.dates import parse_ts, require_order
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.glassblowing_studio_scoring import ANNEAL_PEAK_C as ANNEAL_PEAK_C
+from rinkline.glassblowing_studio_scoring import FURNACE_KINDS as FURNACE_KINDS
+from rinkline.glassblowing_studio_scoring import GAS_CENTS_PER_KG as GAS_CENTS_PER_KG
+from rinkline.glassblowing_studio_scoring import GLASS_SKILLS as GLASS_SKILLS
+from rinkline.glassblowing_studio_scoring import HOURLY_CENTS as HOURLY_CENTS
+from rinkline.glassblowing_studio_scoring import MAX_COOLING_C_PER_HOUR as MAX_COOLING_C_PER_HOUR
+from rinkline.glassblowing_studio_scoring import MIN_WALL_MM_X10 as MIN_WALL_MM_X10
+from rinkline.glassblowing_studio_scoring import PIECE_KINDS as PIECE_KINDS
+from rinkline.glassblowing_studio_scoring import ROOM_C as ROOM_C
+from rinkline.glassblowing_studio_scoring import SOAK_MINUTES_PER_MM as SOAK_MINUTES_PER_MM
+from rinkline.glassblowing_studio_scoring import TOOL_KINDS as TOOL_KINDS
+from rinkline.glassblowing_studio_scoring import anneal_passed as anneal_passed
+from rinkline.glassblowing_studio_scoring import cooling_hours as cooling_hours
+from rinkline.glassblowing_studio_scoring import cullet_share_bp as cullet_share_bp
+from rinkline.glassblowing_studio_scoring import furnace_fee_cents as furnace_fee_cents
+from rinkline.glassblowing_studio_scoring import furnace_minutes as furnace_minutes
+from rinkline.glassblowing_studio_scoring import gather_cost_cents as gather_cost_cents
+from rinkline.glassblowing_studio_scoring import soak_minutes as soak_minutes
+from rinkline.glassblowing_studio_scoring import wall_sound as wall_sound
+from rinkline.glassblowing_studio_scoring import weight_variance_bp as weight_variance_bp
 from rinkline.store import Record, Store, count, email, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating, recorded_spec, require_computed, specs_of
 
-FURNACE_KINDS = ("pot", "tank", "day_tank")
-GLASS_SKILLS = ("beginner", "intermediate", "advanced")
 COLOURS = ("clear", "amber", "cobalt", "emerald", "ruby", "smoke")
-PIECE_KINDS = ("vessel", "paperweight", "bauble", "platter", "goblet")
-TOOL_KINDS = ("blowpipe", "punty", "jacks", "shears", "tweezers")
 FURNACE_STATUSES = ("hot", "cold", "maintenance", "retired")
 GLASS_MEMBER_STATUSES = ("active", "suspended", "left")
 GLASS_BATCH_STATUSES = ("available", "low", "depleted", "retired")
 PIECE_STATUSES = ("planned", "gathering", "shaping", "annealing", "finished", "cracked")
 GLASS_BOOKING_STATUSES = ("booked", "checked_in", "completed", "cancelled", "no_show")
 GLASS_TOOL_STATUSES = ("ready", "damaged", "retired")
-# Bench time at the glory hole per hour in cents by skill; a
-# beginner prices in the gaffer watching every gather.
-HOURLY_CENTS = {"beginner": 2_400, "intermediate": 1_800, "advanced": 1_500}
-# Gas surcharge per kilogram of furnace capacity per booking,
-# because a big tank burns whether the piece is small or not.
-GAS_CENTS_PER_KG = {"pot": 4, "tank": 9, "day_tank": 6}
-# Annealing soak minutes per millimetre of wall thickness: thick
-# work holds stress longer and needs the longer soak to relax.
-SOAK_MINUTES_PER_MM = 12
-# Fastest safe cooling through the strain range, degrees per
-# hour by piece kind; platters warp if cooled like baubles.
-MAX_COOLING_C_PER_HOUR = {
-    "vessel": 60,
-    "paperweight": 45,
-    "bauble": 90,
-    "platter": 35,
-    "goblet": 55,
-}
-ANNEAL_PEAK_C = 510
-ROOM_C = 25
-# Minimum sound wall in tenths of a millimetre by tool kind; a
-# thin blowpipe wall overheats hands and folds under load.
-MIN_WALL_MM_X10 = {"blowpipe": 18, "punty": 15, "jacks": 8, "shears": 10, "tweezers": 6}
 GLASS_LOW_GRAMS = 5_000
 FURNACE_TRANSITIONS = {
     "hot": ("cold", "maintenance", "retired"),
@@ -69,77 +63,6 @@ GLASS_TOOL_TRANSITIONS = {
     "ready": ("damaged", "retired"),
     "damaged": ("ready", "retired"),
 }
-
-
-def soak_minutes(thickness_mm: int) -> int:
-    """Annealing soak for a wall thickness, exact minutes."""
-    if thickness_mm < 1:
-        raise ValidationError("thickness_mm must be positive")
-    return thickness_mm * SOAK_MINUTES_PER_MM
-
-
-def cooling_hours(kind: str, rate_c_per_hour: int) -> int:
-    """Whole hours to cool from the annealing peak to room heat."""
-    if kind not in MAX_COOLING_C_PER_HOUR:
-        raise ValidationError(f"kind must be one of {', '.join(PIECE_KINDS)}: {kind!r}")
-    if rate_c_per_hour < 1:
-        raise ValidationError("rate_c_per_hour must be positive")
-    span = ANNEAL_PEAK_C - ROOM_C
-    return (span + rate_c_per_hour - 1) // rate_c_per_hour
-
-
-def anneal_passed(kind: str, thickness_mm: int, soak: int, rate_c_per_hour: int) -> bool:
-    """Whether an annealing run soaked long and cooled slowly."""
-    if kind not in MAX_COOLING_C_PER_HOUR:
-        raise ValidationError(f"kind must be one of {', '.join(PIECE_KINDS)}: {kind!r}")
-    return soak >= soak_minutes(thickness_mm) and rate_c_per_hour <= MAX_COOLING_C_PER_HOUR[kind]
-
-
-def gather_cost_cents(grams: int, price_cents_per_kg: int) -> int:
-    """Cost of one gather of molten glass, rounded up to a cent."""
-    if grams < 1 or price_cents_per_kg < 0:
-        raise ValidationError("grams must be positive and price non-negative")
-    return (grams * price_cents_per_kg + 999) // 1_000
-
-
-def weight_variance_bp(target_grams: int, gathered_grams: int) -> int:
-    """Gathered weight against target as signed basis points."""
-    if target_grams < 1:
-        raise ValidationError("target_grams must be positive")
-    return (gathered_grams - target_grams) * 10_000 // target_grams
-
-
-def furnace_fee_cents(minutes: int, skill: str, furnace_kind: str, capacity_kg: int) -> int:
-    """Glory-hole time plus the furnace gas surcharge."""
-    if skill not in HOURLY_CENTS:
-        raise ValidationError(f"skill must be one of {', '.join(GLASS_SKILLS)}: {skill!r}")
-    if minutes < 1:
-        raise ValidationError("minutes must be positive")
-    if furnace_kind not in GAS_CENTS_PER_KG:
-        raise ValidationError(f"furnace kind must be one of {', '.join(FURNACE_KINDS)}")
-    return HOURLY_CENTS[skill] * minutes // 60 + GAS_CENTS_PER_KG[furnace_kind] * capacity_kg
-
-
-def furnace_minutes(starts_at: str, ends_at: str) -> int:
-    """Whole minutes a furnace booking runs, order refused."""
-    starts = parse_ts(starts_at, "starts_at")
-    ends = parse_ts(ends_at, "ends_at")
-    require_order(starts, ends, "furnace booking")
-    return int((ends - starts).total_seconds()) // 60
-
-
-def wall_sound(kind: str, wall_mm_x10: int) -> bool:
-    """Whether a tool wall still meets its kind's minimum."""
-    if kind not in MIN_WALL_MM_X10:
-        raise ValidationError(f"kind must be one of {', '.join(TOOL_KINDS)}: {kind!r}")
-    return wall_mm_x10 >= MIN_WALL_MM_X10[kind]
-
-
-def cullet_share_bp(cullet_grams: int, batch_grams: int) -> int:
-    """Recycled cullet share of a batch in basis points."""
-    if batch_grams < 1 or cullet_grams < 0 or cullet_grams > batch_grams:
-        raise ValidationError("cullet grams must sit inside the batch weight")
-    return cullet_grams * 10_000 // batch_grams
 
 
 def _check_booking(store: Store, values: Record) -> None:
