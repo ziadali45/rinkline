@@ -274,4 +274,7 @@ OPERATOR_GROUPS: dict[str, str] = {
         "book booking-cancel booking-checkout booking-return entry-finish entry-retire "
         "inspect mooring-assign mooring-release outing race-sail repair"
     ),
+    "sculptures": "finish melt-check retire start",
+    "canoes": "book buoyancy-check launch return",
+    "minerals": "loan lost return test",
 }

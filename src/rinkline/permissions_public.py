@@ -239,4 +239,7 @@ VIEWER_GROUPS: dict[str, str] = {
     "leather": "catalogue quote",
     "orchard": "catalogue quote",
     "sailing": "catalogue quote",
+    "sculptures": "catalogue quote",
+    "canoes": "catalogue quote",
+    "minerals": "catalogue quote",
 }

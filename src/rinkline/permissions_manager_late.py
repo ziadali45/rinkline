@@ -292,4 +292,7 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
         "member-position members mooring-add moorings race-add races results sail-add sails "
         "summary"
     ),
+    "sculptures": "block-add blocks pieces summary",
+    "canoes": "hull-add hulls member-add summary",
+    "minerals": "loans specimen-add specimens summary",
 }

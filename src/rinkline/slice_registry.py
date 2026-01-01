@@ -284,4 +284,8 @@ SLICE_NAMES = (
     "leathercraft_workshop",
     "orchard_club",
     "sailing_club",
+    # Gallery depth: ice sculpture, canoes, and minerals.
+    "ice_sculpture",
+    "canoe_club",
+    "mineral_club",
 )
