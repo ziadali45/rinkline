@@ -454,6 +454,19 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline bursaries quote` | viewer | `--cost-cents`, `--household-income-cents` | Award for a cost at a household income. |
 | `rinkline bursaries refuse` | manager | `--id`, `--at` | Refuse an application (manager). |
 | `rinkline bursaries summary` | manager | `--from`, `--to` | Bursary summary over a window (manager). |
+| `rinkline calligraphy accept` | manager | `--id` | Accept a quoted commission (manager). |
+| `rinkline calligraphy catalogue` | viewer | — | Nib kinds, ink colours, script rates. |
+| `rinkline calligraphy commission-add` | manager | `--client-name`, `--script`, `--letters`, `--sheets`, `--due-at` | Quote a commission (manager). |
+| `rinkline calligraphy commissions` | manager | `--script`, `--status`, `--limit` | Commissions with client names (manager). |
+| `rinkline calligraphy deliver` | operator | `--id`, `--delivered-at` | Deliver an accepted commission. |
+| `rinkline calligraphy discard` | manager | `--id` | Discard an ink batch (manager). |
+| `rinkline calligraphy inks` | manager | `--colour`, `--status`, `--limit` | Ink batches (manager). |
+| `rinkline calligraphy log-strokes` | operator | `--id`, `--strokes` | Log a session's strokes on a nib. |
+| `rinkline calligraphy mix` | operator | `--code`, `--colour`, `--pigment-grams`, `--water-ml`, `--mixed-at` | Mix an ink batch. |
+| `rinkline calligraphy nib-add` | manager | `--code`, `--kind`, `--width-tenths-mm` | Register a nib (manager). |
+| `rinkline calligraphy nibs` | manager | `--kind`, `--status`, `--limit` | Calligraphy nibs (manager). |
+| `rinkline calligraphy quote` | viewer | `--script`, `--letters`, `--sheets`, `--pigment-grams`, `--water-ml` | Commission fee and ink strength verdict. |
+| `rinkline calligraphy summary` | manager | `--from`, `--to` | Calligraphy studio summary (manager). |
 | `rinkline camps add` | manager | `--sheet-id`, `--title`, `--starts-at`, `--ends-at`, `--capacity`, `--price-cents`, `--min-age`, `--max-age` | Add a camp week (manager). |
 | `rinkline camps cancel` | operator | `--id`, `--cancelled-at` | Cancel; refund and promote waitlist. |
 | `rinkline camps complete` | operator | `--id`, `--at` | Complete a finished camp. |
@@ -866,6 +879,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline dehumidifiers unit-add` | manager | `--code`, `--sheet-id`, `--capacity-litres-per-day`, `--desiccant` | Add a unit (manager). |
 | `rinkline dehumidifiers unit-status` | manager | `--id`, `--status` | Change unit status (manager). |
 | `rinkline dehumidifiers units` | viewer | `--status`, `--limit` | List units. |
+| `rinkline detecting catalogue` | viewer | — | Find kinds and treasure split. |
+| `rinkline detecting field-add` | manager | `--code`, `--parish`, `--area-m2`, `--landowner-name`, `--consent-expires-at` | Register a consented field (manager). |
+| `rinkline detecting fields` | manager | `--parish`, `--status`, `--limit` | Fields with landowner names (manager). |
+| `rinkline detecting find` | operator | `--field-id`, `--finder-name`, `--kind`, `--found-at`, `--value-cents` | Record a find. |
+| `rinkline detecting find-return` | manager | `--id` | Return a find to the landowner (manager). |
+| `rinkline detecting finds` | manager | `--kind`, `--status`, `--limit` | Finds with finder names (manager). |
+| `rinkline detecting quote` | viewer | `--coil-cm`, `--minutes`, `--area-m2`, `--kind`, `--value-cents` | Coverage and landowner share verdicts. |
+| `rinkline detecting summary` | manager | `--from`, `--to` | Metal detecting summary (manager). |
+| `rinkline detecting sweep` | operator | `--field-id`, `--detector-name`, `--swept-at`, `--minutes`, `--coil-cm` | Log a detector sweep. |
+| `rinkline detecting withdraw` | manager | `--id` | Withdraw a field's consent (manager). |
 | `rinkline dropin add` | manager | `--sheet-id`, `--starts-at`, `--ends-at`, `--capacity`, `--goalie-spots`, `--price-cents` | Add a drop-in session (manager). |
 | `rinkline dropin cancel` | operator | `--id`, `--cancelled-at` | Cancel; refund and promote waitlist. |
 | `rinkline dropin check-in` | operator | `--id`, `--at` | Check a paid player in. |
