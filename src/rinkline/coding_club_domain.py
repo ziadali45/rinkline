@@ -6,116 +6,39 @@ reads separately from the transactional service functions;
 tests passed, experience points whole counts, fees integer
 cents, and every cohort, project, and session carries explicit
 operator dates.
+Scoring constants and arithmetic live in ``coding_club_scoring``.
 """
 
 from __future__ import annotations
 
+from rinkline.coding_club_scoring import COHORT_STATUSES as COHORT_STATUSES
+from rinkline.coding_club_scoring import DIFFICULTIES as DIFFICULTIES
+from rinkline.coding_club_scoring import DIFFICULTY_POINTS as DIFFICULTY_POINTS
+from rinkline.coding_club_scoring import LANGUAGES as LANGUAGES
+from rinkline.coding_club_scoring import LATE_DECAY_BP_DAY as LATE_DECAY_BP_DAY
+from rinkline.coding_club_scoring import LEARNER_STATUSES as LEARNER_STATUSES
+from rinkline.coding_club_scoring import LEVEL_XP as LEVEL_XP
+from rinkline.coding_club_scoring import LEVELS as LEVELS
+from rinkline.coding_club_scoring import MENTOR_STATUSES as MENTOR_STATUSES
+from rinkline.coding_club_scoring import PASS_SCORE_BP as PASS_SCORE_BP
+from rinkline.coding_club_scoring import PROJECT_STATUSES as PROJECT_STATUSES
+from rinkline.coding_club_scoring import SESSION_STATUSES as SESSION_STATUSES
+from rinkline.coding_club_scoring import SUBMISSION_STATUSES as SUBMISSION_STATUSES
+from rinkline.coding_club_scoring import VERDICTS as VERDICTS
+from rinkline.coding_club_scoring import cohort_fee_cents as cohort_fee_cents
+from rinkline.coding_club_scoring import grade_band as grade_band
+from rinkline.coding_club_scoring import late_days as late_days
+from rinkline.coding_club_scoring import level_for_xp as level_for_xp
+from rinkline.coding_club_scoring import mentor_load_bp as mentor_load_bp
+from rinkline.coding_club_scoring import score_bp as score_bp
+from rinkline.coding_club_scoring import session_minutes as session_minutes
+from rinkline.coding_club_scoring import xp_for_submission as xp_for_submission
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating, recorded_spec, require_computed, specs_of
 from rinkline.units import basis_points as basis_points
 from rinkline.units import grams_from_kg as grams_from_kg
-
-LANGUAGES = ("python", "javascript", "rust", "go", "scratch", "sql")
-LEVELS = ("beginner", "intermediate", "advanced")
-DIFFICULTIES = ("starter", "core", "stretch", "capstone")
-# Experience points a project of each difficulty can award at a
-# perfect score, before lateness takes its share.
-DIFFICULTY_POINTS = {"starter": 50, "core": 120, "stretch": 250, "capstone": 500}
-VERDICTS = ("approved", "changes_requested", "rejected")
-COHORT_STATUSES = ("enrolling", "running", "completed", "cancelled")
-MENTOR_STATUSES = ("active", "on_leave", "left")
-LEARNER_STATUSES = ("enrolled", "active", "graduated", "withdrawn")
-PROJECT_STATUSES = ("open", "closed", "archived")
-SUBMISSION_STATUSES = ("submitted", "approved", "changes_requested", "rejected")
-SESSION_STATUSES = ("scheduled", "held", "cancelled")
-LATE_DECAY_BP_DAY = 500
-PASS_SCORE_BP = 6_000
-# Level thresholds in experience points, stated once so the
-# learner position and the catalogue cannot drift apart.
-LEVEL_XP = (("beginner", 0), ("intermediate", 400), ("advanced", 1_200))
-
-
-def score_bp(tests_passed: int, tests_total: int) -> int:
-    """Passed share of a submission's tests, exact basis points."""
-    return basis_points(tests_passed, tests_total, "tests total")
-
-
-def grade_band(score: int) -> str:
-    """Band a score falls in, from distinction down to retry."""
-    if not 0 <= score <= 10_000:
-        raise ValidationError("score must sit 0-10000")
-    if score >= 9_000:
-        return "distinction"
-    if score >= 7_500:
-        return "merit"
-    if score >= PASS_SCORE_BP:
-        return "pass"
-    return "retry"
-
-
-def late_days(due_at: str, submitted_at: str) -> int:
-    """Whole calendar days a submission sits past its due date."""
-    due_date = parse_ts(due_at, "due_at").date()
-    submitted_date = parse_ts(submitted_at, "submitted_at").date()
-    return max(0, (submitted_date - due_date).days)
-
-
-def xp_for_submission(difficulty: str, score: int, days_late: int) -> int:
-    """Experience points earned, scaled by score and lateness.
-
-    A perfect capstone on time earns its full 500; each late day
-    sheds five percent of what the score earned, and a score
-    under the pass line earns nothing until it is resubmitted.
-    """
-    if difficulty not in DIFFICULTY_POINTS:
-        raise ValidationError(
-            f"difficulty must be one of {', '.join(DIFFICULTIES)}: {difficulty!r}"
-        )
-    if not 0 <= score <= 10_000:
-        raise ValidationError("score must sit 0-10000")
-    if days_late < 0:
-        raise ValidationError("days_late must not be negative")
-    if score < PASS_SCORE_BP:
-        return 0
-    earned = DIFFICULTY_POINTS[difficulty] * score // 10_000
-    kept_bp = max(0, 10_000 - days_late * LATE_DECAY_BP_DAY)
-    return earned * kept_bp // 10_000
-
-
-def level_for_xp(xp: int) -> str:
-    """Learner level a total of experience points has reached."""
-    if xp < 0:
-        raise ValidationError("xp must not be negative")
-    level = LEVEL_XP[0][0]
-    for name, threshold in LEVEL_XP:
-        if xp >= threshold:
-            level = name
-    return level
-
-
-def mentor_load_bp(learners: int, max_learners: int) -> int:
-    """Share of a mentor's learner cap already taken, basis points."""
-    if learners < 0 or max_learners < 1:
-        raise ValidationError("learners not negative and max_learners positive")
-    return min(10_000, learners * 10_000 // max_learners)
-
-
-def cohort_fee_cents(base_cents: int, weeks: int, concession: bool) -> int:
-    """Cohort fee from a weekly base, halved for concessions."""
-    if base_cents < 0 or weeks < 1:
-        raise ValidationError("base_cents not negative and weeks positive")
-    total = base_cents * weeks
-    return total // 2 if concession else total
-
-
-def session_minutes(starts_at: str, ends_at: str) -> int:
-    """Whole minutes a club session runs, order refused if wrong."""
-    starts = parse_ts(starts_at, "starts_at")
-    ends = parse_ts(ends_at, "ends_at")
-    require_order(starts, ends, "coding session")
-    return int((ends - starts).total_seconds()) // 60
 
 
 def _check_cohort(_store: Store, values: Record) -> None:
