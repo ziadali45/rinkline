@@ -288,4 +288,7 @@ SLICE_NAMES = (
     "ice_sculpture",
     "canoe_club",
     "mineral_club",
+    # Studio and field depth: calligraphy and metal detecting.
+    "calligraphy_studio",
+    "metal_detecting",
 )

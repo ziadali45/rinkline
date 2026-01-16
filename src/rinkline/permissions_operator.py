@@ -277,4 +277,6 @@ OPERATOR_GROUPS: dict[str, str] = {
     "sculptures": "finish melt-check retire start",
     "canoes": "book buoyancy-check launch return",
     "minerals": "loan lost return test",
+    "calligraphy": "deliver log-strokes mix",
+    "detecting": "find sweep",
 }

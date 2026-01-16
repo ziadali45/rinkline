@@ -295,4 +295,6 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     "sculptures": "block-add blocks pieces summary",
     "canoes": "hull-add hulls member-add summary",
     "minerals": "loans specimen-add specimens summary",
+    "calligraphy": "accept commission-add commissions discard inks nib-add nibs summary",
+    "detecting": "field-add fields find-return finds summary withdraw",
 }
