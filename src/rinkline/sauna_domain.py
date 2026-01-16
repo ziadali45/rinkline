@@ -4,111 +4,36 @@ Split from ``sauna_services`` so the declarative half (what the
 tables are and which writes refuse) reads separately from the
 transactional service functions; the services module re-exports
 these names for existing callers, and ``sauna`` wires the CLI.
+Scoring constants and arithmetic live in ``sauna_scoring``.
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
-
-from rinkline.dates import format_ts, overlaps, parse_ts, require_order
+from rinkline.dates import format_ts, overlaps, parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.sauna_scoring import BLOCK_MINUTES as BLOCK_MINUTES
+from rinkline.sauna_scoring import BOOKING_STATUSES as BOOKING_STATUSES
+from rinkline.sauna_scoring import CABIN_KINDS as CABIN_KINDS
+from rinkline.sauna_scoring import CLEANING_FRESH_MINUTES as CLEANING_FRESH_MINUTES
+from rinkline.sauna_scoring import FAULT_KINDS as FAULT_KINDS
+from rinkline.sauna_scoring import FAULT_SIDELINE_SEVERITY as FAULT_SIDELINE_SEVERITY
+from rinkline.sauna_scoring import FAULT_STATUSES as FAULT_STATUSES
+from rinkline.sauna_scoring import HEAT_BANDS as HEAT_BANDS
+from rinkline.sauna_scoring import INCIDENT_KINDS as INCIDENT_KINDS
+from rinkline.sauna_scoring import MAX_SESSION_MINUTES as MAX_SESSION_MINUTES
+from rinkline.sauna_scoring import PRIVATE_UPLIFT_BASIS_POINTS as PRIVATE_UPLIFT_BASIS_POINTS
+from rinkline.sauna_scoring import READING_FRESH_MINUTES as READING_FRESH_MINUTES
+from rinkline.sauna_scoring import cleaning_ml as cleaning_ml
+from rinkline.sauna_scoring import cooldown_until as cooldown_until
+from rinkline.sauna_scoring import heat_band as heat_band
+from rinkline.sauna_scoring import max_exposure_minutes as max_exposure_minutes
+from rinkline.sauna_scoring import reading_passes as reading_passes
+from rinkline.sauna_scoring import sauna_blocks as sauna_blocks
+from rinkline.sauna_scoring import sauna_fee_cents as sauna_fee_cents
+from rinkline.sauna_scoring import sauna_refund_cents as sauna_refund_cents
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
 from rinkline.store_spec import SERVICE_TRANSITIONS, creating, recorded_spec, specs_of
-from rinkline.units import notice_refund_cents
 from rinkline.units import tenths_from_celsius as tenths_from_celsius
-
-CABIN_KINDS = ("finnish", "infrared", "steam")
-BOOKING_STATUSES = ("booked", "checked_in", "completed", "cancelled", "no_show")
-FAULT_KINDS = ("heater", "door_seal", "bench", "sensor", "drain")
-FAULT_STATUSES = ("open", "in_progress", "done", "cancelled")
-INCIDENT_KINDS = ("faint", "burn", "slip", "panic", "chest_pain")
-BLOCK_MINUTES = 15
-MAX_SESSION_MINUTES = 120
-PRIVATE_UPLIFT_BASIS_POINTS = 15_000
-READING_FRESH_MINUTES = 60
-CLEANING_FRESH_MINUTES = 120
-FAULT_SIDELINE_SEVERITY = 4
-# Heat and humidity bands per cabin kind: tenths of a degree and
-# basis points of relative humidity, both ends inclusive.
-HEAT_BANDS = {
-    "finnish": (700, 1_000, 500, 2_000),
-    "infrared": (450, 650, 2_000, 4_000),
-    "steam": (400, 500, 9_000, 10_000),
-}
-
-
-def heat_band(kind: str) -> tuple[int, int, int, int]:
-    """Temperature and humidity band for a cabin kind."""
-    if kind not in HEAT_BANDS:
-        raise ValidationError(f"kind must be one of {', '.join(CABIN_KINDS)}: {kind!r}")
-    return HEAT_BANDS[kind]
-
-
-def reading_passes(kind: str, tenths_c: int, humidity_basis_points: int) -> bool:
-    """Whether a reading sits inside both bands for the cabin kind."""
-    low_c, high_c, low_h, high_h = heat_band(kind)
-    return low_c <= tenths_c <= high_c and low_h <= humidity_basis_points <= high_h
-
-
-def max_exposure_minutes(tenths_c: int) -> int:
-    """Longest safe stretch at a temperature, hotter means shorter."""
-    if tenths_c < 300 or tenths_c > 1_100:
-        raise ValidationError(f"tenths_c must sit 300-1100 for a sauna: {tenths_c}")
-    if tenths_c >= 950:
-        return 10
-    if tenths_c >= 850:
-        return 15
-    if tenths_c >= 750:
-        return 20
-    if tenths_c >= 600:
-        return 30
-    if tenths_c >= 450:
-        return 45
-    return 60
-
-
-def sauna_blocks(starts_at: str, ends_at: str) -> int:
-    """Started quarter-hour blocks in a sauna window, exact."""
-    starts = parse_ts(starts_at, "starts_at")
-    ends = parse_ts(ends_at, "ends_at")
-    require_order(starts, ends, "sauna booking")
-    minutes = int((ends - starts).total_seconds()) // 60
-    if minutes > MAX_SESSION_MINUTES:
-        raise ValidationError(f"a session runs at most {MAX_SESSION_MINUTES} minutes: {minutes}")
-    return (minutes + BLOCK_MINUTES - 1) // BLOCK_MINUTES
-
-
-def sauna_fee_cents(
-    block_cents: int, starts_at: str, ends_at: str, guests: int, private: bool
-) -> int:
-    """Fee per guest per started block; private hire lifts by half."""
-    if block_cents < 1:
-        raise ValidationError("block_cents must be positive")
-    if guests < 1:
-        raise ValidationError("guests must be positive")
-    fee = sauna_blocks(starts_at, ends_at) * guests * block_cents
-    if private:
-        fee = fee * PRIVATE_UPLIFT_BASIS_POINTS // 10_000
-    return fee
-
-
-def sauna_refund_cents(fee_cents: int, starts_at: str, cancelled_at: str) -> int:
-    """Refund ladder: full at two days, half at twelve hours."""
-    return notice_refund_cents(fee_cents, starts_at, cancelled_at, ((48, 10_000), (12, 5_000)))
-
-
-def cooldown_until(ends_at: str, tenths_c: int) -> str:
-    """When the cabin is cool enough to clean, exact minutes after."""
-    minutes = tenths_c // 50
-    return format_ts(parse_ts(ends_at, "ends_at") + timedelta(minutes=minutes))
-
-
-def cleaning_ml(capacity: int, kind: str) -> int:
-    """Sanitiser millilitres for one clean; steam rooms take double."""
-    heat_band(kind)
-    if capacity < 1:
-        raise ValidationError("capacity must be positive")
-    return capacity * 50 if kind == "steam" else capacity * 25
 
 
 def _cabin(store: Store, cabin_id: int) -> Record:
