@@ -11,9 +11,11 @@ pip install -e .
 export RINKLINE_TOKEN_SECRET="$(openssl rand -hex 24)"   # >= 16 chars, keep secret
 export RINKLINE_DB="$PWD/rinkline.db"
 
-# Bootstrap the first actor (empty registry + explicit opt-in only).
-RINKLINE_ALLOW_BOOTSTRAP=1 uv run rinkline actors add --name ada --role admin
-# -> prints a token once; store it somewhere safe.
+# Bootstrap the first actor: empty registry + explicit opt-in +
+# the token secret above + a chosen token in the environment
+# (never argv). Missing any one refuses the bootstrap.
+RINKLINE_ALLOW_BOOTSTRAP=1 RINKLINE_NEW_TOKEN=<redacted> \
+    uv run rinkline actors add --name ada --role admin
 
 export RINKLINE_ACTOR=ada
 export RINKLINE_TOKEN=<token from above>
@@ -98,9 +100,9 @@ committed lockfile; the optional `sentry` extra
 | `RINKLINE_DB` | SQLite database path (created mode `0600`) |
 | `RINKLINE_ACTOR` | Default actor name for commands |
 | `RINKLINE_TOKEN` | The actor's token; never accepted as a flag |
-| `RINKLINE_NEW_TOKEN` | Optional chosen token for `actors add`; never a flag |
+| `RINKLINE_NEW_TOKEN` | Chosen token for `actors add` (required at bootstrap); never a flag |
 | `RINKLINE_TOKEN_SECRET` | Keys the stored token hashes; required |
-| `RINKLINE_ALLOW_BOOTSTRAP` | `1` only while creating the first actor |
+| `RINKLINE_ALLOW_BOOTSTRAP` | `1` only while creating the first actor; also needs the secret and `RINKLINE_NEW_TOKEN` |
 | `SENTRY_DSN` | Optional error reporting destination |
 
 See `.env.example` for the same list with placeholders. Real
