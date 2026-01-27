@@ -16,10 +16,6 @@ file copy before upgrading anyway (see `SECURITY.md`).
   workshops sharing the venue), SQL pushdown for air-quality and
   refrigeration readings, and per-slice test files replacing the
   grouped catch-all suites.
-
-
-### Added
-
 - Seven venue slices: broomball (teams, fixtures, loaned kit),
   jumbotron (LED boards, sponsor spots, faults), cloakroom
   (tagged property and unclaimed disposal), apiary (roof hives,
