@@ -56,10 +56,14 @@ the flaw, not an exploit recipe.
 - Denial of service against the local database file, and physical
   access to the rink office machine.
 - The first-actor bootstrap: `RINKLINE_ALLOW_BOOTSTRAP=1` grants an
-  unauthenticated admin only while the actor registry is empty.
-  It is a deployment footgun if left set on a fresh database;
-  unset it immediately after creating the first actor. The token
-  secret is still required during bootstrap.
+  unauthenticated admin only while the actor registry is empty,
+  `RINKLINE_TOKEN_SECRET` is set (>=16 chars), and the chosen
+  first token is supplied via `RINKLINE_NEW_TOKEN` in the
+  environment (never argv); missing the secret or the chosen
+  token refuses the bootstrap with a config error, and no token
+  is minted or printed. It is a deployment footgun if left set
+  on a fresh database; unset it immediately after creating the
+  first actor.
 
 ## Supported versions
 
