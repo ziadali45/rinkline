@@ -977,6 +977,16 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline exchange sell` | manager | `--id`, `--sale-cents`, `--sold-at` | Sell a listing (manager). |
 | `rinkline exchange summary` | manager | `--from`, `--to` | Exchange summary (manager). |
 | `rinkline exchange withdraw` | manager | `--id`, `--at` | Withdraw a listing (manager). |
+| `rinkline falconry bird-add` | manager | `--code`, `--species`, `--keeper-name`, `--target-weight-grams` | Register a bird (manager). |
+| `rinkline falconry bird-rest` | manager | `--id` | Rest a bird (manager). |
+| `rinkline falconry bird-retire` | manager | `--id` | Retire a bird (manager). |
+| `rinkline falconry birds` | manager | `--species`, `--status`, `--limit` | Birds with keeper names (manager). |
+| `rinkline falconry catalogue` | viewer | — | Species, quarry, and outcomes. |
+| `rinkline falconry flight` | operator | `--bird-id`, `--flown-at`, `--minutes`, `--quarry-kind`, `--outcome` | Log a flight. |
+| `rinkline falconry flights` | manager | `--outcome`, `--status`, `--limit` | Flight register (manager). |
+| `rinkline falconry quote` | viewer | `--weight-grams`, `--target-grams` | Flying-weight deviation verdict. |
+| `rinkline falconry summary` | manager | `--from`, `--to` | Falconry summary (manager). |
+| `rinkline falconry weigh` | operator | `--bird-id`, `--weighed-at`, `--weight-grams` | Record a weigh-in. |
 | `rinkline farmersmarket book` | manager | `--day-id`, `--trader-id`, `--pitch-label`, `--frontage-cm` | Book a pitch (manager). |
 | `rinkline farmersmarket catalogue` | viewer | — | Trader kinds and hygiene floor. |
 | `rinkline farmersmarket check-in` | operator | `--id`, `--at` | Check a trader in. |
@@ -1812,6 +1822,17 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline music track-report` | manager | `--from`, `--to` | Society track report (manager). |
 | `rinkline music tracks` | manager | `--status`, `--licence-id`, `--limit` | List reported tracks (manager). |
 | `rinkline music volume` | operator | `--licence-id`, `--recorded-at`, `--level-tenths-db` | Record a volume reading. |
+| `rinkline mycology book` | operator | `--foray-id`, `--member-name`, `--member-kind`, `--booked-at` | Book a foray place. |
+| `rinkline mycology catalogue` | viewer | — | Member kinds and edibilities. |
+| `rinkline mycology find` | operator | `--foray-id`, `--species`, `--edibility`, `--weight-grams`, `--found-at`, `--identifier-name` | Record a find. |
+| `rinkline mycology find-verify` | manager | `--id` | Verify a find (manager). |
+| `rinkline mycology finds` | manager | `--edibility`, `--status`, `--limit` | Finds with identifier names (manager). |
+| `rinkline mycology foray-add` | manager | `--code`, `--wood`, `--leader-name`, `--starts-at`, `--places` | Plan a foray (manager). |
+| `rinkline mycology foray-cancel` | manager | `--id` | Cancel a foray (manager). |
+| `rinkline mycology foray-complete` | manager | `--id` | Complete a foray (manager). |
+| `rinkline mycology forays` | manager | `--wood`, `--status`, `--limit` | Forays with leader names (manager). |
+| `rinkline mycology quote` | viewer | `--members`, `--guests`, `--juniors` | Exact party fee. |
+| `rinkline mycology summary` | manager | `--from`, `--to` | Mycology summary (manager). |
 | `rinkline neckguards catalogue` | viewer | — | Guard kinds, sizes, and cut levels. |
 | `rinkline neckguards guards` | viewer | `--kind`, `--status`, `--limit` | Cut-resistant guard stock. |
 | `rinkline neckguards inspect` | operator | `--guard-id`, `--inspected-at`, `--inspector-name`, `--cut-found`, `--abrasion-pct` | Inspect a guard's weave and cuts. |
