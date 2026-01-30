@@ -8,9 +8,12 @@ from ``RINKLINE_NEW_TOKEN``: a token on the command line is visible
 in process listings and shell history, so ``--token`` and
 ``--new-token`` are refused rather than honoured. The very first actor is bootstrapped with
 ``rinkline actors add`` on an empty registry, and only while
-``RINKLINE_ALLOW_BOOTSTRAP=1`` is set in the environment (still
-requires the token secret); after that, admin only. An empty
-registry alone never grants an unauthenticated admin.
+``RINKLINE_ALLOW_BOOTSTRAP=1`` is set in the environment, the
+token secret is set (>=16 chars), and the first actor's chosen
+token is supplied via ``RINKLINE_NEW_TOKEN`` (never argv); after
+that, admin only. An empty registry alone never grants an
+unauthenticated admin, and a bootstrap missing the secret or the
+chosen token is refused rather than minting a printed token.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from rinkline.cli_registry import COMMANDS, SPECS
 from rinkline.commands import Context
 from rinkline.db import connect
 from rinkline.errors import (
+    ConfigError,
     InternalError,
     RinklineError,
     StorageError,
@@ -75,13 +79,37 @@ def parse_argv(argv: list[str]) -> tuple[str, dict[str, str]]:
 
 
 def _bootstrap_allowed(conn: sqlite3.Connection, command_name: str) -> bool:
-    """First-actor bootstrap: explicit opt-in plus an empty registry."""
+    """First-actor bootstrap: opt-in, empty registry, secret, token.
+
+    The unauthenticated admin exists only while every condition
+    holds: ``RINKLINE_ALLOW_BOOTSTRAP=1``, an empty actor registry,
+    ``RINKLINE_TOKEN_SECRET`` set (>=16 chars, as authentication
+    already requires), and the chosen first token supplied via
+    ``RINKLINE_NEW_TOKEN`` in the environment, never argv. When
+    the opt-in and empty registry hold but the secret or chosen
+    token is missing, bootstrap is refused with a typed config
+    error instead of falling through or minting a printed token:
+    whoever can set the opt-in must also prove they hold the
+    deployment secret and choose the credential deliberately.
+    """
     if command_name != "actors add":
         return False
     if os.environ.get("RINKLINE_ALLOW_BOOTSTRAP") != "1":
         return False
     count = int(conn.execute("SELECT COUNT(*) FROM actors").fetchone()[0])
-    return count == 0
+    if count != 0:
+        return False
+    if len(os.environ.get("RINKLINE_TOKEN_SECRET", "")) < 16:
+        raise ConfigError(
+            "bootstrap refused: RINKLINE_TOKEN_SECRET must be set "
+            "(>=16 chars) while creating the first actor"
+        )
+    if not os.environ.get("RINKLINE_NEW_TOKEN"):
+        raise ConfigError(
+            "bootstrap refused: set RINKLINE_NEW_TOKEN in the "
+            "environment to the chosen first token (never argv)"
+        )
+    return True
 
 
 def run(argv: list[str]) -> Any:
