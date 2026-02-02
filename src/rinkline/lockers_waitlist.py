@@ -28,54 +28,17 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError
 from rinkline.lockers_reports import (
-    MONTHLY_RENT_CENTS,
     deposit_cents,
     overdue_fee_cents,
     renewal_terms,
     rent_cents,
 )
-from rinkline.store import Record, Spec, Store, count, stamp, status, text
-
-OFFER_HOURS = 48
-LIVE_WAITLIST_STATUSES = ("waiting", "offered")
-
-
-def _validate_waitlist(store: Store, values: Record) -> None:
-    holder = str(values["holder_name"]).lower()
-    for other in store.list("locker_waitlist"):
-        if other["status"] not in LIVE_WAITLIST_STATUSES or other["id"] == values.get("id"):
-            continue
-        same = (
-            str(other["holder_name"]).lower() == holder
-            and other["size"] == values["size"]
-            and other["zone"] == values["zone"]
-        )
-        if same:
-            raise ConflictError(
-                f"{values['holder_name']!r} already queues for a {values['size']} "
-                f"locker in {values['zone']}"
-            )
-
-
-WAITLIST_SPEC = Spec(
-    table="locker_waitlist",
-    fields=(
-        text("holder_name"),
-        text("size", choices=tuple(MONTHLY_RENT_CENTS)),
-        text("zone", 40),
-        stamp("joined_at"),
-        count("offered_locker_id", minimum=1, required=False),
-        stamp("offer_expires_at", required=False),
-        status("waiting", ("waiting", "offered", "accepted", "cancelled", "expired")),
-    ),
-    transitions={
-        "waiting": ("offered", "cancelled"),
-        "offered": ("accepted", "cancelled", "expired"),
-    },
-    before_create=_validate_waitlist,
-)
-
-SPECS = {WAITLIST_SPEC.table: WAITLIST_SPEC}
+from rinkline.lockers_waitlist_domain import LIVE_WAITLIST_STATUSES as LIVE_WAITLIST_STATUSES
+from rinkline.lockers_waitlist_domain import OFFER_HOURS as OFFER_HOURS
+from rinkline.lockers_waitlist_domain import SPECS as SPECS
+from rinkline.lockers_waitlist_domain import WAITLIST_SPEC as WAITLIST_SPEC
+from rinkline.lockers_waitlist_domain import _validate_waitlist as _validate_waitlist
+from rinkline.store import Record, Store
 
 join_waitlist = commands.creator("locker_waitlist", ("holder_name", "size", "zone", "joined_at"))
 list_waitlist = commands.lister(
