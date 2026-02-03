@@ -29,6 +29,7 @@ from rinkline.migrations_depth_next import DEPTH_NEXT_ROWS
 from rinkline.migrations_expansion import EXPANSION_ROWS
 from rinkline.migrations_expansion_late import EXPANSION_LATE_ROWS
 from rinkline.migrations_extras import EXTRA_ROWS
+from rinkline.migrations_field_clubs import FIELD_CLUB_ROWS
 from rinkline.migrations_foundation import FOUNDATION_ROWS
 from rinkline.migrations_gallery import GALLERY_ROWS
 from rinkline.migrations_governance import GOVERNANCE_ROWS
@@ -140,6 +141,7 @@ _ROWS = (
     + WORKSHOP_LATE_ROWS
     + GALLERY_ROWS
     + STUDIO_FIELD_ROWS
+    + FIELD_CLUB_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
