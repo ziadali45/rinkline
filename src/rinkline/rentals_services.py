@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.skate_fitting import check_size_eu
@@ -218,41 +217,49 @@ def log_pair_service(
 
 
 def service_due(store: Store, at: datetime) -> list[Record]:
-    """Pairs whose latest service is past due at an explicit date."""
-    latest: dict[int, Record] = {}
-    for row in store.list("skate_pair_service", order="serviced_at"):
-        latest[int(row["pair_id"])] = row
+    """Pairs whose latest service is past due at an explicit date.
+
+    The latest service per pair is ranked in SQL (serviced_at, id
+    breaking ties as the old fold's last write did) and the due
+    predicate is a bound comparison, so only due or never-serviced
+    non-retired pairs leave the database, ordered by label.
+    """
+    cursor = store.conn.execute(
+        "SELECT pairs.*, latest.serviced_at AS last_service_at,"
+        " latest.next_due_at AS next_due_at FROM skate_pairs AS pairs"
+        " LEFT JOIN (SELECT *, ROW_NUMBER() OVER (PARTITION BY pair_id"
+        " ORDER BY serviced_at DESC, id DESC) AS _rank"
+        " FROM skate_pair_service) AS latest"
+        " ON latest.pair_id = pairs.id AND latest._rank = 1"
+        " WHERE pairs.status != ?"
+        " AND (latest.id IS NULL OR latest.next_due_at < ?)"
+        " ORDER BY pairs.label",
+        ("retired", format_ts(at)),
+    )
     rows: list[Record] = []
-    for pair in store.list("skate_pairs", order="label"):
-        if pair["status"] == "retired":
-            continue
-        last = latest.get(int(pair["id"]))
-        if last is None:
-            pair["last_service_at"] = None
-            pair["next_due_at"] = None
-            rows.append(pair)
-        elif parse_ts(str(last["next_due_at"])) < at:
-            pair["last_service_at"] = last["serviced_at"]
-            pair["next_due_at"] = last["next_due_at"]
-            pair["days_overdue"] = (at - parse_ts(str(last["next_due_at"]))).days
-            rows.append(pair)
+    for row in cursor:
+        pair = dict(row)
+        if pair["next_due_at"] is not None:
+            pair["days_overdue"] = (at - parse_ts(str(pair["next_due_at"]))).days
+        rows.append(pair)
     return rows
 
 
 def rental_summary(store: Store) -> Record:
     """Stock, damage money, and service cost for the manager."""
-    pairs = store.list("skate_pairs")
-    damage = store.list("rental_damage_reports")
-    service = store.list("skate_pair_service")
+    # Every figure is a bound-parameter SQL aggregate; no stock,
+    # damage, or service table loads into Python to be counted.
     return {
-        "pairs": len(pairs),
-        "pairs_by_status": commands.counts_by(
-            pairs, "status", ("available", "rented", "maintenance", "retired")
+        "pairs": store.count("skate_pairs"),
+        "pairs_by_status": store.group_counts(
+            "skate_pairs", "status", choices=("available", "rented", "maintenance", "retired")
         ),
-        "damage_reports": len(damage),
-        "damage_assessed_cents": commands.total_cents(damage, "assessed_cents"),
-        "damage_settled_cents": commands.sum_where(damage, "assessed_cents", "status", "settled"),
-        "damage_open": commands.count_where(damage, "status", "assessed"),
-        "service_rows": len(service),
-        "service_cost_cents": commands.total_cents(service, "cost_cents"),
+        "damage_reports": store.count("rental_damage_reports"),
+        "damage_assessed_cents": store.sum_field("rental_damage_reports", "assessed_cents"),
+        "damage_settled_cents": store.sum_field(
+            "rental_damage_reports", "assessed_cents", {"status": "settled"}
+        ),
+        "damage_open": store.count("rental_damage_reports", {"status": "assessed"}),
+        "service_rows": store.count("skate_pair_service"),
+        "service_cost_cents": store.sum_field("skate_pair_service", "cost_cents"),
     }
