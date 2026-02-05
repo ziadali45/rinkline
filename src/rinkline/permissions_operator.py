@@ -279,4 +279,6 @@ OPERATOR_GROUPS: dict[str, str] = {
     "minerals": "loan lost return test",
     "calligraphy": "deliver log-strokes mix",
     "detecting": "find sweep",
+    "falconry": "flight weigh",
+    "mycology": "book find",
 }

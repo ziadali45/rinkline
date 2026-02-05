@@ -297,4 +297,6 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     "minerals": "loans specimen-add specimens summary",
     "calligraphy": "accept commission-add commissions discard inks nib-add nibs summary",
     "detecting": "field-add fields find-return finds summary withdraw",
+    "falconry": "bird-add bird-rest bird-retire birds flights summary",
+    "mycology": "find-verify finds foray-add foray-cancel foray-complete forays summary",
 }

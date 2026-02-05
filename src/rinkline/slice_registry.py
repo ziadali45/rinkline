@@ -291,4 +291,7 @@ SLICE_NAMES = (
     # Studio and field depth: calligraphy and metal detecting.
     "calligraphy_studio",
     "metal_detecting",
+    # Field clubs: falconry and mycology.
+    "falconry",
+    "mycology",
 )
