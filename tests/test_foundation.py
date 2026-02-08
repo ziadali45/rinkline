@@ -250,3 +250,54 @@ def test_main_exit_codes(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("RINKLINE_TOKEN", "wrong-token-999")
     assert main(["system", "health", "--actor", "ada"]) == 5
     assert main(["bogus", "command"]) == 2
+
+
+def test_version_matches_pyproject() -> None:
+    import tomllib
+
+    from rinkline import __version__
+
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        declared = tomllib.load(handle)["project"]["version"]
+    assert __version__ == declared == "0.3.0"
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    section = changelog.split("## 0.3.0", 1)[1].split("## 0.2.0", 1)[0]
+    assert section.count("### Added") == 1
+
+
+def test_bootstrap_refuses_without_secret_or_chosen_token(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RINKLINE_DB", str(db_path))
+    monkeypatch.setenv("RINKLINE_ALLOW_BOOTSTRAP", "1")
+    argv = ["actors", "add", "--name", "ada", "--role", "admin"]
+    # No chosen token in the environment: refused, nothing minted.
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN", raising=False)
+    with pytest.raises(ConfigError, match="RINKLINE_NEW_TOKEN"):
+        run(argv)
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "")
+    with pytest.raises(ConfigError, match="RINKLINE_NEW_TOKEN"):
+        run(argv)
+    # Chosen token present but secret missing or short: refused.
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "ada-token-123456")
+    monkeypatch.delenv("RINKLINE_TOKEN_SECRET")
+    with pytest.raises(ConfigError, match="RINKLINE_TOKEN_SECRET"):
+        run(argv)
+    monkeypatch.setenv("RINKLINE_TOKEN_SECRET", "too-short")
+    with pytest.raises(ConfigError, match="RINKLINE_TOKEN_SECRET"):
+        run(argv)
+    # Happy path: opt-in + secret + chosen token creates the admin,
+    # and that exact token then authenticates.
+    monkeypatch.setenv("RINKLINE_TOKEN_SECRET", "test-secret-at-least-16-chars")
+    created = run(argv)
+    assert created["name"] == "ada"
+    assert created["role"] == "admin"
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
+    monkeypatch.setenv("RINKLINE_TOKEN", "ada-token-123456")
+    assert run(["system", "health", "--actor", "ada"])["status"] == "ok"
+    # Registry populated: bootstrap no longer applies even with all
+    # three environment conditions still set.
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "eve-token-123456")
+    monkeypatch.delenv("RINKLINE_TOKEN")
+    with pytest.raises(AuthError):
+        run(["actors", "add", "--name", "eve", "--role", "admin"])
