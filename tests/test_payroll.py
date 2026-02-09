@@ -138,3 +138,77 @@ def test_period_bounds_and_manager_only(ctx_factory: Ctx) -> None:
         require_permission(ctx_factory("operator").actor, "payroll quote")
     with pytest.raises(PermissionDeniedError):
         require_permission(ctx_factory("viewer").actor, "payroll list")
+
+
+def test_sql_overlap_and_summary_match_python_semantics(ctx_factory: Ctx, store: Store) -> None:
+    member = make_staff(store)
+    # Empty case: no runs or lines aggregate to exact zeroes.
+    empty = payroll.staff_summary(
+        ctx_factory("manager"),
+        {
+            "staff_id": str(member["id"]),
+            "from": "2027-01-01T00:00:00Z",
+            "to": "2027-02-01T00:00:00Z",
+        },
+    )
+    assert empty == {
+        "staff_id": member["id"],
+        "name": "Sam Coach",
+        "paid_lines": 0,
+        "regular_minutes": 0,
+        "overtime_minutes": 0,
+        "gross_cents": 0,
+        "tax_cents": 0,
+        "net_cents": 0,
+    }
+    run = make_run(ctx_factory)
+    # A draft may overlap another draft; only finalised/paid lock.
+    payroll.create_run(
+        ctx_factory("manager"),
+        {"period_starts_at": "2027-01-15T00:00:00Z", "period_ends_at": "2027-02-15T00:00:00Z"},
+    )
+    payroll.add_line(
+        ctx_factory("manager"),
+        {
+            "run_id": str(run["id"]),
+            "staff_id": str(member["id"]),
+            "regular_minutes": "600",
+            "overtime_minutes": "60",
+        },
+    )
+    payroll.finalise_run(ctx_factory("manager"), {"id": str(run["id"])})
+    # Back-to-back with the finalised run does not clash (half-open).
+    payroll.create_run(
+        ctx_factory("manager"),
+        {"period_starts_at": "2027-02-01T00:00:00Z", "period_ends_at": "2027-03-01T00:00:00Z"},
+    )
+    with pytest.raises(ConflictError, match="overlaps finalised payroll run"):
+        payroll.create_run(
+            ctx_factory("manager"),
+            {"period_starts_at": "2026-12-15T00:00:00Z", "period_ends_at": "2027-01-15T00:00:00Z"},
+        )
+    payroll.pay_run(ctx_factory("manager"), {"id": str(run["id"]), "at": "2027-02-02T00:00:00Z"})
+    # Window is half-open on period start: [Jan 1, Feb 1) counts the
+    # paid line, a window ending at Jan 1 or starting Feb 1 does not.
+    inside = payroll.staff_summary(
+        ctx_factory("manager"),
+        {
+            "staff_id": str(member["id"]),
+            "from": "2027-01-01T00:00:00Z",
+            "to": "2027-02-01T00:00:00Z",
+        },
+    )
+    assert inside["paid_lines"] == 1
+    assert inside["regular_minutes"] == 600
+    assert inside["overtime_minutes"] == 60
+    assert inside["gross_cents"] == 23_000
+    for start, end in (
+        ("2026-12-01T00:00:00Z", "2027-01-01T00:00:00Z"),
+        ("2027-02-01T00:00:00Z", "2027-03-01T00:00:00Z"),
+    ):
+        outside = payroll.staff_summary(
+            ctx_factory("manager"),
+            {"staff_id": str(member["id"]), "from": start, "to": end},
+        )
+        assert outside["paid_lines"] == 0
+        assert outside["gross_cents"] == 0
