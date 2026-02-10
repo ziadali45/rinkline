@@ -147,3 +147,68 @@ def test_retire_is_final(ctx_factory: Callable[[str], Context]) -> None:
                 "rented_at": "2027-01-02T10:00:00Z",
             },
         )
+
+
+def test_service_due_and_summary_sql_aggregates(
+    ctx_factory: Callable[[str], Context], store: Store
+) -> None:
+    from datetime import UTC, datetime
+
+    at = datetime(2027, 3, 1, tzinfo=UTC)
+    # Empty tables: exact zeroes and no due pairs.
+    assert rentals.service_due(store, at) == []
+    assert rentals.rental_summary(store) == {
+        "pairs": 0,
+        "pairs_by_status": {"available": 0, "rented": 0, "maintenance": 0, "retired": 0},
+        "damage_reports": 0,
+        "damage_assessed_cents": 0,
+        "damage_settled_cents": 0,
+        "damage_open": 0,
+        "service_rows": 0,
+        "service_cost_cents": 0,
+    }
+    never = add_pair(ctx_factory, label="A-never")
+    overdue = add_pair(ctx_factory, label="B-overdue")
+    fresh = add_pair(ctx_factory, label="C-fresh")
+    retired = add_pair(ctx_factory, label="D-retired")
+    # Latest service wins: an old overdue sharpen is superseded for
+    # C-fresh by a recent inspect, while B-overdue stays overdue.
+    rentals.log_pair_service(
+        store, int(overdue["id"]), "2027-01-01T09:00:00Z", "sharpen", "Rue", 700
+    )
+    rentals.log_pair_service(store, int(fresh["id"]), "2026-12-01T09:00:00Z", "sharpen", "Rue", 700)
+    rentals.log_pair_service(store, int(fresh["id"]), "2027-02-20T09:00:00Z", "inspect", "Rue", 900)
+    rentals.retire_pair(ctx_factory("manager"), {"id": str(retired["id"])})
+    due = rentals.service_due(store, at)
+    assert [row["label"] for row in due] == ["A-never", "B-overdue"]
+    assert due[0]["last_service_at"] is None
+    assert due[0]["next_due_at"] is None
+    assert "days_overdue" not in due[0]
+    assert due[1]["last_service_at"] == "2027-01-01T09:00:00Z"
+    assert due[1]["next_due_at"] == "2027-01-31T09:00:00Z"
+    assert due[1]["days_overdue"] == 28
+    assert int(never["id"]) == due[0]["id"]
+    # Damage money aggregates in SQL, settled split from open.
+    rental = rentals.rent(
+        ctx_factory("operator"),
+        {"pair_id": str(never["id"]), "customer_name": "Sam", "rented_at": "2027-02-25T10:00:00Z"},
+    )
+    first = rentals.report_damage(
+        store, int(rental["id"]), "blade", 2, "2027-02-25T12:00:00Z", "desk"
+    )
+    rentals.report_damage(store, int(rental["id"]), "laces", 1, "2027-02-25T12:05:00Z", "desk")
+    rentals.settle_damage(store, int(first["id"]), "2027-02-26T09:00:00Z")
+    summary = rentals.rental_summary(store)
+    assert summary["pairs"] == 4
+    assert summary["pairs_by_status"] == {
+        "available": 2,
+        "rented": 1,
+        "maintenance": 0,
+        "retired": 1,
+    }
+    assert summary["damage_reports"] == 2
+    assert summary["damage_assessed_cents"] == 1_900
+    assert summary["damage_settled_cents"] == 1_600
+    assert summary["damage_open"] == 1
+    assert summary["service_rows"] == 3
+    assert summary["service_cost_cents"] == 2_300
