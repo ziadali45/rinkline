@@ -1184,6 +1184,23 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline generator service` | manager | `--generator-id`, `--serviced-at`, `--running-hours`, `--work`, `--cost-cents` | Service a generator (manager). |
 | `rinkline generator sets` | viewer | `--fuel-kind`, `--status`, `--limit` | Standby generator sets. |
 | `rinkline generator summary` | manager | `--from`, `--to` | Generator summary (manager). |
+| `rinkline geocaching archive` | operator | `--id` | Archive a hide holding no travel bugs. |
+| `rinkline geocaching bug-drop` | operator | `--id`, `--holder-name`, `--cache-id` | Drop a carried bug into a cache. |
+| `rinkline geocaching bug-lost` | operator | `--id` | Mark a travel bug lost. |
+| `rinkline geocaching bug-pickup` | operator | `--id`, `--holder-name` | Pick a travel bug up by name. |
+| `rinkline geocaching bug-release` | operator | `--code`, `--owner-name`, `--goal`, `--cache-id` | Release a travel bug into a cache. |
+| `rinkline geocaching bugs` | manager | `--status`, `--limit` | Travel bugs with owner names (manager). |
+| `rinkline geocaching catalogue` | viewer | — | Cache kinds, container sizes, and log kinds. |
+| `rinkline geocaching disable` | operator | `--id` | Disable a hide pending maintenance. |
+| `rinkline geocaching finder` | manager | `--finder-name` | Finder standing by name (manager). |
+| `rinkline geocaching hide` | operator | `--code`, `--owner-name`, `--cache-kind`, `--container-size`, `--difficulty-tenths`, `--terrain-tenths`, `--latitude-microdeg`, `--longitude-microdeg`, `--hidden-at` | Hide a cache clear of live neighbours. |
+| `rinkline geocaching hides` | manager | `--cache-kind`, `--status`, `--limit` | Hides with owner names (manager). |
+| `rinkline geocaching log` | operator | `--cache-id`, `--finder-name`, `--log-kind`, `--logged-at` | Log a find, DNF, or note. |
+| `rinkline geocaching logs` | manager | `--log-kind`, `--status`, `--cache-id`, `--limit` | Find logs with finder names (manager). |
+| `rinkline geocaching maintain` | operator | `--cache-id`, `--maintainer-name`, `--visited-at`, `--action` | Record a maintenance visit. |
+| `rinkline geocaching position` | manager | `--id`, `--at` | Hide standing and maintenance verdict (manager). |
+| `rinkline geocaching quote` | viewer | `--difficulty-tenths`, `--terrain-tenths` | Points a find earns at these ratings. |
+| `rinkline geocaching summary` | manager | `--from`, `--to` | Geocaching summary (manager). |
 | `rinkline giftcards expire` | manager | `--at` | Expire cards past validity as of a date. |
 | `rinkline giftcards expiring` | manager | `--at`, `--within-days` | Balances expiring within a window. |
 | `rinkline giftcards freeze` | manager | `--id` | Freeze a lost card (manager only). |
@@ -1394,6 +1411,28 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline icedance test` | operator | `--pairing-id`, `--dance`, `--tested-at`, `--judge-count`, `--total-marks-tenths` | Record a judged test (operator). |
 | `rinkline icedance tests` | manager | `--dance`, `--status`, `--pairing-id`, `--limit` | Test register (manager). |
 | `rinkline icedance unpaired` | manager | `--role` | Partners awaiting a pairing (manager). |
+| `rinkline icefishing assign` | operator | `--id`, `--hole-id` | Seat an angler at an available hole. |
+| `rinkline icefishing board` | manager | `--id` | Leaderboard and prize split (manager). |
+| `rinkline icefishing catalogue` | viewer | — | Categories, species, and zones. |
+| `rinkline icefishing catches` | manager | `--species`, `--status`, `--entry-id`, `--limit` | Catches with verifier names (manager). |
+| `rinkline icefishing checkin` | operator | `--id`, `--checked-at` | Check an angler in at their hole. |
+| `rinkline icefishing derbies` | manager | `--status`, `--limit` | Derbies with ice thickness (manager). |
+| `rinkline icefishing derby-add` | operator | `--code`, `--name`, `--starts-at`, `--ends-at`, `--ice-thickness-mm` | Plan a derby on measured ice. |
+| `rinkline icefishing derby-cancel` | operator | `--id` | Cancel a derby. |
+| `rinkline icefishing derby-close` | operator | `--id`, `--closed-at` | Close a derby, weigh-ins resolved. |
+| `rinkline icefishing derby-open` | operator | `--id` | Open a derby field. |
+| `rinkline icefishing enter` | operator | `--derby-id`, `--angler-name`, `--category` | Enter an angler while holes remain. |
+| `rinkline icefishing entries` | manager | `--category`, `--status`, `--derby-id`, `--limit` | Entries with angler names (manager). |
+| `rinkline icefishing hole-close` | operator | `--id` | Close a hole. |
+| `rinkline icefishing hole-drill` | operator | `--derby-id`, `--hole-number`, `--zone` | Drill a numbered hole. |
+| `rinkline icefishing hole-map` | manager | `--id` | Holes by zone and state (manager). |
+| `rinkline icefishing position` | manager | `--id` | Derby standing and verified weight (manager). |
+| `rinkline icefishing quote` | viewer | `--adults`, `--juniors`, `--families` | Exact entry fees for a party. |
+| `rinkline icefishing reject` | operator | `--id` | Reject a recorded catch. |
+| `rinkline icefishing summary` | manager | `--from`, `--to` | Ice fishing summary (manager). |
+| `rinkline icefishing verify` | operator | `--id` | Verify a recorded catch. |
+| `rinkline icefishing weigh` | operator | `--entry-id`, `--species`, `--weight-grams`, `--length-mm`, `--caught-at`, `--verifier-name` | Weigh a catch inside the window. |
+| `rinkline icefishing withdraw` | operator | `--id` | Withdraw an entry. |
 | `rinkline incidents action-add` | operator | `--incident-id`, `--title`, `--owner-name`, `--due-at`, `--priority`, `--opened-at` | Open a corrective action. |
 | `rinkline incidents action-cancel` | manager | `--id` | Cancel a corrective action (manager). |
 | `rinkline incidents action-complete` | operator | `--id`, `--at`, `--evidence` | Complete an action with evidence. |
@@ -2750,6 +2789,25 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline snowpit position` | viewer | `--at` | Pit balance and drain state. |
 | `rinkline snowpit quote` | viewer | `--snow-litres`, `--meltwater-litres` | Melt ratio and expected energy for a load. |
 | `rinkline snowpit summary` | manager | `--from`, `--to` | Snow pit summary over a window (manager). |
+| `rinkline snowshoe book` | operator | `--outing-id`, `--member-name`, `--member-kind`, `--boot-cm`, `--booked-at` | Book a place on an outing. |
+| `rinkline snowshoe booking-cancel` | operator | `--id`, `--cancelled-at` | Cancel a booking for a ladder refund. |
+| `rinkline snowshoe booking-checkin` | operator | `--id` | Check a walker in. |
+| `rinkline snowshoe booking-noshow` | operator | `--id` | Mark a booking a no-show. |
+| `rinkline snowshoe bookings` | manager | `--member-kind`, `--status`, `--outing-id`, `--limit` | Bookings with member names (manager). |
+| `rinkline snowshoe catalogue` | viewer | — | Route grades, member kinds, and crust kinds. |
+| `rinkline snowshoe conditions` | operator | `--route-id`, `--reported-at`, `--snow-depth-mm`, `--crust`, `--reporter-name` | Report snow conditions on a route. |
+| `rinkline snowshoe outing-cancel` | operator | `--id`, `--cancelled-at` | Cancel a planned outing. |
+| `rinkline snowshoe outing-complete` | operator | `--id`, `--completed-at` | Complete an outing, bookings resolved. |
+| `rinkline snowshoe outing-plan` | operator | `--route-id`, `--leader-name`, `--starts-at`, `--places`, `--leaders`, `--snow-depth-mm`, `--wind-kmh` | Plan a led outing. |
+| `rinkline snowshoe outings` | manager | `--status`, `--route-id`, `--limit` | Outings with leader names (manager). |
+| `rinkline snowshoe position` | manager | `--id` | Route standing and deposits held (manager). |
+| `rinkline snowshoe quote` | viewer | `--grade`, `--members`, `--guests`, `--juniors` | Exact party fee and deposits for a grade. |
+| `rinkline snowshoe route-add` | manager | `--code`, `--name`, `--grade`, `--distance-m`, `--ascent-m`, `--max-party` | Open a snowshoe route (manager). |
+| `rinkline snowshoe route-close` | manager | `--id` | Close a route for the season (manager). |
+| `rinkline snowshoe route-reopen` | manager | `--id` | Reopen a rested route (manager). |
+| `rinkline snowshoe route-rest` | manager | `--id` | Rest a route (manager). |
+| `rinkline snowshoe routes` | manager | `--grade`, `--status`, `--limit` | Routes with grades and party caps (manager). |
+| `rinkline snowshoe summary` | manager | `--from`, `--to` | Snowshoe summary (manager). |
 | `rinkline softener catalogue` | viewer | — | Resins, breakthrough line, regen draw. |
 | `rinkline softener commission` | manager | `--code`, `--resin`, `--capacity-grams`, `--salt-stock-grams` | Commission a softener (manager). |
 | `rinkline softener reading` | operator | `--softener-id`, `--read-at`, `--inlet-mg-l`, `--outlet-mg-l`, `--litres-since-regen` | Record inlet and outlet hardness. |
@@ -2963,6 +3021,28 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline travel plan` | operator | `--team-name`, `--destination`, `--departs-at`, `--returns-at`, `--seats` | Plan an away trip. |
 | `rinkline travel summary` | manager | `--from`, `--to` | Team travel summary (manager). |
 | `rinkline travel trips` | viewer | `--status`, `--limit` | Away trips. |
+| `rinkline triathlon catalogue` | viewer | — | Distance classes, legs, and penalty kinds. |
+| `rinkline triathlon dnf` | operator | `--id` | Mark an entry did-not-finish. |
+| `rinkline triathlon dns` | operator | `--id` | Mark an entry did-not-start. |
+| `rinkline triathlon enter` | operator | `--race-id`, `--athlete-name`, `--birth-year`, `--predicted-swim-seconds` | Enter an athlete into a seeded wave. |
+| `rinkline triathlon entries` | manager | `--age-group`, `--status`, `--race-id`, `--wave`, `--limit` | Entries with athlete names (manager). |
+| `rinkline triathlon entry-position` | manager | `--id` | Entry splits and clock (manager). |
+| `rinkline triathlon finish` | operator | `--id` | Finish an entry with all five legs. |
+| `rinkline triathlon penalty` | operator | `--entry-id`, `--kind`, `--official-name`, `--issued-at` | Issue a penalty by kind. |
+| `rinkline triathlon penalty-overturn` | operator | `--id` | Overturn a penalty on appeal. |
+| `rinkline triathlon penalty-serve` | operator | `--id` | Mark a penalty served. |
+| `rinkline triathlon position` | manager | `--id` | Race standing and fees (manager). |
+| `rinkline triathlon quote` | viewer | `--distance-class`, `--birth-year`, `--race-year` | Exact entry fee and age group. |
+| `rinkline triathlon race-add` | operator | `--code`, `--name`, `--distance-class`, `--starts-at`, `--wave-capacity`, `--water-temp-tenths-c` | Plan a class race. |
+| `rinkline triathlon race-cancel` | operator | `--id` | Cancel a race. |
+| `rinkline triathlon race-close` | operator | `--id` | Close entries on race morning. |
+| `rinkline triathlon race-complete` | operator | `--id` | Complete a closed race. |
+| `rinkline triathlon race-open` | operator | `--id` | Open a race for entries. |
+| `rinkline triathlon races` | manager | `--distance-class`, `--status`, `--limit` | Races with classes and water temperature (manager). |
+| `rinkline triathlon results` | manager | `--id` | Finishers fastest first (manager). |
+| `rinkline triathlon split` | operator | `--entry-id`, `--leg`, `--seconds`, `--recorded-at` | Record one leg split in race order. |
+| `rinkline triathlon summary` | manager | `--from`, `--to` | Triathlon summary (manager). |
+| `rinkline triathlon withdraw` | operator | `--id`, `--withdrawn-at` | Withdraw an entry for a ladder refund. |
 | `rinkline trophies add` | manager | `--name`, `--competition`, `--material`, `--insurance-value-cents`, `--valued-at`, `--cabinet-position` | Register a trophy (manager). |
 | `rinkline trophies catalogue` | viewer | — | Materials, engraving price, custody limit. |
 | `rinkline trophies custody` | manager | `--status`, `--trophy-id`, `--limit` | Custody register (manager). |
