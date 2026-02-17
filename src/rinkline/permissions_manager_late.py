@@ -299,4 +299,10 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     "detecting": "field-add fields find-return finds summary withdraw",
     "falconry": "bird-add bird-rest bird-retire birds flights summary",
     "mycology": "find-verify finds foray-add foray-cancel foray-complete forays summary",
+    "snowshoe": (
+        "bookings outings position route-add route-close route-reopen route-rest routes summary"
+    ),
+    "geocaching": "bugs finder hides logs position summary",
+    "triathlon": "entries entry-position position races results summary",
+    "icefishing": "board catches derbies entries hole-map position summary",
 }

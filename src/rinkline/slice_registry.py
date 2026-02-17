@@ -294,4 +294,9 @@ SLICE_NAMES = (
     # Field clubs: falconry and mycology.
     "falconry",
     "mycology",
+    # Winter clubs: snowshoe, geocaching, triathlon, ice fishing.
+    "snowshoe_club",
+    "geocaching_club",
+    "triathlon_club",
+    "ice_fishing",
 )

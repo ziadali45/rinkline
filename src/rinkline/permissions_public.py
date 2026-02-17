@@ -246,4 +246,8 @@ VIEWER_GROUPS: dict[str, str] = {
     "detecting": "catalogue quote",
     "falconry": "catalogue quote",
     "mycology": "catalogue quote",
+    "snowshoe": "catalogue quote",
+    "geocaching": "catalogue quote",
+    "triathlon": "catalogue quote",
+    "icefishing": "catalogue quote",
 }

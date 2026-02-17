@@ -281,4 +281,17 @@ OPERATOR_GROUPS: dict[str, str] = {
     "detecting": "find sweep",
     "falconry": "flight weigh",
     "mycology": "book find",
+    "snowshoe": (
+        "book booking-cancel booking-checkin booking-noshow conditions "
+        "outing-cancel outing-complete outing-plan"
+    ),
+    "geocaching": "archive bug-drop bug-lost bug-pickup bug-release disable hide log maintain",
+    "triathlon": (
+        "dnf dns enter finish penalty penalty-overturn penalty-serve race-add "
+        "race-cancel race-close race-complete race-open split withdraw"
+    ),
+    "icefishing": (
+        "assign checkin derby-add derby-cancel derby-close derby-open enter "
+        "hole-close hole-drill reject verify weigh withdraw"
+    ),
 }
