@@ -242,6 +242,33 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline backups record` | admin | `--label`, `--kind`, `--medium`, `--taken-at`, `--size-bytes`, `--checksum` | Record a backup copy (admin). |
 | `rinkline backups register` | admin | `--kind`, `--medium`, `--status`, `--limit` | Backup register (admin). |
 | `rinkline backups summary` | admin | `--from`, `--to` | Backup summary (admin). |
+| `rinkline badminton book` | operator | `--court-id`, `--booked-by`, `--starts-at`, `--ends-at` | Book a court in its peak band. |
+| `rinkline badminton bookings` | manager | `--status`, `--court-id`, `--limit` | Bookings with booker names (manager). |
+| `rinkline badminton cancel` | operator | `--id`, `--cancelled-at` | Cancel a booking for a ladder refund. |
+| `rinkline badminton catalogue` | viewer | — | Surfaces, match formats, and player grades. |
+| `rinkline badminton checkin` | operator | `--id` | Check in a court booking. |
+| `rinkline badminton court-add` | manager | `--code`, `--name`, `--surface`, `--net-height-mm` | Register a court at playing height. |
+| `rinkline badminton court-retire` | manager | `--id` | Retire a court for good. |
+| `rinkline badminton court-return` | manager | `--id` | Return a court to service. |
+| `rinkline badminton court-sideline` | manager | `--id` | Sideline a court for repair. |
+| `rinkline badminton courts` | manager | `--surface`, `--status`, `--limit` | Courts with net heights (manager). |
+| `rinkline badminton game` | operator | `--match-id`, `--game-number`, `--home-points`, `--away-points` | Record a finished game score. |
+| `rinkline badminton game-void` | operator | `--id` | Void a mistaken game score. |
+| `rinkline badminton match-position` | manager | `--id` | Games, rally totals, and ladder points (manager). |
+| `rinkline badminton match-start` | operator | `--booking-id`, `--match-format`, `--home-name`, `--away-name` | Start the match a court hosts. |
+| `rinkline badminton matches` | manager | `--match-format`, `--status`, `--booking-id`, `--limit` | Matches with player names (manager). |
+| `rinkline badminton noshow` | operator | `--id` | Mark a booking no-show. |
+| `rinkline badminton player-matches` | manager | `--player-name` | Player matches either side (manager). |
+| `rinkline badminton position` | manager | `--id` | Court bookings and fees (manager). |
+| `rinkline badminton quote` | viewer | `--starts-at`, `--minutes`, `--temp-tenths-c` | Exact court fee, peak band, and shuttle speed. |
+| `rinkline badminton racket-add` | operator | `--code`, `--owner-name`, `--grade`, `--tension-lbs`, `--strung-at` | Register a racket in its tension band. |
+| `rinkline badminton racket-return` | operator | `--id` | Return a racket to service. |
+| `rinkline badminton racket-sideline` | operator | `--id` | Sideline a racket. |
+| `rinkline badminton rackets` | manager | `--grade`, `--status`, `--limit` | Rackets with owner names (manager). |
+| `rinkline badminton restring` | operator | `--id`, `--tension-lbs`, `--strung-at` | Restring a racket at a stated tension. |
+| `rinkline badminton shuttles` | operator | `--id`, `--shuttles-used` | Settle shuttles a match consumed. |
+| `rinkline badminton summary` | manager | `--from`, `--to` | Badminton summary (manager). |
+| `rinkline badminton walkover` | operator | `--id`, `--winner` | Award a match by walkover. |
 | `rinkline battery catalogue` | viewer | — | Chemistries and floors. |
 | `rinkline battery cycle` | operator | `--unit-id`, `--started-at`, `--ended-at`, `--energy-in-tenths`, `--energy-out-tenths`, `--saving-cents` | Record a full cycle. |
 | `rinkline battery deliver` | operator | `--id`, `--delivered-tenths`, `--at` | Close a dispatch. |
@@ -271,6 +298,31 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline billets placements` | manager | `--status`, `--family-id`, `--limit` | Placement register (manager). |
 | `rinkline billets quote` | viewer | `--nights`, `--nightly-cents` | Stipend for nights at a nightly rate. |
 | `rinkline billets summary` | manager | `--from`, `--to` | Billet summary over a window (manager). |
+| `rinkline birdwatching book` | operator | `--walk-id`, `--member-name`, `--member-kind`, `--booked-at` | Book a walk place. |
+| `rinkline birdwatching bookings` | manager | `--member-kind`, `--status`, `--walk-id`, `--limit` | Bookings with member names (manager). |
+| `rinkline birdwatching cancel` | operator | `--id`, `--cancelled-at` | Cancel a booking for a ladder refund. |
+| `rinkline birdwatching catalogue` | viewer | — | Habitats, walk kinds, and rarities. |
+| `rinkline birdwatching checkin` | operator | `--id` | Check in a walk booking. |
+| `rinkline birdwatching life-list` | manager | `--observer-name` | Observer verified species (manager). |
+| `rinkline birdwatching noshow` | operator | `--id` | Mark a booking no-show. |
+| `rinkline birdwatching position` | manager | `--id` | Site walks and places (manager). |
+| `rinkline birdwatching quote` | viewer | `--walk-kind`, `--member-kind`, `--magnification`, `--objective-mm` | Exact walk fee and optics verdict. |
+| `rinkline birdwatching reject` | operator | `--id` | Reject a reported sighting. |
+| `rinkline birdwatching sighting` | operator | `--walk-id`, `--observer-name`, `--species`, `--rarity`, `--birds-count`, `--seen-at` | Record a sighting inside its walk. |
+| `rinkline birdwatching sightings` | manager | `--rarity`, `--status`, `--walk-id`, `--limit` | Sightings with observer names (manager). |
+| `rinkline birdwatching site-add` | manager | `--code`, `--name`, `--habitat`, `--hide-capacity`, `--grid-ref` | Register a birding site. |
+| `rinkline birdwatching site-close` | manager | `--id` | Close a site for good. |
+| `rinkline birdwatching site-reopen` | manager | `--id` | Reopen a rested site. |
+| `rinkline birdwatching site-rest` | manager | `--id` | Rest a site for the season. |
+| `rinkline birdwatching sites` | manager | `--habitat`, `--status`, `--limit` | Sites with hide capacities (manager). |
+| `rinkline birdwatching species` | manager | `--species` | Verified sightings of one species (manager). |
+| `rinkline birdwatching summary` | manager | `--from`, `--to` | Birdwatching summary (manager). |
+| `rinkline birdwatching verify` | operator | `--id` | Verify a reported sighting. |
+| `rinkline birdwatching walk-cancel` | operator | `--id` | Cancel a planned walk. |
+| `rinkline birdwatching walk-complete` | operator | `--id` | Complete a planned walk. |
+| `rinkline birdwatching walk-plan` | operator | `--site-id`, `--leader-name`, `--walk-kind`, `--starts-at`, `--ends-at`, `--sunrise-at`, `--places`, `--leaders` | Plan a walk inside its window. |
+| `rinkline birdwatching walk-position` | manager | `--id` | Walk bookings, fees, and species (manager). |
+| `rinkline birdwatching walks` | manager | `--walk-kind`, `--status`, `--site-id`, `--limit` | Walks with leader names (manager). |
 | `rinkline blades add` | manager | `--serial`, `--supplier`, `--purchased-at`, `--purchase-cents` | Register a new blade (manager). |
 | `rinkline blades catalogue` | viewer | — | Blade dimensions and sharpening limits. |
 | `rinkline blades fit` | manager | `--blade-id`, `--machine`, `--fitted-at` | Fit a blade to a machine (manager). |
@@ -889,6 +941,32 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline detecting summary` | manager | `--from`, `--to` | Metal detecting summary (manager). |
 | `rinkline detecting sweep` | operator | `--field-id`, `--detector-name`, `--swept-at`, `--minutes`, `--coil-cm` | Log a detector sweep. |
 | `rinkline detecting withdraw` | manager | `--id` | Withdraw a field's consent (manager). |
+| `rinkline discgolf catalogue` | viewer | — | Tee kinds and disc kinds. |
+| `rinkline discgolf course-add` | manager | `--code`, `--name`, `--holes-count`, `--tee-kind` | Register a course by size. |
+| `rinkline discgolf course-close` | manager | `--id` | Close a course for good. |
+| `rinkline discgolf course-reopen` | manager | `--id` | Reopen a rested course. |
+| `rinkline discgolf course-rest` | manager | `--id` | Rest a course for the season. |
+| `rinkline discgolf courses` | manager | `--tee-kind`, `--status`, `--limit` | Courses with tee kinds (manager). |
+| `rinkline discgolf disc-add` | operator | `--code`, `--owner-name`, `--disc-kind`, `--speed`, `--glide`, `--turn`, `--fade`, `--weight-grams` | Register a disc by flight numbers. |
+| `rinkline discgolf disc-found` | operator | `--id` | Return a lost disc to the bag. |
+| `rinkline discgolf disc-lost` | operator | `--id` | Mark a disc lost. |
+| `rinkline discgolf disc-retire` | operator | `--id` | Retire a disc for good. |
+| `rinkline discgolf discs` | manager | `--disc-kind`, `--stability`, `--status`, `--limit` | Discs with owner names (manager). |
+| `rinkline discgolf hole-add` | operator | `--course-id`, `--hole-number`, `--distance-m` | Stand a hole at a stated distance. |
+| `rinkline discgolf hole-return` | operator | `--id` | Return a hole to service. |
+| `rinkline discgolf hole-sideline` | operator | `--id` | Sideline a hole. |
+| `rinkline discgolf holes` | manager | `--status`, `--course-id`, `--limit` | Holes with distances and pars (manager). |
+| `rinkline discgolf player-rounds` | manager | `--player-name` | Player rounds and best card (manager). |
+| `rinkline discgolf position` | manager | `--id` | Course holes, par, and fees (manager). |
+| `rinkline discgolf quote` | viewer | `--holes-count`, `--member-kind`, `--distance-m` | Exact round fee and hole par. |
+| `rinkline discgolf round-abandon` | operator | `--id`, `--abandoned-at` | Abandon a round for a ladder refund. |
+| `rinkline discgolf round-complete` | operator | `--id` | Complete a fully scored round. |
+| `rinkline discgolf round-position` | manager | `--id` | Round card with aces and birdies (manager). |
+| `rinkline discgolf round-start` | operator | `--course-id`, `--player-name`, `--member-kind`, `--started-at` | Start a round on a full course. |
+| `rinkline discgolf rounds` | manager | `--member-kind`, `--status`, `--course-id`, `--limit` | Rounds with player names (manager). |
+| `rinkline discgolf score` | operator | `--round-id`, `--hole-id`, `--throws`, `--recorded-at` | Score one hole of a round. |
+| `rinkline discgolf score-void` | operator | `--id` | Void a mistaken hole score. |
+| `rinkline discgolf summary` | manager | `--from`, `--to` | Disc golf summary (manager). |
 | `rinkline dropin add` | manager | `--sheet-id`, `--starts-at`, `--ends-at`, `--capacity`, `--goalie-spots`, `--price-cents` | Add a drop-in session (manager). |
 | `rinkline dropin cancel` | operator | `--id`, `--cancelled-at` | Cancel; refund and promote waitlist. |
 | `rinkline dropin check-in` | operator | `--id`, `--at` | Check a paid player in. |
@@ -1315,6 +1393,31 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline guests list` | operator | `--status`, `--membership-id`, `--limit` | List guest passes (names sensitive). |
 | `rinkline guests redeem` | operator | `--id`, `--at` | Redeem a guest pass. |
 | `rinkline guests void` | manager | `--id` | Void an issued guest pass. |
+| `rinkline hamradio antenna-add` | operator | `--station-id`, `--antenna-kind`, `--band`, `--gain-dbi-tenths`, `--height-m` | Register an antenna cut for its band. |
+| `rinkline hamradio antenna-retire` | operator | `--id` | Retire an antenna. |
+| `rinkline hamradio antenna-return` | operator | `--id` | Return an antenna to service. |
+| `rinkline hamradio antennas` | manager | `--antenna-kind`, `--band`, `--status`, `--station-id`, `--limit` | Antennas with SWR readings (manager). |
+| `rinkline hamradio band-activity` | manager | `--id` | Contacts and points per band (manager). |
+| `rinkline hamradio catalogue` | viewer | — | Bands, modes, and licence classes. |
+| `rinkline hamradio contact` | operator | `--station-id`, `--worked-callsign`, `--mode`, `--frequency-khz`, `--power-watts`, `--rst-sent`, `--rst-received`, `--logged-at` | Log a contact at a stated frequency. |
+| `rinkline hamradio contact-void` | operator | `--id` | Void a mistaken contact. |
+| `rinkline hamradio contacts` | manager | `--band`, `--mode`, `--status`, `--station-id`, `--limit` | Contact log with callsigns (manager). |
+| `rinkline hamradio contest-enter` | operator | `--station-id`, `--contest-code`, `--starts-at`, `--ends-at` | Enter a contest window. |
+| `rinkline hamradio contest-settle` | operator | `--id` | Settle points inside the window. |
+| `rinkline hamradio contest-withdraw` | operator | `--id`, `--withdrawn-at` | Withdraw an entry for a ladder refund. |
+| `rinkline hamradio entries` | manager | `--status`, `--station-id`, `--limit` | Contest entries and fees (manager). |
+| `rinkline hamradio position` | manager | `--id` | Station contacts and points (manager). |
+| `rinkline hamradio qsl-confirm` | operator | `--id` | Confirm a contact by QSL. |
+| `rinkline hamradio qsl-send` | operator | `--id` | Send a QSL card for a contact. |
+| `rinkline hamradio quote` | viewer | `--licence-class`, `--frequency-khz`, `--mode` | Power ceiling, band, dipole length, and points. |
+| `rinkline hamradio station-add` | manager | `--callsign`, `--operator-name`, `--licence-class`, `--grid-square` | Register a station by licence class. |
+| `rinkline hamradio station-reinstate` | manager | `--id` | Reinstate a suspended station. |
+| `rinkline hamradio station-retire` | manager | `--id` | Retire a station callsign. |
+| `rinkline hamradio station-suspend` | manager | `--id` | Suspend a station. |
+| `rinkline hamradio stations` | manager | `--licence-class`, `--status`, `--limit` | Stations with operator names (manager). |
+| `rinkline hamradio summary` | manager | `--from`, `--to` | Ham radio summary (manager). |
+| `rinkline hamradio swr` | operator | `--id`, `--forward-watts`, `--reflected-watts` | Measure an antenna standing wave ratio. |
+| `rinkline hamradio worked` | manager | `--station-id`, `--worked-callsign` | Contacts with one callsign (manager). |
 | `rinkline hearing appointments` | manager | `--kind`, `--status`, `--booth-id`, `--limit` | Appointment register (manager). |
 | `rinkline hearing audiometer-add` | manager | `--code`, `--model`, `--calibrated-at` | Add an audiometer (manager). |
 | `rinkline hearing audiometers` | manager | `--status`, `--limit` | Audiometer register (manager). |
@@ -2462,6 +2565,28 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline rooms occupancy` | viewer | `--at` | Rooms in use at an instant. |
 | `rinkline rooms status` | manager | `--id`, `--status`, `--at` | Take a room out of service (manager). |
 | `rinkline rooms summary` | manager | `--from`, `--to` | Allocation totals (manager). |
+| `rinkline rowing boat-add` | manager | `--code`, `--name`, `--boat-class`, `--weight-grams`, `--span-mm` | Register a boat by class. |
+| `rinkline rowing boat-retire` | manager | `--id` | Retire a boat for good. |
+| `rinkline rowing boat-return` | manager | `--id` | Return a boat to service. |
+| `rinkline rowing boat-sideline` | manager | `--id` | Sideline a boat for repair. |
+| `rinkline rowing boats` | manager | `--boat-class`, `--status`, `--limit` | Boats with hull weights (manager). |
+| `rinkline rowing cancel` | operator | `--id`, `--cancelled-at` | Cancel an outing for a ladder refund. |
+| `rinkline rowing catalogue` | viewer | — | Boat classes, coxed classes, and member kinds. |
+| `rinkline rowing complete` | operator | `--id` | Complete a launched outing. |
+| `rinkline rowing crew` | manager | `--role`, `--status`, `--outing-id`, `--limit` | Crew sheets with rower names (manager). |
+| `rinkline rowing erg` | operator | `--rower-name`, `--distance-m`, `--seconds`, `--tested-at` | Record an erg piece and its split. |
+| `rinkline rowing erg-void` | operator | `--id` | Void a mistaken erg piece. |
+| `rinkline rowing fastest-ergs` | manager | `--distance-m` | Erg pieces quickest first (manager). |
+| `rinkline rowing launch` | operator | `--id` | Launch a fully crewed boat. |
+| `rinkline rowing outing-plan` | operator | `--boat-id`, `--starts-at`, `--ends-at`, `--crew-kind`, `--member-kind`, `--flow-cm-s`, `--wind-kmh` | Plan an outing on open water. |
+| `rinkline rowing outing-position` | manager | `--id` | Crew sheet and mean weight (manager). |
+| `rinkline rowing outings` | manager | `--crew-kind`, `--status`, `--boat-id`, `--limit` | Outings with river readings (manager). |
+| `rinkline rowing personal-best` | manager | `--rower-name`, `--distance-m` | Rower quickest erg piece (manager). |
+| `rinkline rowing position` | manager | `--id` | Boat outings and fees (manager). |
+| `rinkline rowing quote` | viewer | `--boat-class`, `--member-kind`, `--minutes` | Exact outing fee, seats, and handicap. |
+| `rinkline rowing seat-assign` | operator | `--outing-id`, `--seat-number`, `--rower-name`, `--role`, `--weight-grams` | Fill one crew seat. |
+| `rinkline rowing seat-withdraw` | operator | `--id` | Withdraw a crew member. |
+| `rinkline rowing summary` | manager | `--from`, `--to` | Rowing summary (manager). |
 | `rinkline safeguarding act` | manager | `--case-id`, `--acted-at`, `--action` | Record a case action (manager). |
 | `rinkline safeguarding bar` | admin | `--person-ref`, `--barred-at`, `--reason` | Bar a person (admin). |
 | `rinkline safeguarding bars` | admin | `--status`, `--limit` | Bar register (admin). |
