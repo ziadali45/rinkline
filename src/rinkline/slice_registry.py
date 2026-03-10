@@ -299,4 +299,10 @@ SLICE_NAMES = (
     "geocaching_club",
     "triathlon_club",
     "ice_fishing",
+    # New clubs: rowing, badminton, ham radio, birdwatching, disc golf.
+    "rowing_club",
+    "badminton_club",
+    "ham_radio_club",
+    "birdwatching_club",
+    "disc_golf",
 )

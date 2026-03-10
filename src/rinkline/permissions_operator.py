@@ -294,4 +294,20 @@ OPERATOR_GROUPS: dict[str, str] = {
         "assign checkin derby-add derby-cancel derby-close derby-open enter "
         "hole-close hole-drill reject verify weigh withdraw"
     ),
+    "rowing": "cancel complete erg erg-void launch outing-plan seat-assign seat-withdraw",
+    "badminton": (
+        "book cancel checkin game game-void match-start noshow racket-add "
+        "racket-return racket-sideline restring shuttles walkover"
+    ),
+    "hamradio": (
+        "antenna-add antenna-retire antenna-return contact contact-void "
+        "contest-enter contest-settle contest-withdraw qsl-confirm qsl-send swr"
+    ),
+    "birdwatching": (
+        "book cancel checkin noshow reject sighting verify walk-cancel walk-complete walk-plan"
+    ),
+    "discgolf": (
+        "disc-add disc-found disc-lost disc-retire hole-add hole-return "
+        "hole-sideline round-abandon round-complete round-start score score-void"
+    ),
 }

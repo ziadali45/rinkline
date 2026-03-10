@@ -305,4 +305,24 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     "geocaching": "bugs finder hides logs position summary",
     "triathlon": "entries entry-position position races results summary",
     "icefishing": "board catches derbies entries hole-map position summary",
+    "rowing": (
+        "boat-add boat-retire boat-return boat-sideline boats crew fastest-ergs "
+        "outing-position outings personal-best position summary"
+    ),
+    "badminton": (
+        "bookings court-add court-retire court-return court-sideline courts "
+        "match-position matches player-matches position rackets summary"
+    ),
+    "hamradio": (
+        "antennas band-activity contacts entries position station-add station-reinstate "
+        "station-retire station-suspend stations summary worked"
+    ),
+    "birdwatching": (
+        "bookings life-list position sightings site-add site-close site-reopen "
+        "site-rest sites species summary walk-position walks"
+    ),
+    "discgolf": (
+        "course-add course-close course-reopen course-rest courses discs holes "
+        "player-rounds position round-position rounds summary"
+    ),
 }
