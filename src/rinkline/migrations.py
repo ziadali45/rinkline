@@ -45,6 +45,7 @@ from rinkline.migrations_matchday import MATCHDAY_ROWS
 from rinkline.migrations_matchday_late import MATCHDAY_LATE_ROWS
 from rinkline.migrations_matchday_next import MATCHDAY_NEXT_ROWS
 from rinkline.migrations_more import MORE_ROWS
+from rinkline.migrations_new_clubs import NEW_CLUB_ROWS
 from rinkline.migrations_next import NEXT_ROWS
 from rinkline.migrations_operations import OPERATIONS_ROWS
 from rinkline.migrations_ops_next import OPS_NEXT_ROWS
@@ -144,6 +145,7 @@ _ROWS = (
     + STUDIO_FIELD_ROWS
     + FIELD_CLUB_ROWS
     + WINTER_CLUB_ROWS
+    + NEW_CLUB_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
