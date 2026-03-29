@@ -8,6 +8,15 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-27
+
+### Added
+
+- Community slices through migration 289, SQL pushdown for
+  payroll and rentals, hardened fail-closed bootstrap, and
+  per-slice test files throughout.
+
+
 ## 0.3.0 - 2026-12-27
 
 ### Added
