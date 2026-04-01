@@ -259,9 +259,9 @@ def test_version_matches_pyproject() -> None:
 
     with (ROOT / "pyproject.toml").open("rb") as handle:
         declared = tomllib.load(handle)["project"]["version"]
-    assert __version__ == declared == "0.3.0"
+    assert __version__ == declared
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    section = changelog.split("## 0.3.0", 1)[1].split("## 0.2.0", 1)[0]
+    section = changelog.split(f"## {declared}", 1)[1].split("\n## ", 1)[0]
     assert section.count("### Added") == 1
 
 
