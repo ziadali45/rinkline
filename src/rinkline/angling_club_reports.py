@@ -86,16 +86,25 @@ def match_standings(store: Store, match_id: int) -> list[Record]:
         where={"match_id": match_id, "status": ("checked_in", "entered")},
         order="peg_number",
     )
+    members = store.get_many("angling_members", [int(entry["member_id"]) for entry in entries])
+    catches_by_entry: dict[int, list[Record]] = {}
+    if entries:
+        for catch in store.list(
+            "angling_catches",
+            where={
+                "entry_id": tuple(int(entry["id"]) for entry in entries),
+                "status": "recorded",
+            },
+        ):
+            catches_by_entry.setdefault(int(catch["entry_id"]), []).append(catch)
     table: list[Record] = []
     for entry in entries:
-        catches = store.list(
-            "angling_catches", where={"entry_id": int(entry["id"]), "status": "recorded"}
-        )
+        catches = catches_by_entry.get(int(entry["id"]), [])
         table.append(
             {
                 "entry_id": entry["id"],
                 "member_id": entry["member_id"],
-                "member_name": store.get("angling_members", int(entry["member_id"]))["name"],
+                "member_name": members[int(entry["member_id"])]["name"],
                 "peg_number": entry["peg_number"],
                 "fish": len(catches),
                 "weight_grams": sum(int(row["weight_grams"]) for row in catches),
