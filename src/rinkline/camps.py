@@ -39,8 +39,8 @@ from rinkline.camps_domain import age_years as age_years
 from rinkline.camps_domain import sibling_price_cents as sibling_price_cents
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.refunds import notice_refund_cents
 from rinkline.store import Record, Store
+from rinkline.units import notice_refund_cents
 
 add_camp = commands.creator(
     "camp_weeks",
