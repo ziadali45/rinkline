@@ -861,6 +861,29 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline creche room-add` | manager | `--label`, `--capacity`, `--min-age-months`, `--max-age-months`, `--hourly-cents` | Add an age-banded room (manager). |
 | `rinkline creche rooms` | manager | `--status`, `--limit` | Creche room register (manager). |
 | `rinkline creche summary` | manager | `--from`, `--to` | Creche summary over a window (manager). |
+| `rinkline croquet bisque` | operator | `--match-id`, `--player-id`, `--taken-at` | Spend a bisque for an extra turn. |
+| `rinkline croquet catalogue` | viewer | — | Lawn surfaces and stroke kinds. |
+| `rinkline croquet lawn-add` | operator | `--code`, `--name`, `--surface` | Register a six-hoop lawn. |
+| `rinkline croquet lawn-retire` | operator | `--id` | Retire a lawn for good. |
+| `rinkline croquet lawn-return` | operator | `--id` | Return a lawn to service. |
+| `rinkline croquet lawn-sideline` | operator | `--id` | Sideline a lawn. |
+| `rinkline croquet lawns` | manager | `--surface`, `--status`, `--limit` | Lawns with surfaces (manager). |
+| `rinkline croquet match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline croquet match-finish` | operator | `--id`, `--golden-hoop-winner-id` | Finish on hoops or a golden hoop. |
+| `rinkline croquet match-schedule` | operator | `--lawn-id`, `--player-one-id`, `--player-two-id`, `--member-kind`, `--starts-at` | Schedule a match on a lawn. |
+| `rinkline croquet match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline croquet matches` | manager | `--status`, `--lawn-id`, `--limit` | Matches with hoops and bisques (manager). |
+| `rinkline croquet player-add` | operator | `--code`, `--name`, `--email`, `--handicap` | Register a player by handicap. |
+| `rinkline croquet player-position` | manager | `--id` | Player wins, hoops, bisques (manager). |
+| `rinkline croquet player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline croquet player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline croquet player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline croquet players` | manager | `--status`, `--limit` | Players with handicaps and emails (manager). |
+| `rinkline croquet position` | manager | `--id` | Lawn matches, hoops, and wear (manager). |
+| `rinkline croquet quote` | viewer | `--surface`, `--member-kind`, `--handicap-one`, `--handicap-two` | Exact match fee and bisques. |
+| `rinkline croquet summary` | manager | `--from`, `--to` | Croquet summary (manager). |
+| `rinkline croquet turn` | operator | `--match-id`, `--player-id`, `--stroke-kind`, `--succeeded`, `--played-at` | Record one stroke in sequence. |
+| `rinkline croquet turns` | manager | `--stroke-kind`, `--status`, `--match-id`, `--limit` | Strokes with hoop labels (manager). |
 | `rinkline cryo book` | manager | `--chamber-id`, `--client-name`, `--client-email`, `--starts-at`, `--duration-seconds`, `--temp-c`, `--booked-at` | Book a cold session (manager). |
 | `rinkline cryo catalogue` | viewer | — | Screening, pressure, and oxygen floors. |
 | `rinkline cryo chamber-add` | manager | `--label`, `--min-temp-c`, `--capacity`, `--minute-cents` | Add a cryo chamber (manager). |
@@ -2681,6 +2704,28 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline scouting report` | manager | `--player-id`, `--scout-name`, `--reported-at`, `--skating-bps`, `--puck-skill-bps`, `--hockey-sense-bps`, `--compete-bps`, `--recommendation` | File a graded report (manager). |
 | `rinkline scouting summary` | manager | `--from`, `--to` | Scouting summary (manager). |
 | `rinkline scouting viewing` | manager | `--player-id`, `--scout-name`, `--viewed-at`, `--game-label`, `--reference-year` | Log a viewing (manager). |
+| `rinkline scrabble catalogue` | viewer | — | Divisions and board kinds. |
+| `rinkline scrabble challenge` | operator | `--play-id`, `--challenger-id`, `--upheld`, `--decided-at` | Rule on a challenged play. |
+| `rinkline scrabble game-cancel` | operator | `--id`, `--cancelled-at` | Cancel a game for a ladder refund. |
+| `rinkline scrabble game-finish` | operator | `--id`, `--rack-one`, `--rack-two`, `--overtime-one-seconds`, `--overtime-two-seconds` | Finish with racks and overtime. |
+| `rinkline scrabble game-schedule` | operator | `--player-one-id`, `--player-two-id`, `--division`, `--member-kind`, `--starts-at` | Schedule a game between two players. |
+| `rinkline scrabble game-start` | operator | `--id` | Start a scheduled game. |
+| `rinkline scrabble games` | manager | `--division`, `--status`, `--limit` | Games with scores (manager). |
+| `rinkline scrabble play` | operator | `--game-id`, `--player-id`, `--word`, `--blank-letters`, `--letter-premiums`, `--word-multiplier`, `--tiles-used`, `--played-at` | Record one play with its premiums. |
+| `rinkline scrabble player-add` | operator | `--code`, `--name`, `--email`, `--rating` | Register a player by rating. |
+| `rinkline scrabble player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline scrabble player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline scrabble player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline scrabble players` | manager | `--division`, `--status`, `--limit` | Players with ratings and emails (manager). |
+| `rinkline scrabble plays` | manager | `--status`, `--game-id`, `--limit` | Plays with words and scores (manager). |
+| `rinkline scrabble position` | manager | `--id` | Player wins, bingos, best play (manager). |
+| `rinkline scrabble quote` | viewer | `--division`, `--member-kind`, `--word`, `--tiles-used` | Exact game fee and plain word score. |
+| `rinkline scrabble set-add` | operator | `--code`, `--board-kind` | Register a full tile set. |
+| `rinkline scrabble set-retire` | operator | `--id` | Retire a tile set for good. |
+| `rinkline scrabble set-return` | operator | `--id` | Return a tile set to service. |
+| `rinkline scrabble set-sideline` | operator | `--id` | Sideline a tile set. |
+| `rinkline scrabble sets` | manager | `--board-kind`, `--status`, `--limit` | Tile sets with board kinds (manager). |
+| `rinkline scrabble summary` | manager | `--from`, `--to` | Scrabble summary (manager). |
 | `rinkline sculptures block-add` | manager | `--code`, `--kind`, `--weight-kg` | Buy a block (manager). |
 | `rinkline sculptures blocks` | manager | `--kind`, `--status`, `--limit` | Sculpture blocks (manager). |
 | `rinkline sculptures catalogue` | viewer | — | Block kinds, prices, melt ceiling. |
@@ -3046,6 +3091,32 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline system audit-prune` | admin | `--before`, `--at` | Prune audit rows past retention (admin). |
 | `rinkline system health` | viewer | — | Database and schema health. |
 | `rinkline system metrics` | manager | — | Prometheus metrics text. |
+| `rinkline tabletennis bat-add` | operator | `--code`, `--owner-name`, `--rubber-kind`, `--forehand-colour`, `--backhand-colour`, `--covering-tenths-mm`, `--blade-plies` | Register a bat by its covering. |
+| `rinkline tabletennis bat-found` | operator | `--id` | Return a bat to the bag. |
+| `rinkline tabletennis bat-lost` | operator | `--id` | Mark a bat lost. |
+| `rinkline tabletennis bat-retire` | operator | `--id` | Retire a bat for good. |
+| `rinkline tabletennis bats` | manager | `--rubber-kind`, `--status`, `--limit` | Bats with owner names (manager). |
+| `rinkline tabletennis catalogue` | viewer | — | Grip styles and rubber kinds. |
+| `rinkline tabletennis game` | operator | `--match-id`, `--points-one`, `--points-two`, `--minutes-played`, `--played-at` | Record one finished game. |
+| `rinkline tabletennis games` | manager | `--status`, `--match-id`, `--limit` | Games with point scores (manager). |
+| `rinkline tabletennis match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline tabletennis match-schedule` | operator | `--table-id`, `--player-one-id`, `--player-two-id`, `--member-kind`, `--best-of`, `--starts-at` | Schedule a match on a table. |
+| `rinkline tabletennis match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline tabletennis matches` | manager | `--status`, `--table-id`, `--limit` | Matches with game scores (manager). |
+| `rinkline tabletennis player-add` | operator | `--code`, `--name`, `--email`, `--rating`, `--style` | Register a player by style. |
+| `rinkline tabletennis player-position` | manager | `--id` | Player wins and points (manager). |
+| `rinkline tabletennis player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline tabletennis player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline tabletennis player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline tabletennis players` | manager | `--style`, `--status`, `--limit` | Players with ratings and emails (manager). |
+| `rinkline tabletennis position` | manager | `--id` | Table matches, games, fees (manager). |
+| `rinkline tabletennis quote` | viewer | `--best-of`, `--member-kind`, `--points-one`, `--points-two` | Exact fee, games needed, next server. |
+| `rinkline tabletennis summary` | manager | `--from`, `--to` | Table tennis summary (manager). |
+| `rinkline tabletennis table-add` | operator | `--code`, `--name`, `--top-thickness-mm` | Register a competition table. |
+| `rinkline tabletennis table-retire` | operator | `--id` | Retire a table for good. |
+| `rinkline tabletennis table-return` | operator | `--id` | Return a table to service. |
+| `rinkline tabletennis table-sideline` | operator | `--id` | Sideline a table. |
+| `rinkline tabletennis tables` | manager | `--status`, `--limit` | Tables with top thickness (manager). |
 | `rinkline teams add` | manager | `--league-id`, `--name`, `--captain-name`, `--roster-size` | Register a team in a league. |
 | `rinkline teams list` | viewer | `--league-id`, `--limit` | List teams. |
 | `rinkline teams roster` | operator | `--team-id` | Roster health and goalie cover. |
