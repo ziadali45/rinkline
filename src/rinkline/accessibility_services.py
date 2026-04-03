@@ -20,7 +20,7 @@ from rinkline.accessibility_reports import overdue_defects as overdue_defects
 from rinkline.accessibility_reports import weekly_due as weekly_due
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ValidationError
-from rinkline.store import Record, Store, count, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, ref, spec, specs_of, stamp, status, text
 
 FEATURES = (
     "step_free_entry",
@@ -139,7 +139,7 @@ ADJUSTMENT_SPEC = spec(
     validate=_validate_adjustment,
 )
 
-SPECS = {s.table: s for s in (AUDIT_SPEC, RESULT_SPEC, DEFECT_SPEC, CHECK_SPEC, ADJUSTMENT_SPEC)}
+SPECS = specs_of(AUDIT_SPEC, RESULT_SPEC, DEFECT_SPEC, CHECK_SPEC, ADJUSTMENT_SPEC)
 
 
 # -- service layer ---------------------------------------------------
