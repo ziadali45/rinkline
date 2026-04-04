@@ -25,8 +25,8 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.refunds import notice_refund_cents
-from rinkline.store import Record, Spec, Store, count, email, money, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, email, money, specs_of, stamp, status, text
+from rinkline.units import notice_refund_cents
 
 CATERING_CENTS_PER_GUEST = {"snack": 800, "hot": 1_400, "deluxe": 2_200}
 MIN_CATERING_GUESTS = 10
@@ -85,7 +85,7 @@ CATERING_SPEC = Spec(
     validate=_validate_catering,
 )
 
-SPECS = {CATERING_SPEC.table: CATERING_SPEC}
+SPECS = specs_of(CATERING_SPEC)
 
 list_catering = commands.lister("catering_orders", order="event_at", filters=("package", "status"))
 show_catering = commands.shower("catering_orders")
