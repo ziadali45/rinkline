@@ -127,6 +127,10 @@ def night_standings(store: Store, night_id: int) -> list[Record]:
     """
     store.get("chess_nights", night_id)
     games = store.list("chess_games", where={"night_id": night_id, "status": "recorded"})
+    players = store.get_many(
+        "chess_players",
+        [int(game[side]) for game in games for side in ("white_id", "black_id")],
+    )
     table: dict[int, Record] = {}
     for game in games:
         for player_id, score_bp, opponent_id in (
@@ -141,7 +145,7 @@ def night_standings(store: Store, night_id: int) -> list[Record]:
                 player_id,
                 {
                     "player_id": player_id,
-                    "name": store.get("chess_players", player_id)["name"],
+                    "name": players[player_id]["name"],
                     "points_bp": 0,
                     "wins": 0,
                     "draws": 0,
@@ -154,7 +158,7 @@ def night_standings(store: Store, night_id: int) -> list[Record]:
             entry["draws"] = int(entry["draws"]) + (1 if score_bp == 5_000 else 0)
             entry["games"] = int(entry["games"]) + 1
             entry["opponent_rating_total"] = int(entry["opponent_rating_total"]) + int(
-                store.get("chess_players", opponent_id)["rating"]
+                players[opponent_id]["rating"]
             )
     rows = list(table.values())
     for row in rows:
