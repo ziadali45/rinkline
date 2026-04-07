@@ -147,11 +147,19 @@ def performance_position(store: Store, performance_id: int) -> Record:
         where={"performance_id": performance_id, "status": "recorded"},
         order="position",
     )
-    durations = [
-        int(store.get("choir_pieces", int(item["piece_id"]))["duration_seconds"]) for item in items
-    ]
+    pieces = store.get_many("choir_pieces", [int(item["piece_id"]) for item in items])
+    durations = [int(pieces[int(item["piece_id"])]["duration_seconds"]) for item in items]
     if not durations:
         raise ValidationError("performance has no programme pieces yet")
+    copies_by_piece = store.group_counts(
+        "choir_copy_issues",
+        "piece_id",
+        where={
+            "piece_id": tuple(sorted(pieces)),
+            "status": "recorded",
+            "returned": 0,
+        },
+    )
     interval = bool(performance["interval"])
     return {
         "performance_id": performance_id,
@@ -164,13 +172,9 @@ def performance_position(store: Store, performance_id: int) -> Record:
         "ticket_cents": ticket_fee_cents(
             int(performance["base_ticket_cents"]), len(durations), interval
         ),
-        "copies_issued": sum(
-            store.count(
-                "choir_copy_issues",
-                {"piece_id": int(item["piece_id"]), "status": "recorded", "returned": 0},
-            )
-            for item in items
-        ),
+        # Per programme item, so a piece programmed twice counts
+        # its issued copies twice, exactly as the per-item count did.
+        "copies_issued": sum(copies_by_piece.get(str(int(item["piece_id"])), 0) for item in items),
     }
 
 
