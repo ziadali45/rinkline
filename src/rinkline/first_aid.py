@@ -29,7 +29,7 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, ref, specs_of, stamp, status, text
 
 UNITS = ("each", "box", "pack", "bottle", "pair")
 TREATMENTS = (
@@ -129,7 +129,7 @@ LOG_SPEC = Spec(
     before_create=_validate_log,
 )
 
-SPECS = {spec.table: spec for spec in (SUPPLY_SPEC, LOG_SPEC)}
+SPECS = specs_of(SUPPLY_SPEC, LOG_SPEC)
 
 add_supply = commands.creator(
     "first_aid_supplies", ("name", "unit", "stock", "reorder_level", "expires_at")
