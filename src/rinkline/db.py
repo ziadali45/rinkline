@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 import sqlite3
 from pathlib import Path
 
 from rinkline.dates import now_text
 from rinkline.errors import MigrationError
 from rinkline.migrations import MIGRATIONS, Migration
+from rinkline.store_spec import IDENTIFIER_RE
 
 __all__ = [
     "MIGRATIONS",
@@ -31,13 +31,13 @@ __all__ = [
 
 # SQL identifiers cannot be bound parameters, so they are never taken
 # from input: every table/column name the store interpolates must
-# match this shape and is then double-quoted. Anything else refuses.
-_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+# match IDENTIFIER_RE (declared once in store_spec) and is then
+# double-quoted. Anything else refuses.
 
 
 def quote_identifier(name: str) -> str:
     """Double-quote a whitelisted SQL identifier, refusing the rest."""
-    if not _IDENTIFIER.fullmatch(name):
+    if not IDENTIFIER_RE.fullmatch(name):
         raise MigrationError(f"unsafe SQL identifier {name!r}")
     return f'"{name}"'
 
