@@ -24,7 +24,19 @@ import math
 from rinkline import commands
 from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, clash_in, count, money, ref, stamp, status, text
+from rinkline.store import (
+    Record,
+    Spec,
+    Store,
+    clash_in,
+    count,
+    money,
+    ref,
+    stamp,
+    status,
+    text,
+)
+from rinkline.store_spec import specs_of
 
 MIN_LEVEL = 1
 MAX_LEVEL = 8
@@ -176,7 +188,7 @@ ENROLMENT_SPEC = Spec(
 )
 
 
-SPECS = {spec.table: spec for spec in (COACH_SPEC, LESSON_SPEC, ENROLMENT_SPEC)}
+SPECS = specs_of(COACH_SPEC, LESSON_SPEC, ENROLMENT_SPEC)
 
 add_coach = commands.creator(
     "coaches", ("name", "certified_level", "hourly_rate_cents", "max_students")
