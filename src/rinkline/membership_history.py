@@ -27,7 +27,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.memberships import PLANS, membership_state
-from rinkline.store import Field, Record, Spec, Store, flag, money, stamp, status, text
+from rinkline.store import Field, Record, Spec, Store, flag, money, specs_of, stamp, status, text
 
 ENTRY_TYPES = ("skate", "lesson", "league", "guest")
 GUEST_PASS_VALID_DAYS = 30
@@ -127,7 +127,7 @@ GUEST_PASS_SPEC = Spec(
     before_create=_validate_guest_pass,
 )
 
-SPECS = {spec.table: spec for spec in (RENEWAL_SPEC, VISIT_SPEC, GUEST_PASS_SPEC)}
+SPECS = specs_of(RENEWAL_SPEC, VISIT_SPEC, GUEST_PASS_SPEC)
 
 list_renewals = commands.lister(
     "membership_renewals", order="renewed_at", int_filters=("membership_id",)
