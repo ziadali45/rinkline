@@ -30,10 +30,10 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.refunds import notice_refund_cents
 from rinkline.sheets import open_sheet_window, sheet_area_m2
 from rinkline.store import Record, Store, clash_in
-from rinkline.store_spec import Spec, count, email, money, ref, stamp, status, text
+from rinkline.store_spec import Spec, count, email, money, ref, specs_of, stamp, status, text
+from rinkline.units import notice_refund_cents
 
 M2_PER_SKATER = 8.0
 MIN_SESSION_MINUTES = 30.0
@@ -128,7 +128,7 @@ GROUP_SPEC = Spec(
     before_create=_validate_group,
 )
 
-SPECS = {GROUP_SPEC.table: GROUP_SPEC}
+SPECS = specs_of(GROUP_SPEC)
 
 list_groups = commands.lister(
     "group_bookings", order="starts_at", filters=("status",), int_filters=("sheet_id",)
@@ -223,17 +223,30 @@ def complete_group(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def group_summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Group totals over an explicit start window (manager)."""
-    rows = commands.window_rows(ctx.store, "group_bookings", "starts_at", args)
-    live = [row for row in rows if row["status"] != "cancelled"]
+    """Group totals over an explicit start window (manager).
+
+    Every figure is a bound-parameter SQL aggregate over the
+    half-open window; live rows are the non-cancelled statuses
+    named in the ``IN`` set, so no booking row leaves the
+    database to be summed in Python.
+    """
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    live = ("booked", "confirmed", "completed")
+    booked_total = window.total("group_bookings", "price_cents", "starts_at", status=live)
+    collected = window.total("group_bookings", "paid_cents", "starts_at", status=live)
     return {
-        "bookings": len(rows),
-        "by_status": commands.by_status(rows),
-        "skaters_booked": sum(int(row["skaters"]) for row in live),
-        "skaters_checked_in": sum(int(row["checked_in"]) for row in live),
-        "booked_total_cents": commands.total_cents(live, "price_cents"),
-        "collected_cents": commands.total_cents(live, "paid_cents"),
-        "outstanding_cents": sum(int(row["price_cents"]) - int(row["paid_cents"]) for row in live),
+        "bookings": window.count("group_bookings", "starts_at"),
+        "by_status": ctx.store.group_counts(
+            "group_bookings", "status", window=("starts_at", start, end)
+        ),
+        "skaters_booked": window.total("group_bookings", "skaters", "starts_at", status=live),
+        "skaters_checked_in": window.total(
+            "group_bookings", "checked_in", "starts_at", status=live
+        ),
+        "booked_total_cents": booked_total,
+        "collected_cents": collected,
+        "outstanding_cents": booked_total - collected,
     }
 
 
