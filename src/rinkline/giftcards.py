@@ -43,7 +43,7 @@ from rinkline.giftcards_ledger import (
     transfer,
     validate_code,
 )
-from rinkline.store import Record, Spec, Store, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, money, ref, specs_of, stamp, status, text
 
 __all__ = [
     "COMMANDS",
@@ -179,7 +179,7 @@ TRANSFER_SPEC = Spec(
     before_create=_validate_transfer,
 )
 
-SPECS = {spec.table: spec for spec in (CARD_SPEC, REDEMPTION_SPEC, TOPUP_SPEC, TRANSFER_SPEC)}
+SPECS = specs_of(CARD_SPEC, REDEMPTION_SPEC, TOPUP_SPEC, TRANSFER_SPEC)
 
 list_cards = commands.lister("gift_cards", order="expires_at", filters=("status",))
 void_card = commands.transitioner("gift_cards", "void")
