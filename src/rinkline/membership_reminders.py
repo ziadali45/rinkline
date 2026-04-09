@@ -29,7 +29,7 @@ from typing import Any
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, ref, specs_of, stamp, status, text
 
 # plan -> (days, price_cents)
 PLANS: dict[str, tuple[int, int]] = {
@@ -139,7 +139,7 @@ REMINDER_SPEC = Spec(
     before_create=_validate_reminder,
 )
 
-SPECS = {REMINDER_SPEC.table: REMINDER_SPEC}
+SPECS = specs_of(REMINDER_SPEC)
 
 list_reminders = commands.lister(
     "renewal_reminders",
