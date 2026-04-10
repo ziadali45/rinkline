@@ -325,4 +325,7 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
         "course-add course-close course-reopen course-rest courses discs holes "
         "player-rounds position round-position rounds summary"
     ),
+    "scrabble": "games players plays position sets summary",
+    "croquet": "lawns matches player-position players position summary turns",
+    "tabletennis": "bats games matches player-position players position summary tables",
 }

@@ -255,4 +255,7 @@ VIEWER_GROUPS: dict[str, str] = {
     "hamradio": "catalogue quote",
     "birdwatching": "catalogue quote",
     "discgolf": "catalogue quote",
+    "scrabble": "catalogue quote",
+    "croquet": "catalogue quote",
+    "tabletennis": "catalogue quote",
 }

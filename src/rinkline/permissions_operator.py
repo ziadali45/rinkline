@@ -310,4 +310,19 @@ OPERATOR_GROUPS: dict[str, str] = {
         "disc-add disc-found disc-lost disc-retire hole-add hole-return "
         "hole-sideline round-abandon round-complete round-start score score-void"
     ),
+    "scrabble": (
+        "challenge game-cancel game-finish game-schedule game-start play "
+        "player-add player-reinstate player-retire player-suspend set-add "
+        "set-retire set-return set-sideline"
+    ),
+    "croquet": (
+        "bisque lawn-add lawn-retire lawn-return lawn-sideline match-cancel "
+        "match-finish match-schedule match-start player-add player-reinstate "
+        "player-retire player-suspend turn"
+    ),
+    "tabletennis": (
+        "bat-add bat-found bat-lost bat-retire game match-cancel match-schedule "
+        "match-start player-add player-reinstate player-retire player-suspend "
+        "table-add table-retire table-return table-sideline"
+    ),
 }

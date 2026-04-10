@@ -299,6 +299,10 @@ SLICE_NAMES = (
     "geocaching_club",
     "triathlon_club",
     "ice_fishing",
+    # Word, lawn, and pong: scrabble, croquet, table tennis.
+    "scrabble_club",
+    "croquet_club",
+    "table_tennis",
     # New clubs: rowing, badminton, ham radio, birdwatching, disc golf.
     "rowing_club",
     "badminton_club",
