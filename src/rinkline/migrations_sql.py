@@ -19,7 +19,8 @@ from __future__ import annotations
 
 import re
 
-_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+from rinkline.store_spec import IDENTIFIER_RE
+
 # A plain declaration, optionally wrapping a REFERENCES clause onto
 # its own indented line exactly as the shipped SQL spelled it.
 _COLUMN = re.compile(
@@ -29,7 +30,7 @@ _COLUMN = re.compile(
 
 
 def _check(name: str, what: str) -> str:
-    if not _IDENTIFIER.fullmatch(name):
+    if not IDENTIFIER_RE.fullmatch(name):
         raise ValueError(f"{what} name {name!r} is not a safe SQL identifier")
     return name
 
