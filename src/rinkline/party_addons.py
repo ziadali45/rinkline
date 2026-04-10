@@ -30,7 +30,7 @@ from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.parties_payments import paid_cents
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
 
 # kind -> (unit_price_cents, lead_days, max_quantity or None for guests)
 ADDONS: dict[str, tuple[int, int, int | None]] = {
@@ -89,7 +89,7 @@ ADDON_SPEC = Spec(
     before_create=_validate_addon,
 )
 
-SPECS = {ADDON_SPEC.table: ADDON_SPEC}
+SPECS = specs_of(ADDON_SPEC)
 
 list_addons = commands.lister(
     "party_addons",
