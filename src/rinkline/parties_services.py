@@ -17,7 +17,6 @@ from rinkline.errors import ConflictError, ValidationError
 from rinkline.parties_followup import FOLLOWUP_SPECS
 from rinkline.parties_hosts import HOST_SPECS
 from rinkline.parties_payments import PAYMENT_SPEC
-from rinkline.refunds import notice_refund_cents
 from rinkline.sessions import capacity_for_area
 from rinkline.sheets import open_sheet_window, sheet_area_m2
 from rinkline.store import (
@@ -34,6 +33,7 @@ from rinkline.store import (
     status,
     text,
 )
+from rinkline.units import notice_refund_cents
 
 PACKAGE_CENTS_PER_GUEST = {"basic": 1_500, "premium": 2_400, "deluxe": 3_600}
 MIN_CHARGED_GUESTS = 10
