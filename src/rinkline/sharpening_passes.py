@@ -28,7 +28,7 @@ from typing import Any
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
 
 # uses -> (per_use_cents, validity_days)
 PASS_BUNDLES: dict[int, tuple[int, int]] = {
@@ -108,7 +108,7 @@ REDEMPTION_SPEC = Spec(
     before_create=_validate_redemption,
 )
 
-SPECS = {spec.table: spec for spec in (PASS_SPEC, REDEMPTION_SPEC)}
+SPECS = specs_of(PASS_SPEC, REDEMPTION_SPEC)
 
 list_passes = commands.lister("sharpening_passes", order="expires_at", filters=("status",))
 show_pass = commands.shower("sharpening_passes")
