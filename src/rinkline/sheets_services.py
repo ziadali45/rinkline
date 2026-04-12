@@ -12,7 +12,7 @@ from datetime import datetime
 from rinkline.dates import minutes_between, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Store, count, flag, ref, spec, stamp, status, text
-from rinkline.store_spec import creating
+from rinkline.store_spec import creating, specs_of
 
 MIN_THICKNESS_MM = 20.0
 MAX_THICKNESS_MM = 60.0
@@ -164,7 +164,7 @@ EDGE_WORK_SPEC = spec(
     validate=_validate_edge_work,
 )
 
-SPECS = {s.table: s for s in (SHEET_SPEC, LOG_SPEC, SURVEY_SPEC, EDGE_WORK_SPEC)}
+SPECS = specs_of(SHEET_SPEC, LOG_SPEC, SURVEY_SPEC, EDGE_WORK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
