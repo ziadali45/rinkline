@@ -30,7 +30,7 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import add_minutes, format_ts, minutes_between, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Field, Record, Spec, Store, count, stamp, status, text
+from rinkline.store import Field, Record, Spec, Store, count, specs_of, stamp, status, text
 
 MIN_SIZE_EU = 25.0
 MAX_SIZE_EU = 48.0
@@ -112,7 +112,7 @@ FITTING_SPEC = Spec(
     before_create=_validate_fitting,
 )
 
-SPECS = {FITTING_SPEC.table: FITTING_SPEC}
+SPECS = specs_of(FITTING_SPEC)
 
 list_fittings = commands.lister("skate_fittings", order="fitted_at", filters=("status", "arch"))
 
