@@ -37,7 +37,7 @@ from rinkline.dates import (
     require_order,
 )
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, ref, specs_of, stamp, status, text
 
 AREAS = ("ice", "rentals", "concessions", "front_desk", "plant")
 PLAIN_MINUTES = 480
@@ -126,7 +126,7 @@ TIME_OFF_SPEC = Spec(
     before_create=_validate_time_off,
 )
 
-SPECS = {TIME_OFF_SPEC.table: TIME_OFF_SPEC}
+SPECS = specs_of(TIME_OFF_SPEC)
 
 request_time_off = commands.creator(
     "staff_time_off", ("staff_id", "starts_at", "ends_at", "kind", "reason")
