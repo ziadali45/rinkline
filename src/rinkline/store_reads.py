@@ -43,6 +43,23 @@ class ReadQueries:
         rows = self.list(table, where=where, limit=1)
         return rows[0] if rows else None
 
+    def get_many(self, table: str, record_ids: Any) -> dict[int, Record]:
+        """Rows for many ids in one bound ``IN`` query, keyed by id.
+
+        Report loops used to call :meth:`get` per referenced row
+        (per player per game, per programme item); the ids a report
+        already holds are one parameter set, duplicates collapse,
+        and an empty id set runs no query at all. A missing id is
+        simply absent from the mapping, so callers that must refuse
+        a dangling reference check membership explicitly.
+        """
+        unique = sorted({int(record_id) for record_id in record_ids})
+        if not unique:
+            self.spec(table)  # still refuse unknown tables
+            return {}
+        rows = self.list(table, where={"id": tuple(unique)})
+        return {int(row["id"]): row for row in rows}
+
     def _where(
         self,
         table: str,
