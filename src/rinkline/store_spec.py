@@ -51,11 +51,14 @@ def require_computed(values: Record, field: str, expected: int) -> None:
 
 
 _KINDS = ("text", "int", "float", "bool", "ts")
-_IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
+# The one SQL-identifier shape every layer whitelists against:
+# db.quote_identifier, migration table rendering, and spec field
+# names all import this instead of re-declaring the pattern.
+IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
 def _check_identifier(name: str, what: str) -> None:
-    if not _IDENTIFIER.fullmatch(name):
+    if not IDENTIFIER_RE.fullmatch(name):
         raise ValueError(f"{what} name {name!r} is not a safe SQL identifier")
 
 
