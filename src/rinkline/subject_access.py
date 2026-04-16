@@ -189,23 +189,35 @@ def refuse_request(store: Store, request_id: int, exemption: str, decided_at: st
 
 
 def overdue_requests(store: Store, at: datetime) -> list[Record]:
-    """Open requests past deadline at the stated moment."""
-    rows: list[Record] = []
-    for status_name in ("received", "in_progress"):
-        for request in store.list(
-            "subject_requests", where={"status": status_name}, order="deadline_at"
-        ):
-            left = days_left(str(request["deadline_at"]), format_ts(at))
-            if left < 0:
-                rows.append(
-                    {
-                        "request_id": request["id"],
-                        "kind": request["kind"],
-                        "deadline_at": request["deadline_at"],
-                        "days_overdue": -left,
-                    }
-                )
-    return rows
+    """Open requests past deadline at the stated moment.
+
+    One bound query: open statuses in an ``IN`` set and the
+    deadline compared in SQL, so only overdue rows leave the
+    database. ``deadline_at < at`` is exactly the old
+    ``days_left(...) < 0`` test (a deadline one second past is
+    already a whole day overdue by floor division). The stable
+    re-sort keeps the old received-then-in-progress grouping,
+    each group in deadline order.
+    """
+    open_rows = store.list_compared(
+        "subject_requests",
+        "deadline_at",
+        "<",
+        format_ts(at),
+        where={"status": ("received", "in_progress")},
+        order="deadline_at",
+    )
+    rank = {"received": 0, "in_progress": 1}
+    open_rows.sort(key=lambda request: rank[str(request["status"])])
+    return [
+        {
+            "request_id": request["id"],
+            "kind": request["kind"],
+            "deadline_at": request["deadline_at"],
+            "days_overdue": -days_left(str(request["deadline_at"]), format_ts(at)),
+        }
+        for request in open_rows
+    ]
 
 
 def request_summary(store: Store, start: datetime, end: datetime) -> Record:
