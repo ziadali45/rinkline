@@ -6,7 +6,8 @@ Decimal in the larger unit convert here, and a fraction of the
 whole unit is refused rather than rounded: a harvest, a dose,
 or a fridge reading must not quietly gain or lose a gram, a
 millilitre, or a tenth on the way into the register. Slices
-re-export the conversion their domain speaks in.
+re-export the conversion their domain speaks in. Notice-based
+cancellation refunds also live here, in both their call shapes.
 """
 
 from __future__ import annotations
@@ -90,17 +91,41 @@ def notice_refund_cents(
     fee_cents: int,
     starts_at: str,
     cancelled_at: str,
-    tiers: tuple[tuple[int, int], ...],
+    tiers: tuple[tuple[int, int], ...] | None = None,
+    *,
+    full_notice_days: int | None = None,
+    half_notice_days: int | None = None,
 ) -> int:
-    """Refund by notice ladder: (notice hours, basis points) tiers.
+    """Refund by notice, one home for both historical call shapes.
 
-    Slices kept spelling the same descending notice ladder with
-    their own hours and shares; the ladder walk lives here once
-    and each slice states only its tiers, widest notice first.
+    Ladder callers pass ``tiers``: (notice hours, basis points)
+    pairs, widest notice first. Day-tier callers (group bookings,
+    catering, camps, ticketing, parties) pass ``full_notice_days``
+    and ``half_notice_days``: full refund at or beyond the full
+    line, half rounded down at or beyond the half line, nothing
+    inside it. The day shape is exactly the ladder
+    ``((full*24, 10_000), (half*24, 5_000))`` in integer cents, so
+    both shapes share this one walk and cannot drift apart.
+    Exactly one shape must be stated.
     """
-    if fee_cents < 0:
-        raise ValidationError("fee_cents must not be negative")
-    notice = parse_ts(starts_at, "starts_at") - parse_ts(cancelled_at, "cancelled_at")
+    if tiers is None:
+        if full_notice_days is None or half_notice_days is None:
+            raise ValidationError("notice refund needs tiers or full/half notice days")
+        if fee_cents < 0:
+            raise ValidationError(f"paid_cents must be >= 0: {fee_cents}")
+        if not 0 <= half_notice_days < full_notice_days:
+            raise ValidationError(
+                f"refund tiers must satisfy 0 <= half < full days: "
+                f"{half_notice_days}, {full_notice_days}"
+            )
+        tiers = ((full_notice_days * 24, 10_000), (half_notice_days * 24, 5_000))
+        notice = parse_ts(starts_at) - parse_ts(cancelled_at, "cancelled_at")
+    else:
+        if full_notice_days is not None or half_notice_days is not None:
+            raise ValidationError("notice refund takes tiers or full/half notice days, not both")
+        if fee_cents < 0:
+            raise ValidationError("fee_cents must not be negative")
+        notice = parse_ts(starts_at, "starts_at") - parse_ts(cancelled_at, "cancelled_at")
     for hours, share in tiers:
         if notice >= timedelta(hours=hours):
             return fee_cents * share // 10_000
