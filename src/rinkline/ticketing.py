@@ -27,8 +27,8 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.refunds import notice_refund_cents
 from rinkline.store import Record, Spec, Store, count, email, money, ref, stamp, status, text
+from rinkline.units import notice_refund_cents
 
 SECTION_PRICE_CENTS = {"centre": 2_500, "ends": 1_500, "standing": 900, "hospitality": 6_000}
 SECTION_CAPACITY = {"centre": 200, "ends": 300, "standing": 150, "hospitality": 40}
