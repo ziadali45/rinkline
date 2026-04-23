@@ -26,7 +26,7 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, email, money, stamp, status, text
+from rinkline.store import Record, Spec, Store, email, money, specs_of, stamp, status, text
 
 ZONES = ("concourse", "rink_side", "changing", "plant_room", "box_office", "store_room")
 RESTRICTED_ZONES = ("plant_room", "box_office")
@@ -92,7 +92,7 @@ CREDENTIAL_SPEC = Spec(
     validate=_validate_credential,
 )
 
-SPECS = {CREDENTIAL_SPEC.table: CREDENTIAL_SPEC}
+SPECS = specs_of(CREDENTIAL_SPEC)
 
 
 @commands.options()
