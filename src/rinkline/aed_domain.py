@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, ref, specs_of, stamp, status, text
 
 CHECK_INTERVAL_DAYS = 35
 OXYGEN_SWAP_BAR = 50
@@ -101,4 +101,4 @@ CYLINDER_SPEC = Spec(
         "quarantined": ("in_service", "retired"),
     },
 )
-SPECS = {spec.table: spec for spec in (UNIT_SPEC, CHECK_SPEC, DEPLOYMENT_SPEC, CYLINDER_SPEC)}
+SPECS = specs_of(UNIT_SPEC, CHECK_SPEC, DEPLOYMENT_SPEC, CYLINDER_SPEC)
