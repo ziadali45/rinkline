@@ -30,6 +30,7 @@ from rinkline import commands
 from rinkline.dates import minutes_between, parse_ts
 from rinkline.errors import ValidationError
 from rinkline.store import Field, Record, Spec, Store, count, flag, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 CO_WARNING_PPM = 10.0
 CO_ALARM_PPM = 30.0
@@ -93,7 +94,7 @@ READING_SPEC = Spec(
     before_create=_validate_reading,
 )
 
-SPECS = {READING_SPEC.table: READING_SPEC}
+SPECS = specs_of(READING_SPEC)
 
 list_readings = commands.lister(
     "air_readings", order="measured_at", filters=("level", "status"), int_filters=("sheet_id",)
