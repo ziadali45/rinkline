@@ -29,7 +29,7 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Field, Record, Spec, Store, ref, stamp, status, text
+from rinkline.store import Field, Record, Spec, Store, ref, specs_of, stamp, status, text
 
 ZONES = ("plant_room", "compressor_hall", "pit", "roof_plant", "loading_bay")
 WARNING_PPM = 25.0
@@ -99,7 +99,7 @@ ACTION_SPEC = Spec(
     before_create=_validate_action,
 )
 
-SPECS = {spec.table: spec for spec in (CHECK_SPEC, ACTION_SPEC)}
+SPECS = specs_of(CHECK_SPEC, ACTION_SPEC)
 
 list_checks = commands.lister(
     "ammonia_checks", order="checked_at", filters=("plant_zone", "level", "status")
