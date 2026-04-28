@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 from rinkline.store_spec import creating
 
 FORMATS = ("photograph", "programme", "ledger", "poster", "film", "textile", "other")
@@ -152,7 +152,7 @@ LOAN_SPEC = spec(
     validate=_validate_loan,
 )
 
-SPECS = {s.table: s for s in (ITEM_SPEC, SCAN_SPEC, READING_SPEC, LOAN_SPEC)}
+SPECS = specs_of(ITEM_SPEC, SCAN_SPEC, READING_SPEC, LOAN_SPEC)
 
 
 # -- service layer ---------------------------------------------------
@@ -222,27 +222,29 @@ def return_item(store: Store, loan_id: int, returned_at: str) -> Record:
 
 def archives_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Items, scans, breaches, and loans over a window (manager)."""
-    scans = store.between(
-        "archive_scans",
-        "scanned_at",
-        start,
-        end,
-        where={"status": "recorded"},
-    )
-    readings = store.between(
+    # Aggregates run in SQL: items, scans, and readings used to
+    # load whole tables/windows just to count and sum them here.
+    # Breaches are the recorded readings whose breach is not the
+    # clean marker, counted by exclusion in the same window.
+    window = store.window(start, end)
+    readings = window.count("archive_storage_readings", "read_at", status="recorded")
+    clean = store.count_between(
         "archive_storage_readings",
         "read_at",
         start,
         end,
-        where={"status": "recorded"},
+        where={"status": "recorded", "breach": "none"},
     )
-    items = store.list("archive_items")
     return {
-        "items": len(items),
-        "by_format": commands.counts_by(items, "item_format", FORMATS),
-        "on_loan": commands.count_where(items, "status", "on_loan"),
-        "pages_scanned": commands.total_cents(scans, "pages_scanned"),
-        "scan_cost_cents": commands.total_cents(scans, "cost_cents"),
-        "storage_readings": len(readings),
-        "storage_breaches": sum(1 for row in readings if row["breach"] != "none"),
+        "items": store.count("archive_items"),
+        "by_format": store.group_counts("archive_items", "item_format", choices=FORMATS),
+        "on_loan": store.count("archive_items", {"status": "on_loan"}),
+        "pages_scanned": window.total(
+            "archive_scans", "pages_scanned", "scanned_at", status="recorded"
+        ),
+        "scan_cost_cents": window.total(
+            "archive_scans", "cost_cents", "scanned_at", status="recorded"
+        ),
+        "storage_readings": readings,
+        "storage_breaches": readings - clean,
     }
