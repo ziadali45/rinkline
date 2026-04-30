@@ -24,7 +24,7 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
 
 MATERIAL_TYPES = (
     "sprayed_coating",
@@ -130,7 +130,7 @@ REMOVAL_SPEC = Spec(
     transitions={"recorded": ("void",)},
 )
 
-SPECS = {s.table: s for s in (MATERIAL_SPEC, INSPECTION_SPEC, REMOVAL_SPEC)}
+SPECS = specs_of(MATERIAL_SPEC, INSPECTION_SPEC, REMOVAL_SPEC)
 
 catalogue = commands.catalogue_of(
     material_types=MATERIAL_TYPES,
@@ -234,50 +234,64 @@ def encapsulate(ctx: commands.Context, args: commands.Args) -> Record:
 def due(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Materials past reinspection at an explicit date (manager)."""
     at = commands.require_date(args, "at")
-    rows: list[Record] = []
-    for material in ctx.store.list("asbestos_materials"):
-        if material["status"] == "removed":
-            continue
-        when = material.get("next_inspection_at")
-        if when and parse_ts(str(when)) < at:
-            score = risk_score(
-                str(material["material_type"]),
-                str(material["condition"]),
-                str(material["accessibility"]),
-            )
-            rows.append(
-                {
-                    "id": material["id"],
-                    "location": material["location"],
-                    "risk_band": risk_band(score),
-                    "next_inspection_at": when,
-                    "days_overdue": (at - parse_ts(str(when))).days,
-                }
-            )
-    return rows
+    # The overdue predicate runs in SQL (bound comparison, removed
+    # excluded); only materials already past reinspection leave
+    # the database, not the whole register.
+    overdue = ctx.store.list_compared(
+        "asbestos_materials",
+        "next_inspection_at",
+        "<",
+        format_ts(at),
+        exclude={"status": "removed"},
+    )
+    return [
+        {
+            "id": material["id"],
+            "location": material["location"],
+            "risk_band": risk_band(
+                risk_score(
+                    str(material["material_type"]),
+                    str(material["condition"]),
+                    str(material["accessibility"]),
+                )
+            ),
+            "next_inspection_at": material["next_inspection_at"],
+            "days_overdue": (at - parse_ts(str(material["next_inspection_at"]))).days,
+        }
+        for material in overdue
+    ]
 
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Board counts without locations (manager)."""
-    materials = ctx.store.list("asbestos_materials")
-    removals = commands.window_rows(
-        ctx.store, "asbestos_removals", "removed_at", args, status="recorded"
+    # Board counts are SQL aggregates; risk bands come from the
+    # joint type/condition/access grouping, weighted by how many
+    # live materials share each combination.
+    start, end = commands.date_window(args)
+    combos = ctx.store.group_counts_by(
+        "asbestos_materials",
+        ("material_type", "condition", "accessibility"),
+        exclude={"status": "removed"},
     )
-    live = [m for m in materials if m["status"] != "removed"]
-    bands = [
-        risk_band(risk_score(str(m["material_type"]), str(m["condition"]), str(m["accessibility"])))
-        for m in live
-    ]
+    bands = {"high": 0, "medium": 0, "low": 0}
+    for (material_type, condition, accessibility), tally in combos.items():
+        bands[risk_band(risk_score(material_type, condition, accessibility))] += tally
     return {
-        "materials": len(materials),
-        "live": len(live),
-        "removed": commands.count_where(materials, "status", "removed"),
-        "high_risk": bands.count("high"),
-        "medium_risk": bands.count("medium"),
-        "low_risk": bands.count("low"),
-        "damaged": sum(1 for m in live if m["condition"] in ("damaged", "severely_damaged")),
-        "removal_cost_cents": commands.total_cents(removals, "cost_cents"),
+        "materials": ctx.store.count("asbestos_materials"),
+        "live": ctx.store.count("asbestos_materials", exclude={"status": "removed"}),
+        "removed": ctx.store.count("asbestos_materials", {"status": "removed"}),
+        "high_risk": bands["high"],
+        "medium_risk": bands["medium"],
+        "low_risk": bands["low"],
+        "damaged": ctx.store.count(
+            "asbestos_materials",
+            {"condition": ("damaged", "severely_damaged")},
+            exclude={"status": "removed"},
+        ),
+        "removal_cost_cents": ctx.store.window(start, end).total(
+            "asbestos_removals", "cost_cents", "removed_at", status="recorded"
+        ),
     }
 
 
