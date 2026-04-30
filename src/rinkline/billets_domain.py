@@ -12,7 +12,7 @@ from datetime import timedelta
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, money, ref, spec, stamp, status, text
-from rinkline.store_spec import creating
+from rinkline.store_spec import creating, specs_of
 
 CHECK_VALID_DAYS = 3 * 365
 MAX_PLACEMENT_NIGHTS = 300
@@ -147,4 +147,4 @@ PAYMENT_SPEC = spec(
     validate=_validate_payment,
 )
 
-SPECS = {s.table: s for s in (FAMILY_SPEC, PLACEMENT_SPEC, PAYMENT_SPEC)}
+SPECS = specs_of(FAMILY_SPEC, PLACEMENT_SPEC, PAYMENT_SPEC)
