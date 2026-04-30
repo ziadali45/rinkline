@@ -23,7 +23,7 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.dates import overlaps, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
 
 CHEMISTRIES = ("lfp", "nmc", "lead_acid", "flow")
 EFFICIENCY_FLOOR_BPS = 8_000
@@ -125,7 +125,7 @@ DISPATCH_SPEC = Spec(
     validate=_validate_dispatch,
 )
 
-SPECS = {s.table: s for s in (UNIT_SPEC, CYCLE_SPEC, DISPATCH_SPEC)}
+SPECS = specs_of(UNIT_SPEC, CYCLE_SPEC, DISPATCH_SPEC)
 
 catalogue = commands.catalogue_of(
     chemistries=CHEMISTRIES,
@@ -218,24 +218,28 @@ def deliver(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Throughput, savings, and dispatch reliability (manager)."""
-    cycles = commands.window_rows(
-        ctx.store, "battery_cycles", "started_at", args, status="recorded"
+    # Every figure is a bound SQL aggregate: the summary used to
+    # load all units, dispatches, and windowed cycles to fold in
+    # Python, so a growing register slowed the board report.
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    energy_in = window.total("battery_cycles", "energy_in_tenths", "started_at", status="recorded")
+    energy_out = window.total(
+        "battery_cycles", "energy_out_tenths", "started_at", status="recorded"
     )
-    units = ctx.store.list("battery_units")
-    dispatches = ctx.store.list("battery_dispatches")
-    energy_in = commands.total_cents(cycles, "energy_in_tenths")
-    energy_out = commands.total_cents(cycles, "energy_out_tenths")
     return {
-        "units": len(units),
-        "stored_kwh_tenths": commands.total_cents(units, "charge_tenths"),
-        "capacity_kwh_tenths": commands.total_cents(units, "capacity_tenths"),
-        "cycles": len(cycles),
+        "units": ctx.store.count("battery_units"),
+        "stored_kwh_tenths": ctx.store.sum_field("battery_units", "charge_tenths"),
+        "capacity_kwh_tenths": ctx.store.sum_field("battery_units", "capacity_tenths"),
+        "cycles": window.count("battery_cycles", "started_at", status="recorded"),
         "efficiency_bps": efficiency_bps(energy_in, energy_out) if energy_in else 0,
-        "saving_cents": commands.total_cents(cycles, "saving_cents"),
-        "dispatches_delivered": commands.count_where(dispatches, "status", "delivered"),
-        "dispatches_short": commands.count_where(dispatches, "status", "short"),
-        "units_under_health_floor": sum(
-            1 for u in units if int(u["health_pct"]) < HEALTH_FLOOR_PCT
+        "saving_cents": window.total(
+            "battery_cycles", "saving_cents", "started_at", status="recorded"
+        ),
+        "dispatches_delivered": ctx.store.count("battery_dispatches", {"status": "delivered"}),
+        "dispatches_short": ctx.store.count("battery_dispatches", {"status": "short"}),
+        "units_under_health_floor": ctx.store.count_compared(
+            "battery_units", "health_pct", "<", HEALTH_FLOOR_PCT
         ),
     }
 
