@@ -23,7 +23,7 @@ from datetime import datetime
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 from rinkline.store_spec import creating
 
 BLADE_LENGTH_MM = 2_240
@@ -141,7 +141,7 @@ SHARPENING_SPEC = spec(
     validate=_validate_sharpening,
 )
 
-SPECS = {s.table: s for s in (BLADE_SPEC, FITTING_SPEC, SHARPENING_SPEC)}
+SPECS = specs_of(BLADE_SPEC, FITTING_SPEC, SHARPENING_SPEC)
 
 
 # -- service layer ---------------------------------------------------
