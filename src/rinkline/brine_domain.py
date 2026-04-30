@@ -8,7 +8,7 @@ the CLI handlers that record readings and close leaks.
 from __future__ import annotations
 
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
 
 # Ethylene glycol freeze points, tenths of a degree C, by whole percent.
 FREEZE_TABLE_TENTHS = {
@@ -146,4 +146,4 @@ LEAK_SPEC = Spec(
     transitions={"open": ("closed",)},
     validate=_validate_leak,
 )
-SPECS = {s.table: s for s in (CIRCUIT_SPEC, READING_SPEC, TOPUP_SPEC, LEAK_SPEC)}
+SPECS = specs_of(CIRCUIT_SPEC, READING_SPEC, TOPUP_SPEC, LEAK_SPEC)
