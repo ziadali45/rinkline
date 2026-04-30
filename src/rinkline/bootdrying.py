@@ -21,7 +21,7 @@ from datetime import datetime, timedelta
 from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, ref, spec, specs_of, stamp, status, text
 from rinkline.store_spec import creating
 
 CYCLE_MINUTES = 45
@@ -113,7 +113,7 @@ DISINFECTION_SPEC = spec(
     validate=_validate_disinfection,
 )
 
-SPECS = {s.table: s for s in (RACK_SPEC, CYCLE_SPEC, DISINFECTION_SPEC)}
+SPECS = specs_of(RACK_SPEC, CYCLE_SPEC, DISINFECTION_SPEC)
 
 
 # -- service layer ---------------------------------------------------
