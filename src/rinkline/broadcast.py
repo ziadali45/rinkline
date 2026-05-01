@@ -25,7 +25,7 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
 
 COMPETITIONS = ("league", "cup", "playoffs", "youth", "friendly")
 TERRITORIES = ("domestic", "europe", "worldwide")
@@ -125,7 +125,7 @@ STREAM_SPEC = Spec(
     before_update=_validate_stream,
 )
 
-SPECS = {spec.table: spec for spec in (DEAL_SPEC, POSITION_SPEC, STREAM_SPEC)}
+SPECS = specs_of(DEAL_SPEC, POSITION_SPEC, STREAM_SPEC)
 
 
 @commands.options()
