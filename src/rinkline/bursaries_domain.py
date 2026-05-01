@@ -8,7 +8,7 @@ names for existing callers.
 from __future__ import annotations
 
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store import Record, Store, count, money, ref, spec, specs_of, stamp, status, text
 from rinkline.store_spec import creating
 
 BANDS = (
@@ -137,4 +137,4 @@ PAYMENT_SPEC = spec(
     validate=_validate_payment,
 )
 
-SPECS = {s.table: s for s in (APPLICATION_SPEC, AWARD_SPEC, PAYMENT_SPEC)}
+SPECS = specs_of(APPLICATION_SPEC, AWARD_SPEC, PAYMENT_SPEC)
