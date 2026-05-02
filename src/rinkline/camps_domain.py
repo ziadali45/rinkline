@@ -13,6 +13,7 @@ from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.sheets import open_sheet_window
 from rinkline.store import Record, Spec, Store, count, email, money, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 MIN_CAPACITY = 4
 MAX_CAPACITY = 60
@@ -117,4 +118,4 @@ ENROLMENT_SPEC = Spec(
     before_create=_validate_enrolment,
 )
 
-SPECS = {spec.table: spec for spec in (CAMP_SPEC, ENROLMENT_SPEC)}
+SPECS = specs_of(CAMP_SPEC, ENROLMENT_SPEC)
