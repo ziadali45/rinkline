@@ -35,6 +35,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, money, ref, spec, stamp, status, text
+from rinkline.store_spec import specs_of
 
 SCOPES = ("scope_1", "scope_2", "scope_3")
 UNITS = ("kwh", "litre", "kg", "m3", "km", "tonne")
@@ -135,7 +136,7 @@ OFFSET_SPEC = spec(
     validate=_validate_offset,
 )
 
-SPECS = {s.table: s for s in (FACTOR_SPEC, ENTRY_SPEC, OFFSET_SPEC)}
+SPECS = specs_of(FACTOR_SPEC, ENTRY_SPEC, OFFSET_SPEC)
 
 
 # -- service layer ---------------------------------------------------
