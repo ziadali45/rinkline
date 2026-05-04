@@ -25,6 +25,7 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 DENOMINATIONS = (
     ("notes_100", 10_000),
@@ -146,7 +147,7 @@ DEPOSIT_SPEC = Spec(
     validate=_validate_deposit,
 )
 
-SPECS = {spec.table: spec for spec in (TILL_SPEC, COUNT_SPEC, DEPOSIT_SPEC)}
+SPECS = specs_of(TILL_SPEC, COUNT_SPEC, DEPOSIT_SPEC)
 
 
 @commands.options()
