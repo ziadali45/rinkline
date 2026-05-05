@@ -24,7 +24,7 @@ from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.lessons import MAX_LEVEL, MIN_LEVEL
 from rinkline.store import Record, Store, count, ref, spec, stamp, status, text
-from rinkline.store_spec import creating
+from rinkline.store_spec import creating, specs_of
 
 __all__ = [
     "coach_status",
@@ -144,7 +144,7 @@ CHECK_SPEC = spec(
     validate=_validate_check,
 )
 
-SPECS = {s.table: s for s in (CERTIFICATE_SPEC, DOCUMENT_SPEC, CHECK_SPEC)}
+SPECS = specs_of(CERTIFICATE_SPEC, DOCUMENT_SPEC, CHECK_SPEC)
 
 
 # -- service layer ---------------------------------------------------
