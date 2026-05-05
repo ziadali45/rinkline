@@ -23,6 +23,7 @@ from rinkline.migrations_community_late import COMMUNITY_LATE_ROWS
 from rinkline.migrations_community_next import COMMUNITY_NEXT_ROWS
 from rinkline.migrations_core_depth import CORE_DEPTH_ROWS
 from rinkline.migrations_core_depth_late import CORE_DEPTH_LATE_ROWS
+from rinkline.migrations_court_pool_mat import COURT_POOL_MAT_ROWS
 from rinkline.migrations_depth import DEPTH_ROWS
 from rinkline.migrations_depth_late import DEPTH_LATE_ROWS
 from rinkline.migrations_depth_next import DEPTH_NEXT_ROWS
@@ -148,6 +149,7 @@ _ROWS = (
     + WINTER_CLUB_ROWS
     + NEW_CLUB_ROWS
     + WORD_LAWN_PONG_ROWS
+    + COURT_POOL_MAT_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)
