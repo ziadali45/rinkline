@@ -12,6 +12,7 @@ from __future__ import annotations
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 HAZARD_CLASSES = (
     "acid",
@@ -124,4 +125,4 @@ SPILL_SPEC = Spec(
     transitions={"open": ("closed",)},
 )
 
-SPECS = {s.table: s for s in (CHEMICAL_SPEC, ISSUE_SPEC, SPILL_SPEC)}
+SPECS = specs_of(CHEMICAL_SPEC, ISSUE_SPEC, SPILL_SPEC)
