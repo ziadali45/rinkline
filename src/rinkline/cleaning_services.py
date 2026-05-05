@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Field, Record, Store, count, money, ref, spec, stamp, status, text
-from rinkline.store_spec import creating
+from rinkline.store_spec import creating, specs_of
 
 AREAS = ("floors", "toilets", "lockers", "glass")
 AREA_MAX = 25
@@ -153,7 +153,7 @@ DEEP_CLEAN_SPEC = spec(
     validate=_validate_deep_clean,
 )
 
-SPECS = {s.table: s for s in (ZONE_SPEC, AUDIT_SPEC, CONSUMABLE_SPEC, DEEP_CLEAN_SPEC)}
+SPECS = specs_of(ZONE_SPEC, AUDIT_SPEC, CONSUMABLE_SPEC, DEEP_CLEAN_SPEC)
 
 
 # -- service layer ---------------------------------------------------
