@@ -10,6 +10,7 @@ from __future__ import annotations
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError
 from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 VALIDITY_DAYS: dict[str, int] = {
     "coaching_level": 1_095,
@@ -67,4 +68,4 @@ EDUCATION_SPEC = Spec(
     before_create=_validate_education,
 )
 
-SPECS = {EDUCATION_SPEC.table: EDUCATION_SPEC}
+SPECS = specs_of(EDUCATION_SPEC)
