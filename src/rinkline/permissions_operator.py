@@ -325,4 +325,30 @@ OPERATOR_GROUPS: dict[str, str] = {
         "match-start player-add player-reinstate player-retire player-suspend "
         "table-add table-retire table-return table-sideline"
     ),
+    "squash": (
+        "appeal court-add court-retire court-return court-sideline game match-cancel "
+        "match-schedule match-start player-add player-reinstate player-retire "
+        "player-suspend racket-add racket-found racket-lost racket-retire"
+    ),
+    "volleyball": (
+        "court-add court-retire court-return court-sideline match-cancel match-schedule "
+        "match-start player-add player-reinstate player-retire player-suspend set "
+        "substitution team-add team-reinstate team-retire team-suspend"
+    ),
+    "weightlifting": (
+        "attempt bar-add bar-retire bar-return bar-sideline entry-add entry-withdraw "
+        "lifter-add lifter-reinstate lifter-retire lifter-suspend meet-finish "
+        "meet-schedule meet-start platform-add platform-retire platform-return "
+        "platform-sideline"
+    ),
+    "swimming": (
+        "entry-add entry-withdraw gala-finish gala-schedule gala-start pool-add "
+        "pool-retire pool-return pool-sideline result seed swimmer-add "
+        "swimmer-reinstate swimmer-retire swimmer-suspend"
+    ),
+    "judo": (
+        "contest-cancel contest-finish contest-schedule contest-start judoka-add "
+        "judoka-reinstate judoka-retire judoka-suspend mat-add mat-retire mat-return "
+        "mat-sideline score"
+    ),
 }

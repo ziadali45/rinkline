@@ -328,4 +328,11 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     "scrabble": "games players plays position sets summary",
     "croquet": "lawns matches player-position players position summary turns",
     "tabletennis": "bats games matches player-position players position summary tables",
+    "squash": "appeals courts games matches player-position players position rackets summary",
+    "volleyball": "courts matches players position sets substitutions summary team-position teams",
+    "weightlifting": (
+        "attempts bars entries lifter-position lifters meets platforms position summary"
+    ),
+    "swimming": "entries galas pools position results summary swimmer-position swimmers",
+    "judo": "contests judoka judoka-position mats position scores summary",
 }

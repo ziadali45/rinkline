@@ -309,4 +309,11 @@ SLICE_NAMES = (
     "ham_radio_club",
     "birdwatching_club",
     "disc_golf",
+    # Court, pool, and mat: squash, volleyball, weightlifting,
+    # swimming, and judo.
+    "squash_club",
+    "volleyball_club",
+    "weightlifting_club",
+    "swimming_club",
+    "judo_club",
 )
