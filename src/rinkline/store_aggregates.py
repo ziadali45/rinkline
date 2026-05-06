@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import builtins
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -43,13 +43,9 @@ class AggregateQueries:
     def spec(self, table: str) -> Spec:  # pragma: no cover - host provides
         raise NotImplementedError
 
-    def _where(
-        self,
-        table: str,
-        where: Mapping[str, Any] | None,
-        exclude: Mapping[str, Any] | None = None,
-    ) -> tuple[builtins.list[str], builtins.list[Any]]:  # pragma: no cover
-        raise NotImplementedError
+    # Host-provided clause builder, declared without restating
+    # the signature the read half already owns.
+    _where: Callable[..., tuple[builtins.list[str], builtins.list[Any]]]
 
     def _window_clauses(
         self,
@@ -145,6 +141,41 @@ class AggregateQueries:
             counts[_group_key(row["grp"])] = int(row["n"])
         return counts
 
+    def group_counts_by(
+        self,
+        table: str,
+        fields: tuple[str, ...],
+        where: Mapping[str, Any] | None = None,
+        *,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> dict[tuple[str, ...], int]:
+        """Row counts per combination of ``fields``, grouped in SQL.
+
+        A derived band over several columns (asbestos risk from
+        type, condition, and access) needs the joint distribution,
+        not one axis at a time; grouping by the combination in SQL
+        returns at most one row per declared combination instead
+        of every register row for Python to fold.
+        """
+        columns = self.spec(table).columns
+        for field in fields:
+            if field not in columns:
+                raise ValidationError(f"cannot group {table} by {field!r}")
+        clauses, params = self._window_clauses(table, None, where)
+        if exclude:
+            extra, extra_params = self._where(table, None, exclude)
+            clauses.extend(extra)
+            params.extend(extra_params)
+        picked = ", ".join(_q(field) for field in fields)
+        sql = f"SELECT {picked}, COUNT(*) AS n FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += f" GROUP BY {picked}"
+        return {
+            tuple(_group_key(row[field]) for field in fields): int(row["n"])
+            for row in self.conn.execute(sql, params)
+        }
+
     def grouped(
         self, specs: tuple[tuple[str, str, str, tuple[str, ...]], ...]
     ) -> dict[str, dict[str, int]]:
@@ -186,17 +217,8 @@ class AggregateQueries:
         sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses) + f" ORDER BY {_q(order)}"
         return [dict(row) for row in self.conn.execute(sql, params)]
 
-    def between(
-        self,
-        table: str,
-        field: str,
-        start: datetime,
-        end: datetime,
-        *,
-        where: Mapping[str, Any] | None = None,
-        exclude: Mapping[str, Any] | None = None,
-    ) -> builtins.list[Record]:  # pragma: no cover - host provides
-        raise NotImplementedError
+    # Host-provided windowed read, as with ``_where`` above.
+    between: Callable[..., builtins.list[Record]]
 
     def window(self, start: datetime, end: datetime) -> Window:
         """Bind one explicit half-open window for a summary service."""
