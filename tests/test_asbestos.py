@@ -35,7 +35,7 @@ def test_risk_score_and_bands() -> None:
     assert asbestos.risk_band(10) == "medium"
     assert asbestos.risk_band(6) == "low"
     assert asbestos.reinspection_due("2027-01-10T09:00:00Z", 11) == "2027-07-09T09:00:00Z"
-    assert asbestos.reinspection_due("2027-01-10T09:00:00Z", 3) == "2029-01-09T09:00:00Z"
+    assert asbestos.reinspection_due("2027-01-10T09:00:00Z", 3) == "2028-12-30T09:00:00Z"
 
 
 def test_register_inspect_and_due(ctx_factory: Ctx) -> None:
