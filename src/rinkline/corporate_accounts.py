@@ -29,6 +29,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, email, money, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 TERMS_DAYS = (7, 14, 30, 45, 60)
 PAYMENT_METHODS = ("transfer", "card", "cheque")
@@ -46,12 +47,11 @@ def ageing_bucket(days_past_due: int) -> str:
 
 
 def outstanding_cents(store: Store, account_id: int) -> int:
-    """Open invoice balances for one account, exact cents."""
-    return sum(
-        int(row["amount_cents"]) - int(row["paid_cents"])
-        for row in store.list("corporate_invoices", where={"account_id": account_id})
-        if row["status"] in ("open", "part_paid")
-    )
+    """Open invoice balances for one account, exact cents in SQL."""
+    where = {"account_id": account_id, "status": ("open", "part_paid")}
+    invoiced = store.sum_field("corporate_invoices", "amount_cents", where)
+    paid = store.sum_field("corporate_invoices", "paid_cents", where)
+    return invoiced - paid
 
 
 def _validate_account(_store: Store, values: Record) -> None:
@@ -131,7 +131,7 @@ PAYMENT_SPEC = Spec(
     validate=_validate_payment,
 )
 
-SPECS = {spec.table: spec for spec in (ACCOUNT_SPEC, INVOICE_SPEC, PAYMENT_SPEC)}
+SPECS = specs_of(ACCOUNT_SPEC, INVOICE_SPEC, PAYMENT_SPEC)
 
 
 @commands.options()
@@ -221,11 +221,10 @@ def account_position(ctx: commands.Context, args: commands.Args) -> Record:
     """One account's outstanding, headroom, and overdue count."""
     account = ctx.store.get("corporate_accounts", commands.require_int(args, "account_id"))
     at = commands.require_date(args, "at")
-    invoices = [
-        row
-        for row in ctx.store.list("corporate_invoices", where={"account_id": account["id"]})
-        if row["status"] in ("open", "part_paid")
-    ]
+    invoices = ctx.store.list(
+        "corporate_invoices",
+        where={"account_id": account["id"], "status": ("open", "part_paid")},
+    )
     outstanding = outstanding_cents(ctx.store, int(account["id"]))
     return {
         "company_name": account["company_name"],
@@ -245,9 +244,7 @@ def ageing(ctx: commands.Context, args: commands.Args) -> Record:
     buckets: dict[str, Record] = {
         name: {"invoices": 0, "balance_cents": 0} for _ceiling, name in AGEING_BUCKETS
     }
-    for row in ctx.store.list("corporate_invoices"):
-        if row["status"] not in ("open", "part_paid"):
-            continue
+    for row in ctx.store.list("corporate_invoices", where={"status": ("open", "part_paid")}):
         days = (at - parse_ts(str(row["due_at"]))).days
         bucket = buckets[ageing_bucket(days)]
         bucket["invoices"] += 1
@@ -257,22 +254,26 @@ def ageing(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Invoiced and collected over a window (manager)."""
-    invoices = commands.window_rows(ctx.store, "corporate_invoices", "issued_at", args)
-    payments = commands.window_rows(ctx.store, "corporate_payments", "paid_at", args)
-    accounts = ctx.store.list("corporate_accounts")
+    """Invoiced and collected over a window, aggregated in SQL."""
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    open_where = {"status": ("open", "part_paid")}
+    outstanding = ctx.store.sum_field(
+        "corporate_invoices", "amount_cents", open_where
+    ) - ctx.store.sum_field("corporate_invoices", "paid_cents", open_where)
     return {
-        "accounts": len(accounts),
-        "active_accounts": sum(1 for row in accounts if row["status"] == "active"),
-        "invoiced_cents": sum(
-            int(row["amount_cents"]) for row in invoices if row["status"] != "void"
+        "accounts": ctx.store.count("corporate_accounts"),
+        "active_accounts": ctx.store.count("corporate_accounts", {"status": "active"}),
+        "invoiced_cents": window.total(
+            "corporate_invoices",
+            "amount_cents",
+            "issued_at",
+            status=("open", "part_paid", "paid"),
         ),
-        "collected_cents": sum(
-            int(row["amount_cents"]) for row in payments if row["status"] == "recorded"
+        "collected_cents": window.total(
+            "corporate_payments", "amount_cents", "paid_at", status="recorded"
         ),
-        "total_outstanding_cents": sum(
-            outstanding_cents(ctx.store, int(row["id"])) for row in accounts
-        ),
+        "total_outstanding_cents": outstanding,
     }
 
 
