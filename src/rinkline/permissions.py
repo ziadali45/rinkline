@@ -19,9 +19,12 @@ are written in the restricted file, not derived from a pattern.
 from __future__ import annotations
 
 from rinkline.errors import ConfigError
-from rinkline.permissions_operator import OPERATOR_GROUPS
+from rinkline.permissions_operator import OPERATOR_GROUPS as _OPERATOR_GROUPS
+from rinkline.permissions_operator_late import OPERATOR_GROUPS_LATE
 from rinkline.permissions_public import VIEWER_GROUPS
 from rinkline.permissions_restricted import ADMIN_GROUPS, MANAGER_GROUPS
+
+OPERATOR_GROUPS: dict[str, str] = {**_OPERATOR_GROUPS, **OPERATOR_GROUPS_LATE}
 
 ROLES = ("viewer", "operator", "manager", "admin")
 ROLE_RANK = {role: rank for rank, role in enumerate(ROLES)}

@@ -335,4 +335,29 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     ),
     "swimming": "entries galas pools position results summary swimmer-position swimmers",
     "judo": "contests judoka judoka-position mats position scores summary",
+    "gymnastics": (
+        "apparatus apparatus-position entries entry-position gymnast-position gymnasts "
+        "medal-table "
+        "meets position routines summary team-position teams"
+    ),
+    "boxing": (
+        "bouts boxer-position boxers class-position gloves medical-position medicals "
+        "position ring-position "
+        "rings rounds summary"
+    ),
+    "athletics": (
+        "athlete-position athletes entries event-position meets position "
+        "qualifying-position results "
+        "starts summary track-position tracks"
+    ),
+    "karate": (
+        "bouts dojo-position dojos grade-position gradings karateka karateka-position "
+        "technique-position "
+        "kata position scores summary"
+    ),
+    "bowling": (
+        "bowler-position bowlers frames games lane-position lanes league-position "
+        "leagues position "
+        "series-position shoes summary"
+    ),
 }

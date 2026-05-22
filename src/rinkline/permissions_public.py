@@ -263,4 +263,9 @@ VIEWER_GROUPS: dict[str, str] = {
     "weightlifting": "catalogue quote",
     "swimming": "catalogue quote",
     "judo": "catalogue quote",
+    "gymnastics": "catalogue quote",
+    "boxing": "catalogue quote",
+    "athletics": "catalogue quote",
+    "karate": "catalogue quote",
+    "bowling": "catalogue quote",
 }
