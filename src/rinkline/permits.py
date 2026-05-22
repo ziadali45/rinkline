@@ -28,6 +28,7 @@ from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Spec, Store, count, money, ref, stamp, status, text
+from rinkline.store_spec import specs_of
 
 CATEGORIES = ("occupancy", "music", "food", "alcohol", "plant", "signage", "event", "other")
 AUDIT_OUTCOMES = ("pass", "conditional", "fail")
@@ -130,7 +131,7 @@ AUDIT_SPEC = Spec(
     validate=_validate_audit,
 )
 
-SPECS = {spec.table: spec for spec in (PERMIT_SPEC, RENEWAL_SPEC, AUDIT_SPEC)}
+SPECS = specs_of(PERMIT_SPEC, RENEWAL_SPEC, AUDIT_SPEC)
 
 
 @commands.options()
@@ -267,22 +268,21 @@ def lapsed(ctx: commands.Context, args: commands.Args) -> list[Record]:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Renewal fees and audit outcomes over a window (manager)."""
-    renewals = commands.window_rows(ctx.store, "permit_renewals", "renewed_at", args)
-    audits = commands.window_rows(ctx.store, "permit_audits", "audited_at", args)
-    permits = ctx.store.list("permits")
+    """Renewal fees and audit outcomes over a window, in SQL."""
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
     return {
-        "permits": len(permits),
-        "active": sum(1 for row in permits if row["status"] == "active"),
-        "suspended": sum(1 for row in permits if row["status"] == "suspended"),
-        "renewals": sum(1 for row in renewals if row["status"] == "recorded"),
-        "renewal_fees_cents": sum(
-            int(row["fee_cents"]) for row in renewals if row["status"] == "recorded"
+        "permits": ctx.store.count("permits"),
+        "active": ctx.store.count("permits", {"status": "active"}),
+        "suspended": ctx.store.count("permits", {"status": "suspended"}),
+        "renewals": window.count("permit_renewals", "renewed_at", status="recorded"),
+        "renewal_fees_cents": window.total(
+            "permit_renewals", "fee_cents", "renewed_at", status="recorded"
         ),
-        "audits": len(audits),
-        "failed_audits": sum(1 for row in audits if row["outcome"] == "fail"),
-        "open_findings": sum(
-            int(row["findings_count"]) for row in audits if row["status"] == "recorded"
+        "audits": window.count("permit_audits", "audited_at"),
+        "failed_audits": window.count("permit_audits", "audited_at", outcome="fail"),
+        "open_findings": window.total(
+            "permit_audits", "findings_count", "audited_at", status="recorded"
         ),
     }
 
