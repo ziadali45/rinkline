@@ -67,9 +67,14 @@ def _validate_conversion(store: Store, values: Record) -> None:
             f"{values['crew_size']} crew; the window is {window_hours:.1f}"
         )
     if creating(values):
-        for row in store.list("floor_conversions", where={"sheet_id": sheet["id"]}):
-            if row["status"] in ("planned", "covered"):
-                raise ConflictError(f"sheet already has conversion #{row['id']} {row['status']}")
+        live = store.list(
+            "floor_conversions",
+            where={"sheet_id": sheet["id"], "status": ("planned", "covered")},
+            limit=1,
+        )
+        if live:
+            row = live[0]
+            raise ConflictError(f"sheet already has conversion #{row['id']} {row['status']}")
 
 
 def _validate_check(store: Store, values: Record) -> None:
@@ -141,17 +146,13 @@ def conversion_position(store: Store, conversion_id: int, at: datetime) -> Recor
     starts = parse_ts(str(conversion["starts_at"]))
     ends = parse_ts(str(conversion["ends_at"]))
     cover_hours = (ends - starts).total_seconds() / 3600
-    checks = [
-        row
-        for row in store.list("conversion_thickness_checks", where={"conversion_id": conversion_id})
-        if row["status"] == "recorded"
-    ]
-    refreezes = [
-        row
-        for row in store.list("conversion_refreezes", where={"conversion_id": conversion_id})
-        if row["status"] == "recorded"
-    ]
-    latest_thickness = int(refreezes[-1]["thickness_mm"]) if refreezes else None
+    checks = store.count(
+        "conversion_thickness_checks", {"conversion_id": conversion_id, "status": "recorded"}
+    )
+    latest = store.latest(
+        "conversion_refreezes", where={"conversion_id": conversion_id, "status": "recorded"}
+    )
+    latest_thickness = int(latest["thickness_mm"]) if latest else None
     return {
         "conversion_id": conversion_id,
         "status": conversion["status"],
@@ -159,7 +160,7 @@ def conversion_position(store: Store, conversion_id: int, at: datetime) -> Recor
         "crew_hours_tenths": crew_hours_tenths(int(conversion["panels"])),
         "cover_hours_tenths": int(cover_hours * 10),
         "thickness_check_required": cover_hours > MAX_COVER_HOURS,
-        "thickness_checks": len(checks),
+        "thickness_checks": checks,
         "latest_thickness_mm": latest_thickness,
         "skating_ready": (
             latest_thickness is not None and latest_thickness >= SKATING_MIN_THICKNESS_MM
@@ -183,13 +184,13 @@ def complete_conversion(store: Store, conversion_id: int, at: str) -> Record:
 
 def conversion_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Conversions and costs over a window (manager)."""
-    rows = store.between("floor_conversions", "starts_at", start, end)
+    window = store.window(start, end)
     return {
-        "conversions": len(rows),
-        "by_event_kind": commands.counts_by(rows, "event_kind", EVENT_KINDS),
-        "panels_laid": commands.total_cents(rows, "panels"),
-        "cost_cents": commands.total_cents(rows, "cost_cents"),
-        "complete": commands.count_where(rows, "status", "complete"),
+        "conversions": window.count("floor_conversions", "starts_at"),
+        "by_event_kind": window.groups("floor_conversions", "event_kind", EVENT_KINDS, "starts_at"),
+        "panels_laid": window.total("floor_conversions", "panels", "starts_at"),
+        "cost_cents": window.total("floor_conversions", "cost_cents", "starts_at"),
+        "complete": window.count("floor_conversions", "starts_at", status="complete"),
     }
 
 
