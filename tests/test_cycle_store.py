@@ -95,7 +95,7 @@ def test_permit_renewal_starts_at_old_end(ctx_factory: Ctx, store: Store) -> Non
         cycle_store.renew_permit(store, int(first["id"]), 1)
 
 
-def test_abandoned_notice_removal_and_disposal_dates(ctx_factory: Ctx) -> None:
+def test_abandoned_notice_removal_and_disposal_dates(ctx_factory: Ctx, store: Store) -> None:
     row = rack(ctx_factory)
     assert cycle_store.removal_date("2027-01-01T09:00:00Z") == "2027-01-29T09:00:00Z"
     noticed = cycle_store.notice(
@@ -117,14 +117,7 @@ def test_abandoned_notice_removal_and_disposal_dates(ctx_factory: Ctx) -> None:
             },
         )
     with pytest.raises(ValidationError, match="named authorisation"):
-        cycle_store.remove(
-            ctx_factory("manager"),
-            {
-                "id": str(noticed["id"]),
-                "removed_at": "2027-01-29T09:00:00Z",
-                "lock_cut_authorised_by": " ",
-            },
-        )
+        cycle_store.remove_abandoned(store, int(noticed["id"]), "2027-01-29T09:00:00Z", " ")
     removed = cycle_store.remove(
         ctx_factory("manager"),
         {

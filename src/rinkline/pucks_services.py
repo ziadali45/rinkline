@@ -189,7 +189,7 @@ def pucks_summary(store: Store, start: datetime, end: datetime) -> Record:
         "returned": w.total("puck_issues", "returned", "issued_at"),
         "shortfall_cents": w.total("puck_issues", "shortfall_cents", "issued_at"),
         "culled": w.total("puck_culls", "culled", "culled_at"),
-        "culls_by_reason": w.groups("puck_culls", "reason", CULL_REASONS, "culled_at"),
+        "culls_by_reason": w.totals_by("puck_culls", "reason", "culled", CULL_REASONS, "culled_at"),
         "freezer_checks": w.count("puck_freezer_checks", "checked_at"),
         "freezer_checks_failed": w.count("puck_freezer_checks", "checked_at", passed=0),
         "on_hand": store.sum_field("puck_batches", "on_hand"),

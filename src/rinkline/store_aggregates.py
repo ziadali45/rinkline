@@ -141,6 +141,37 @@ class AggregateQueries:
             counts[_group_key(row["grp"])] = int(row["n"])
         return counts
 
+    def group_totals(
+        self,
+        table: str,
+        field: str,
+        sum_field: str,
+        *,
+        window: tuple[str, datetime, datetime] | None = None,
+        choices: tuple[str, ...] = (),
+    ) -> dict[str, int]:
+        """Exact integer sums of ``sum_field`` per ``field`` value.
+
+        The quantity twin of :meth:`group_counts`: culls by reason
+        must report pucks culled, not cull events, grouped in SQL
+        with every declared choice seeded at zero.
+        """
+        columns = self.spec(table).columns
+        if field not in columns or sum_field not in columns:
+            raise ValidationError(f"cannot group {table} by {field!r}")
+        text_window = None
+        if window is not None:
+            text_window = (window[0], format_ts(window[1]), format_ts(window[2]))
+        clauses, params = self._window_clauses(table, text_window, None)
+        sql = f"SELECT {_q(field)} AS grp, COALESCE(SUM({_q(sum_field)}), 0) AS n FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += f" GROUP BY {_q(field)}"
+        totals = dict.fromkeys(choices, 0)
+        for row in self.conn.execute(sql, params):
+            totals[_group_key(row["grp"])] = int(row["n"])
+        return totals
+
     def group_counts_by(
         self,
         table: str,
@@ -274,3 +305,20 @@ class Window:
         """
         window = (window_field, self.start, self.end) if window_field else None
         return self._queries.group_counts(table, field, window=window, choices=choices)
+
+    def totals_by(
+        self,
+        table: str,
+        field: str,
+        sum_field: str,
+        choices: tuple[str, ...],
+        window_field: str,
+    ) -> dict[str, int]:
+        """Windowed quantity sums per ``field`` value, seeded zeroes."""
+        return self._queries.group_totals(
+            table,
+            field,
+            sum_field,
+            window=(window_field, self.start, self.end),
+            choices=choices,
+        )

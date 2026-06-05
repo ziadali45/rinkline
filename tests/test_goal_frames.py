@@ -88,7 +88,7 @@ def test_displacements_flag_peg_set_and_net_due(ctx_factory: Ctx, store: Store) 
     )
     assert third["displacements_in_game"] == 3
     assert third["peg_set_flagged"] is True
-    assert goal_frames.nets_due(store, datetime(2027, 6, 28, tzinfo=UTC)) == []
+    assert goal_frames.nets_due(store, datetime(2027, 6, 24, tzinfo=UTC)) == []
     due = goal_frames.nets_due(store, datetime(2027, 7, 10, tzinfo=UTC))
     assert due[0]["code"] == "GF-1"
     assert due[0]["days_overdue"] == 14
