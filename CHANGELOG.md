@@ -8,6 +8,14 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-27
+
+### Added
+
+- Community slices through migration 302 and grouped quantity
+  totals in the store aggregates.
+
+
 ## 0.4.0 - 2026-12-27
 
 ### Added
