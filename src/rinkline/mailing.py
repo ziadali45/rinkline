@@ -23,7 +23,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import commands
-from rinkline.dates import format_ts, parse_ts
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -56,9 +56,16 @@ def _validate_subscriber(store: Store, values: Record) -> None:
     mailing_list = _list(store, int(values["list_id"]))
     if mailing_list["status"] != "active":
         raise ConflictError(f"list #{mailing_list['id']} is {mailing_list['status']}")
-    for row in store.list("mailing_subscribers", where={"list_id": mailing_list["id"]}):
-        if str(row["address"]).lower() != str(values["address"]).lower():
-            continue
+    # Case-insensitive address match runs in SQL (LOWER on both
+    # sides, value bound); only same-address rows on this list
+    # ever leave the database, however large the list grows.
+    rows = store.list_lower(
+        "mailing_subscribers",
+        "address",
+        str(values["address"]),
+        where={"list_id": mailing_list["id"]},
+    )
+    for row in rows:
         if row["status"] == "subscribed":
             raise ConflictError("that address is already subscribed")
         if (
@@ -164,12 +171,17 @@ def record_campaign(
         )
         suppressed = 0
         for address in hard_bounced:
-            for row in store.list(
-                "mailing_subscribers", where={"list_id": list_id, "status": "subscribed"}
-            ):
-                if str(row["address"]).lower() == address.lower():
-                    store.transition("mailing_subscribers", int(row["id"]), "suppressed")
-                    suppressed += 1
+            # One bound LOWER match per bounced address, not a scan
+            # of every subscribed row per address.
+            rows = store.list_lower(
+                "mailing_subscribers",
+                "address",
+                address,
+                where={"list_id": list_id, "status": "subscribed"},
+            )
+            for row in rows:
+                store.transition("mailing_subscribers", int(row["id"]), "suppressed")
+                suppressed += 1
         if int(campaign["bounce_rate_bps"]) > BOUNCE_FLAG_BPS:
             campaign = store.transition("mailing_campaigns", int(campaign["id"]), "flagged")
     campaign["suppressed"] = suppressed
@@ -180,30 +192,40 @@ def record_campaign(
 def list_position(store: Store, list_id: int) -> Record:
     """Subscriber counts by state for one list."""
     mailing_list = _list(store, list_id)
-    subscribers = store.list("mailing_subscribers", where={"list_id": list_id})
+    by_status = store.group_counts(
+        "mailing_subscribers",
+        "status",
+        where={"list_id": list_id},
+        choices=("subscribed", "unsubscribed", "suppressed"),
+    )
     return {
         "list_id": list_id,
         "name": mailing_list["name"],
         "status": mailing_list["status"],
-        "subscribed": commands.count_where(subscribers, "status", "subscribed"),
-        "unsubscribed": commands.count_where(subscribers, "status", "unsubscribed"),
-        "suppressed": commands.count_where(subscribers, "status", "suppressed"),
-        "by_consent_basis": commands.counts_by(subscribers, "consent_basis", CONSENT_BASES),
+        "subscribed": by_status["subscribed"],
+        "unsubscribed": by_status["unsubscribed"],
+        "suppressed": by_status["suppressed"],
+        "by_consent_basis": store.group_counts(
+            "mailing_subscribers",
+            "consent_basis",
+            where={"list_id": list_id},
+            choices=CONSENT_BASES,
+        ),
     }
 
 
 def mailing_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Campaigns and list health over a window (manager)."""
-    campaigns = store.list_between("mailing_campaigns", "sent_at", format_ts(start), format_ts(end))
-    recipients = commands.total_cents(campaigns, "recipients")
-    bounces = commands.total_cents(campaigns, "bounces")
+    window = store.window(start, end)
+    recipients = window.total("mailing_campaigns", "recipients", "sent_at")
+    bounces = window.total("mailing_campaigns", "bounces", "sent_at")
     return {
-        "campaigns": len(campaigns),
-        "flagged": commands.count_where(campaigns, "status", "flagged"),
+        "campaigns": window.count("mailing_campaigns", "sent_at"),
+        "flagged": window.count("mailing_campaigns", "sent_at", status="flagged"),
         "recipients": recipients,
         "bounces": bounces,
         "bounce_rate_bps": bounce_rate_bps(recipients, bounces) if recipients else 0,
-        "unsubscribes": commands.total_cents(campaigns, "unsubscribes"),
+        "unsubscribes": window.total("mailing_campaigns", "unsubscribes", "sent_at"),
         "lists_active": store.count("mailing_lists", {"status": "active"}),
     }
 
