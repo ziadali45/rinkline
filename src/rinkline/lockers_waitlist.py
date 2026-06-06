@@ -49,16 +49,20 @@ cancel_waitlist = commands.transitioner("locker_waitlist", "cancelled")
 
 def queue_position(store: Store, entry: Record) -> int:
     """1-based place among live entries for the same size and zone."""
-    ahead = 0
-    for other in store.list("locker_waitlist", order="joined_at"):
-        if other["status"] not in LIVE_WAITLIST_STATUSES:
-            continue
-        if other["size"] != entry["size"] or other["zone"] != entry["zone"]:
-            continue
-        if int(other["id"]) == int(entry["id"]):
-            return ahead + 1
-        ahead += 1
-    raise ConflictError(f"waitlist entry #{entry['id']} is no longer live")
+    if entry["status"] not in LIVE_WAITLIST_STATUSES:
+        raise ConflictError(f"waitlist entry #{entry['id']} is no longer live")
+    where = {"size": entry["size"], "zone": entry["zone"], "status": LIVE_WAITLIST_STATUSES}
+    ahead = store.count_compared(
+        "locker_waitlist", "joined_at", "<", entry["joined_at"], where=where
+    )
+    tied = store.count_compared(
+        "locker_waitlist",
+        "id",
+        "<",
+        int(entry["id"]),
+        where={**where, "joined_at": entry["joined_at"]},
+    )
+    return ahead + tied + 1
 
 
 @commands.options("id")
@@ -82,13 +86,12 @@ def offer_locker(ctx: commands.Context, args: commands.Args) -> Record:
     locker = ctx.store.get("lockers", commands.require_int(args, "locker_id"))
     commands.guard_status(locker, ("available",), f"locker {locker['label']!r} is {{status}}")
     at = commands.require_date(args, "at")
-    waiting = [
-        entry
-        for entry in ctx.store.list("locker_waitlist", order="joined_at")
-        if entry["status"] == "waiting"
-        and entry["size"] == locker["size"]
-        and entry["zone"] == locker["zone"]
-    ]
+    waiting = ctx.store.list(
+        "locker_waitlist",
+        where={"status": "waiting", "size": locker["size"], "zone": locker["zone"]},
+        order="joined_at",
+        limit=1,
+    )
     if not waiting:
         raise ConflictError(f"nobody queues for a {locker['size']} locker in {locker['zone']}")
     head = waiting[0]
@@ -142,12 +145,17 @@ def expire_offers(ctx: commands.Context, args: commands.Args) -> Record:
     at = commands.require_date(args, "at")
     expired_ids: list[int] = []
     with ctx.store.transaction():
-        for entry in ctx.store.list("locker_waitlist", order="joined_at"):
-            if entry["status"] != "offered":
-                continue
-            if parse_ts(str(entry["offer_expires_at"])) < at:
-                ctx.store.transition("locker_waitlist", int(entry["id"]), "expired")
-                expired_ids.append(int(entry["id"]))
+        lapsed = ctx.store.list_compared(
+            "locker_waitlist",
+            "offer_expires_at",
+            "<",
+            format_ts(at),
+            where={"status": "offered"},
+            order="joined_at",
+        )
+        for entry in lapsed:
+            ctx.store.transition("locker_waitlist", int(entry["id"]), "expired")
+            expired_ids.append(int(entry["id"]))
     return {"at": format_ts(at), "expired_ids": expired_ids, "expired": len(expired_ids)}
 
 

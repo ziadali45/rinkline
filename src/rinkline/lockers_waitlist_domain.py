@@ -18,20 +18,23 @@ LIVE_WAITLIST_STATUSES = ("waiting", "offered")
 
 
 def _validate_waitlist(store: Store, values: Record) -> None:
-    holder = str(values["holder_name"]).lower()
-    for other in store.list("locker_waitlist"):
-        if other["status"] not in LIVE_WAITLIST_STATUSES or other["id"] == values.get("id"):
-            continue
-        same = (
-            str(other["holder_name"]).lower() == holder
-            and other["size"] == values["size"]
-            and other["zone"] == values["zone"]
+    # Same-holder match is case-insensitive in SQL; size, zone,
+    # and live status narrow in the same bound query.
+    rows = store.list_lower(
+        "locker_waitlist",
+        "holder_name",
+        str(values["holder_name"]),
+        where={
+            "size": values["size"],
+            "zone": values["zone"],
+            "status": LIVE_WAITLIST_STATUSES,
+        },
+    )
+    if any(other["id"] != values.get("id") for other in rows):
+        raise ConflictError(
+            f"{values['holder_name']!r} already queues for a {values['size']} "
+            f"locker in {values['zone']}"
         )
-        if same:
-            raise ConflictError(
-                f"{values['holder_name']!r} already queues for a {values['size']} "
-                f"locker in {values['zone']}"
-            )
 
 
 WAITLIST_SPEC = Spec(
