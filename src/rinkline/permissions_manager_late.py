@@ -360,4 +360,8 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
         "leagues position "
         "series-position shoes summary"
     ),
+    "snooker": ("breaks cues frames matches player-position players position summary tables"),
+    "golf": ("carts courses holes player-position players position rounds scores summary"),
+    "cricket": ("balls kit matches pitches player-position players position summary teams"),
+    "pickleball": ("courts games matches paddles player-position players position rallies summary"),
 }

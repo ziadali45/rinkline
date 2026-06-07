@@ -148,4 +148,10 @@ SLICE_NAMES_LATE = (
     "athletics_club",
     "karate_club",
     "bowling_club",
+    # Cue, green, pitch, and court: snooker, golf, cricket,
+    # and pickleball.
+    "snooker_club",
+    "golf_club",
+    "cricket_club",
+    "pickleball_club",
 )

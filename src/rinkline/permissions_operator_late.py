@@ -204,4 +204,29 @@ OPERATOR_GROUPS_LATE: dict[str, str] = {
         "league-add league-reinstate league-retire league-suspend shoes-add "
         "shoes-retire shoes-return shoes-sideline"
     ),
+    "snooker": (
+        "break cue-add cue-retire cue-return cue-sideline frame "
+        "match-cancel match-schedule match-start player-add "
+        "player-reinstate player-retire player-suspend table-add "
+        "table-retire table-return table-sideline"
+    ),
+    "golf": (
+        "cart-add cart-retire cart-return cart-sideline course-add "
+        "course-retire course-return course-sideline hole-add "
+        "player-add player-reinstate player-retire player-suspend "
+        "round-cancel round-schedule round-start score"
+    ),
+    "cricket": (
+        "ball kit-add kit-retire kit-return kit-sideline match-cancel "
+        "match-schedule match-start pitch-add pitch-retire pitch-return "
+        "pitch-sideline player-add player-reinstate player-retire "
+        "player-suspend team-add team-reinstate team-retire "
+        "team-suspend"
+    ),
+    "pickleball": (
+        "court-add court-retire court-return court-sideline game "
+        "match-cancel match-schedule match-start paddle-add "
+        "paddle-retire paddle-return paddle-sideline player-add "
+        "player-reinstate player-retire player-suspend rally"
+    ),
 }
