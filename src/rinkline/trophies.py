@@ -22,7 +22,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from rinkline import commands
-from rinkline.dates import parse_ts
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, money, ref, spec, stamp, status, text
 from rinkline.store_spec import creating
@@ -55,11 +55,12 @@ def _validate_winner(store: Store, values: Record) -> None:
         raise ConflictError(f"trophy #{trophy['id']} is retired")
     values["engraving_cents"] = engraving_cents(str(values["engraved_text"]))
     if creating(values):
-        for row in store.list(
-            "trophy_winners", where={"trophy_id": trophy["id"], "season": values["season"]}
-        ):
-            if row["status"] == "recorded":
-                raise ConflictError(f"{trophy['name']} already has a {values['season']} winner")
+        recorded = store.count(
+            "trophy_winners",
+            {"trophy_id": trophy["id"], "season": values["season"], "status": "recorded"},
+        )
+        if recorded:
+            raise ConflictError(f"{trophy['name']} already has a {values['season']} winner")
 
 
 def _validate_custody(store: Store, values: Record) -> None:
@@ -170,13 +171,17 @@ def return_trophy(store: Store, custody_id: int, returned_at: str, condition_in:
 
 def honours_list(store: Store, season: str) -> list[Record]:
     """Public honours for a season: trophy, competition, winner."""
-    rows = []
-    for winner in store.list(
+    winners = store.list(
         "trophy_winners",
         where={"season": season, "status": "recorded"},
         order="won_at",
-    ):
-        trophy = _trophy(store, int(winner["trophy_id"]))
+    )
+    trophies = store.get_many("trophies", [int(winner["trophy_id"]) for winner in winners])
+    rows = []
+    for winner in winners:
+        trophy = trophies.get(int(winner["trophy_id"]))
+        if trophy is None:  # dangling reference refuses as get() did
+            trophy = _trophy(store, int(winner["trophy_id"]))
         rows.append(
             {
                 "trophy": trophy["name"],
@@ -191,22 +196,21 @@ def honours_list(store: Store, season: str) -> list[Record]:
 
 def trophies_summary(store: Store, at: datetime) -> Record:
     """Cabinet, loans, overdue returns, stale valuations (manager)."""
-    trophies = store.list("trophies")
-    custody = store.list("trophy_custody", where={"status": "out"})
-    overdue = [row for row in custody if parse_ts(str(row["return_due_at"])) < at]
-    stale = [
-        row
-        for row in trophies
-        if row["status"] != "retired"
-        and at > parse_ts(str(row["valued_at"])) + timedelta(days=VALUATION_VALID_DAYS)
-    ]
+    # Every figure is a bound aggregate: overdue is a due-date
+    # comparison and stale is valued_at before at-minus-a-year,
+    # the same strict inequalities the Python scan applied.
+    stale_before = format_ts(at - timedelta(days=VALUATION_VALID_DAYS))
     return {
-        "trophies": len(trophies),
-        "in_cabinet": commands.count_where(trophies, "status", "in_cabinet"),
-        "on_loan": commands.count_where(trophies, "status", "on_loan"),
-        "overdue_returns": len(overdue),
-        "stale_valuations": len(stale),
-        "insured_value_cents": commands.total_cents(trophies, "insurance_value_cents"),
+        "trophies": store.count("trophies"),
+        "in_cabinet": store.count("trophies", {"status": "in_cabinet"}),
+        "on_loan": store.count("trophies", {"status": "on_loan"}),
+        "overdue_returns": store.count_compared(
+            "trophy_custody", "return_due_at", "<", format_ts(at), where={"status": "out"}
+        ),
+        "stale_valuations": store.count_compared(
+            "trophies", "valued_at", "<", stale_before, exclude={"status": "retired"}
+        ),
+        "insured_value_cents": store.sum_field("trophies", "insurance_value_cents"),
     }
 
 
