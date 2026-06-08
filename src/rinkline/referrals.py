@@ -61,11 +61,11 @@ def _validate_referral(store: Store, values: Record) -> None:
             raise ConflictError(f"referral code {code['code']} is {code['status']}")
         if str(values["referred_email"]).lower() == str(code["owner_email"]).lower():
             raise ValidationError("a member cannot refer themselves")
-        for other in store.list("referrals"):
-            if str(other["referred_email"]).lower() == str(values["referred_email"]).lower():
-                raise ConflictError(
-                    f"{values['referred_email']} was already referred under another code"
-                )
+        claimed = store.list_lower("referrals", "referred_email", str(values["referred_email"]))
+        if claimed:
+            raise ConflictError(
+                f"{values['referred_email']} was already referred under another code"
+            )
     if values["status"] == "qualified":
         if not values.get("qualified_at"):
             raise ValidationError("qualified referrals need qualified_at")
@@ -266,22 +266,19 @@ def expire_rewards(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Referral funnel and reward liability (manager)."""
-    referrals = commands.window_rows(ctx.store, "referrals", "signed_up_at", args)
-    rewards = ctx.store.list("referral_rewards")
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    rewards = ctx.store.group_totals(
+        "referral_rewards", "status", "amount_cents", choices=("issued", "redeemed", "expired")
+    )
     return {
-        "referrals": len(referrals),
-        "qualified": sum(1 for row in referrals if row["status"] == "qualified"),
-        "pending": sum(1 for row in referrals if row["status"] == "pending"),
-        "rewards_issued_cents": sum(int(row["amount_cents"]) for row in rewards),
-        "rewards_redeemed_cents": sum(
-            int(row["amount_cents"]) for row in rewards if row["status"] == "redeemed"
-        ),
-        "rewards_outstanding_cents": sum(
-            int(row["amount_cents"]) for row in rewards if row["status"] == "issued"
-        ),
-        "breakage_cents": sum(
-            int(row["amount_cents"]) for row in rewards if row["status"] == "expired"
-        ),
+        "referrals": window.count("referrals", "signed_up_at"),
+        "qualified": window.count("referrals", "signed_up_at", status="qualified"),
+        "pending": window.count("referrals", "signed_up_at", status="pending"),
+        "rewards_issued_cents": sum(rewards.values()),
+        "rewards_redeemed_cents": rewards["redeemed"],
+        "rewards_outstanding_cents": rewards["issued"],
+        "breakage_cents": rewards["expired"],
     }
 
 
