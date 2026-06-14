@@ -224,6 +224,35 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline astronomy telescope-add` | manager | `--code`, `--kind`, `--aperture-mm`, `--focal-mm`, `--serviced-at` | Register a telescope (manager). |
 | `rinkline astronomy telescopes` | manager | `--kind`, `--status`, `--limit` | Telescope register (manager). |
 | `rinkline astronomy telescopes-due` | manager | `--at`, `--within-days` | Telescope services lapsing soon (manager). |
+| `rinkline athletics athlete-add` | operator | `--code`, `--name`, `--email`, `--category` | Register an athlete in a category. |
+| `rinkline athletics athlete-position` | manager | `--id` | Athlete points and records (manager). |
+| `rinkline athletics athlete-reinstate` | operator | `--id` | Reinstate a suspended athlete. |
+| `rinkline athletics athlete-retire` | operator | `--id` | Retire an athlete for good. |
+| `rinkline athletics athlete-suspend` | operator | `--id` | Suspend an athlete. |
+| `rinkline athletics athletes` | manager | `--category`, `--status`, `--limit` | Athletes with categories (manager). |
+| `rinkline athletics catalogue` | viewer | — | Events, categories, and surfaces. |
+| `rinkline athletics entries` | manager | `--event-kind`, `--status`, `--meet-id`, `--athlete-id`, `--limit` | Entries by event (manager). |
+| `rinkline athletics entry-add` | operator | `--meet-id`, `--athlete-id`, `--event-kind`, `--member-kind` | Enter an athlete in one event. |
+| `rinkline athletics entry-withdraw` | operator | `--id`, `--withdrawn-at` | Withdraw an entry for a ladder refund. |
+| `rinkline athletics event-position` | manager | `--event-kind` | Event entries and best mark (manager). |
+| `rinkline athletics meet-finish` | operator | `--id` | Finish a meet with no open entries. |
+| `rinkline athletics meet-schedule` | operator | `--code`, `--name`, `--track-id`, `--starts-at` | Schedule a meet on a track. |
+| `rinkline athletics meet-start` | operator | `--id` | Start a scheduled meet. |
+| `rinkline athletics meets` | manager | `--status`, `--track-id`, `--limit` | Meets by status (manager). |
+| `rinkline athletics position` | manager | `--id` | Meet entries, points, fees (manager). |
+| `rinkline athletics qualifying-position` | manager | `--meet-id`, `--category` | Meet qualifiers by category (manager). |
+| `rinkline athletics quote` | viewer | `--event-kind`, `--member-kind`, `--mark`, `--wind-tenths` | Points, wind legality, attempts, and fee. |
+| `rinkline athletics result` | operator | `--entry-id`, `--mark`, `--wind-tenths`, `--recorded-at` | Record a mark with its wind reading. |
+| `rinkline athletics results` | manager | `--status`, `--entry-id`, `--limit` | Recorded marks and wind (manager). |
+| `rinkline athletics start` | operator | `--entry-id`, `--reaction-ms`, `--started-at` | Record a reaction time at the gun. |
+| `rinkline athletics starts` | manager | `--status`, `--entry-id`, `--limit` | Reaction times (manager). |
+| `rinkline athletics summary` | manager | `--from`, `--to` | Athletics club summary (manager). |
+| `rinkline athletics track-add` | operator | `--code`, `--name`, `--lanes`, `--surface` | Register a track by lanes and surface. |
+| `rinkline athletics track-position` | manager | `--id` | Track meets and points (manager). |
+| `rinkline athletics track-retire` | operator | `--id` | Retire a track for good. |
+| `rinkline athletics track-return` | operator | `--id` | Return a track to service. |
+| `rinkline athletics track-sideline` | operator | `--id` | Sideline a track. |
+| `rinkline athletics tracks` | manager | `--surface`, `--status`, `--limit` | Tracks by surface (manager). |
 | `rinkline auction bids` | manager | `--status`, `--lot-id`, `--limit` | Bids on a lot (manager). |
 | `rinkline auction cancel-lot` | manager | `--lot-id` | Cancel a lot with no bids (manager). |
 | `rinkline auction catalogue` | viewer | — | Auction increment and deposit rules. |
@@ -235,6 +264,41 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline auction relist-lot` | manager | `--lot-id`, `--opens-at`, `--closes-at` | Relist an unsold lot (manager). |
 | `rinkline auction settle` | manager | `--lot-id`, `--paid-cents`, `--paid-at`, `--method` | Record a winner payment (manager). |
 | `rinkline auction summary` | manager | `--from`, `--to` | Auction summary (manager). |
+| `rinkline backgammon board-add` | operator | `--code`, `--name`, `--material` | Register a board by material. |
+| `rinkline backgammon board-position` | manager | `--id` | Board matches by status (manager). |
+| `rinkline backgammon board-retire` | operator | `--id` | Retire a board for good. |
+| `rinkline backgammon board-return` | operator | `--id` | Return a board to service. |
+| `rinkline backgammon board-sideline` | operator | `--id` | Sideline a board. |
+| `rinkline backgammon boards` | manager | `--material`, `--status`, `--limit` | Boards by material (manager). |
+| `rinkline backgammon catalogue` | viewer | — | Materials, cube values, game kinds. |
+| `rinkline backgammon cube` | operator | `--match-id`, `--current-cube`, `--taken` | Price a double, taken or dropped. |
+| `rinkline backgammon cubes` | manager | — | Games by cube value and kind (manager). |
+| `rinkline backgammon dice-add` | operator | `--code`, `--precision`, `--diameter-tenths-mm` | Register a dice set. |
+| `rinkline backgammon dice-retire` | operator | `--id` | Retire a dice set for good. |
+| `rinkline backgammon dice-return` | operator | `--id` | Return a dice set to service. |
+| `rinkline backgammon dice-sets` | manager | `--status`, `--precision`, `--limit` | Dice sets (manager). |
+| `rinkline backgammon dice-sideline` | operator | `--id` | Sideline a dice set. |
+| `rinkline backgammon game` | operator | `--match-id`, `--winner-id`, `--cube-value`, `--loser-borne-off`, `--loser-on-bar`, `--loser-in-home`, `--played-at` | Record one game and its cube. |
+| `rinkline backgammon games` | manager | `--status`, `--kind`, `--match-id`, `--limit` | Recorded games (manager). |
+| `rinkline backgammon leaderboard` | manager | `--limit` | Players ranked by matches won (manager). |
+| `rinkline backgammon match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline backgammon match-schedule` | operator | `--board-id`, `--player-id`, `--opponent-id`, `--starts-at`, `--member-kind`, `--target-points` | Book a match to a points target. |
+| `rinkline backgammon match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline backgammon matches` | manager | `--status`, `--board-id`, `--player-id`, `--opponent-id`, `--limit` | Matches by status (manager). |
+| `rinkline backgammon player-add` | operator | `--code`, `--name`, `--email`, `--rating` | Register a player at a rating. |
+| `rinkline backgammon player-position` | manager | `--id` | Player games and points (manager). |
+| `rinkline backgammon player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline backgammon player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline backgammon player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline backgammon players` | manager | `--status`, `--limit` | Players with ratings (manager). |
+| `rinkline backgammon position` | manager | `--id` | Match score and Crawford standing (manager). |
+| `rinkline backgammon quote` | viewer | `--target-points`, `--member-kind` | Opening pips, Crawford line, and fee. |
+| `rinkline backgammon recent-games` | manager | `--limit` | Latest games by kind and cube (manager). |
+| `rinkline backgammon roll` | operator | `--match-id`, `--player-id`, `--first-die`, `--second-die`, `--position`, `--rolled-at` | Record a roll against its position. |
+| `rinkline backgammon roll-void` | operator | `--id` | Void a recorded roll. |
+| `rinkline backgammon rolls` | manager | `--status`, `--match-id`, `--player-id`, `--limit` | Recorded rolls (manager). |
+| `rinkline backgammon summary` | manager | `--from`, `--to` | Backgammon club summary (manager). |
+| `rinkline backgammon targets` | manager | — | Matches by target length (manager). |
 | `rinkline backups catalogue` | viewer | — | Backup kinds and media. |
 | `rinkline backups drill` | admin | `--backup-id`, `--drilled-at`, `--rows-recovered`, `--minutes`, `--operator-name` | Run a restore drill (admin). |
 | `rinkline backups position` | admin | — | Verified and untested backups (admin). |
@@ -269,6 +333,46 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline badminton shuttles` | operator | `--id`, `--shuttles-used` | Settle shuttles a match consumed. |
 | `rinkline badminton summary` | manager | `--from`, `--to` | Badminton summary (manager). |
 | `rinkline badminton walkover` | operator | `--id`, `--winner` | Award a match by walkover. |
+| `rinkline baseball at-bat` | operator | `--player-id`, `--hits`, `--at-bats` | Add a batting line to a register. |
+| `rinkline baseball bat-add` | operator | `--code`, `--length-inches`, `--material` | Register a bat by length. |
+| `rinkline baseball bat-retire` | operator | `--id` | Retire a bat for good. |
+| `rinkline baseball bat-return` | operator | `--id` | Return a bat to service. |
+| `rinkline baseball bat-sideline` | operator | `--id` | Sideline a bat. |
+| `rinkline baseball bats` | manager | `--material`, `--status`, `--length-inches`, `--limit` | Bats (manager). |
+| `rinkline baseball catalogue` | viewer | — | Age bands, surfaces, positions, innings. |
+| `rinkline baseball diamond-add` | operator | `--code`, `--name`, `--surface` | Register a diamond by surface. |
+| `rinkline baseball diamond-retire` | operator | `--id` | Retire a diamond for good. |
+| `rinkline baseball diamond-return` | operator | `--id` | Return a diamond to service. |
+| `rinkline baseball diamond-sideline` | operator | `--id` | Sideline a diamond. |
+| `rinkline baseball diamonds` | manager | `--surface`, `--status`, `--limit` | Diamonds by surface (manager). |
+| `rinkline baseball game-cancel` | operator | `--id`, `--cancelled-at` | Cancel a game for a ladder refund. |
+| `rinkline baseball game-schedule` | operator | `--diamond-id`, `--home-team-id`, `--away-team-id`, `--starts-at`, `--member-kind`, `--age-band` | Book a game on a diamond. |
+| `rinkline baseball game-start` | operator | `--id` | Start a scheduled game. |
+| `rinkline baseball games` | manager | `--status`, `--age-band`, `--diamond-id`, `--home-team-id`, `--away-team-id`, `--limit` | Games by status and age band (manager). |
+| `rinkline baseball half` | operator | `--game-id`, `--runs`, `--hits`, `--outs`, `--played-at` | Record the next half-inning. |
+| `rinkline baseball half-void` | operator | `--id` | Void the latest half-inning. |
+| `rinkline baseball halves` | manager | `--status`, `--half`, `--game-id`, `--batting-team-id`, `--inning`, `--limit` | Recorded half-innings (manager). |
+| `rinkline baseball pitching` | manager | `--status`, `--age-band`, `--game-id`, `--player-id`, `--limit` | Pitching lines (manager). |
+| `rinkline baseball pitching-record` | operator | `--game-id`, `--player-id`, `--pitches`, `--outs-recorded`, `--earned-runs`, `--recorded-at` | Record a pitching line. |
+| `rinkline baseball player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position` | Register a player for a roster. |
+| `rinkline baseball player-position` | manager | `--id` | Player averages and pitching (manager). |
+| `rinkline baseball player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline baseball player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline baseball player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline baseball players` | manager | `--status`, `--position`, `--team-id`, `--limit` | Players by team and position (manager). |
+| `rinkline baseball position` | manager | `--id` | Game halves and score (manager). |
+| `rinkline baseball quote` | viewer | `--age-band`, `--member-kind` | Innings, pitch ceiling, mercy line, fee. |
+| `rinkline baseball recent-games` | manager | `--limit` | Latest finished games (manager). |
+| `rinkline baseball runs` | manager | — | Runs and hits by half (manager). |
+| `rinkline baseball standings` | manager | `--limit` | Teams ranked by wins (manager). |
+| `rinkline baseball summary` | manager | `--from`, `--to` | Baseball club summary (manager). |
+| `rinkline baseball surfaces` | manager | — | Games by diamond surface (manager). |
+| `rinkline baseball team-add` | operator | `--code`, `--name`, `--captain-name` | Register a roster under its captain. |
+| `rinkline baseball team-position` | manager | `--id` | Team standings inputs (manager). |
+| `rinkline baseball team-reinstate` | operator | `--id` | Reinstate a suspended roster. |
+| `rinkline baseball team-retire` | operator | `--id` | Retire a roster for good. |
+| `rinkline baseball team-suspend` | operator | `--id` | Suspend a roster. |
+| `rinkline baseball teams` | manager | `--status`, `--limit` | Teams (manager). |
 | `rinkline battery catalogue` | viewer | — | Chemistries and floors. |
 | `rinkline battery cycle` | operator | `--unit-id`, `--started-at`, `--ended-at`, `--energy-in-tenths`, `--energy-out-tenths`, `--saving-cents` | Record a full cycle. |
 | `rinkline battery deliver` | operator | `--id`, `--delivered-tenths`, `--at` | Close a dispatch. |
@@ -403,6 +507,40 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline bootoven ovens` | viewer | `--status`, `--limit` | Boot ovens. |
 | `rinkline bootoven punch` | operator | `--customer-name`, `--spot`, `--millimetres`, `--pressed-at` | Punch a shell spot. |
 | `rinkline bootoven summary` | manager | `--from`, `--to` | Boot oven summary (manager). |
+| `rinkline bowling bowler-add` | operator | `--code`, `--name`, `--email`, `--average-pins` | Register a bowler at an average. |
+| `rinkline bowling bowler-position` | manager | `--id` | Bowler totals and strikes (manager). |
+| `rinkline bowling bowler-reinstate` | operator | `--id` | Reinstate a suspended bowler. |
+| `rinkline bowling bowler-retire` | operator | `--id` | Retire a bowler for good. |
+| `rinkline bowling bowler-suspend` | operator | `--id` | Suspend a bowler. |
+| `rinkline bowling bowlers` | manager | `--status`, `--limit` | Bowlers with averages (manager). |
+| `rinkline bowling catalogue` | viewer | — | Oil patterns and member kinds. |
+| `rinkline bowling frame` | operator | `--game-id`, `--first-pins`, `--second-pins`, `--third-pins`, `--rolled-at` | Record one frame of pins. |
+| `rinkline bowling frames` | manager | `--status`, `--game-id`, `--limit` | Recorded frames (manager). |
+| `rinkline bowling game-cancel` | operator | `--id`, `--cancelled-at` | Cancel a game for a ladder refund. |
+| `rinkline bowling game-schedule` | operator | `--lane-id`, `--bowler-id`, `--league-id`, `--started-at`, `--member-kind` | Book a game on a lane. |
+| `rinkline bowling game-start` | operator | `--id` | Start a scheduled game. |
+| `rinkline bowling games` | manager | `--status`, `--lane-id`, `--bowler-id`, `--league-id`, `--limit` | Games by status (manager). |
+| `rinkline bowling lane-add` | operator | `--code`, `--name`, `--oil-pattern` | Register a lane by oil pattern. |
+| `rinkline bowling lane-position` | manager | `--id` | Lane games and pins (manager). |
+| `rinkline bowling lane-retire` | operator | `--id` | Retire a lane for good. |
+| `rinkline bowling lane-return` | operator | `--id` | Return a lane to service. |
+| `rinkline bowling lane-sideline` | operator | `--id` | Sideline a lane. |
+| `rinkline bowling lanes` | manager | `--oil-pattern`, `--status`, `--limit` | Lanes by oil pattern (manager). |
+| `rinkline bowling league-add` | operator | `--code`, `--name`, `--starts-at` | Register a league from its first night. |
+| `rinkline bowling league-position` | manager | `--id` | League games and pins (manager). |
+| `rinkline bowling league-reinstate` | operator | `--id` | Reinstate a suspended league. |
+| `rinkline bowling league-retire` | operator | `--id` | Retire a league for good. |
+| `rinkline bowling league-suspend` | operator | `--id` | Suspend a league. |
+| `rinkline bowling leagues` | manager | `--status`, `--limit` | Leagues by status (manager). |
+| `rinkline bowling position` | manager | `--id` | Game frames and running scores (manager). |
+| `rinkline bowling quote` | viewer | `--average-pins`, `--member-kind`, `--scratch-total` | Handicap, handicapped total, and game fee. |
+| `rinkline bowling series-position` | manager | `--id` | Latest three-game series (manager). |
+| `rinkline bowling shoes` | manager | `--status`, `--size-tenths`, `--limit` | Hire shoes by size (manager). |
+| `rinkline bowling shoes-add` | operator | `--code`, `--size-tenths` | Register hire shoes by size. |
+| `rinkline bowling shoes-retire` | operator | `--id` | Retire shoes for good. |
+| `rinkline bowling shoes-return` | operator | `--id` | Return shoes to service. |
+| `rinkline bowling shoes-sideline` | operator | `--id` | Sideline a pair of shoes. |
+| `rinkline bowling summary` | manager | `--from`, `--to` | Bowling club summary (manager). |
 | `rinkline bowls catalogue` | viewer | — | Divisions and surfaces. |
 | `rinkline bowls coaching` | manager | `--status`, `--limit` | Coaching register (manager). |
 | `rinkline bowls coaching-book` | operator | `--player-id`, `--coach-name`, `--starts-at`, `--ends-at`, `--players` | Book a coaching session. |
@@ -430,6 +568,38 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline bowls team-add` | manager | `--code`, `--name`, `--division`, `--captain-name`, `--captain-email` | Add a team (manager). |
 | `rinkline bowls team-position` | manager | `--team-id` | One team's points (manager). |
 | `rinkline bowls teams` | manager | `--division`, `--status`, `--limit` | Team register (manager). |
+| `rinkline boxing bout-cancel` | operator | `--id`, `--cancelled-at` | Cancel a bout for a ladder refund. |
+| `rinkline boxing bout-schedule` | operator | `--ring-id`, `--red-id`, `--blue-id`, `--rounds-scheduled`, `--starts-at`, `--member-kind` | Match two cleared boxers of one class. |
+| `rinkline boxing bout-start` | operator | `--id` | Start a scheduled bout. |
+| `rinkline boxing bout-stop` | operator | `--id`, `--winner-id`, `--method` | Stop a bout early and name the winner. |
+| `rinkline boxing bouts` | manager | `--status`, `--method`, `--ring-id`, `--limit` | Bouts by status and method (manager). |
+| `rinkline boxing boxer-add` | operator | `--code`, `--name`, `--email`, `--bodyweight-grams` | Register a boxer by bodyweight. |
+| `rinkline boxing boxer-position` | manager | `--id` | Boxer record and medicals (manager). |
+| `rinkline boxing boxer-reinstate` | operator | `--id` | Reinstate a suspended boxer. |
+| `rinkline boxing boxer-retire` | operator | `--id` | Retire a boxer for good. |
+| `rinkline boxing boxer-suspend` | operator | `--id` | Suspend a boxer. |
+| `rinkline boxing boxers` | manager | `--weight-class`, `--status`, `--limit` | Boxers with bodyweights (manager). |
+| `rinkline boxing catalogue` | viewer | — | Weight classes and bout lengths. |
+| `rinkline boxing class-position` | manager | `--weight-class` | Weight class record (manager). |
+| `rinkline boxing gloves` | manager | `--status`, `--weight-ounces`, `--limit` | Gloves by weight (manager). |
+| `rinkline boxing gloves-add` | operator | `--code`, `--weight-ounces` | Register gloves at a recognised weight. |
+| `rinkline boxing gloves-retire` | operator | `--id` | Retire gloves for good. |
+| `rinkline boxing gloves-return` | operator | `--id` | Return gloves to service. |
+| `rinkline boxing gloves-sideline` | operator | `--id` | Sideline a pair of gloves. |
+| `rinkline boxing medical` | operator | `--boxer-id`, `--checked-at`, `--cleared`, `--suspension-days` | Record a medical and any suspension. |
+| `rinkline boxing medical-position` | manager | `--id` | Latest medical and suspension (manager). |
+| `rinkline boxing medicals` | manager | `--status`, `--boxer-id`, `--limit` | Medicals and suspensions (manager). |
+| `rinkline boxing position` | manager | `--id` | Bout card and leader (manager). |
+| `rinkline boxing quote` | viewer | `--bodyweight-grams`, `--member-kind`, `--rounds-scheduled` | Class, glove weight, and bout fee. |
+| `rinkline boxing ring-add` | operator | `--code`, `--name`, `--canvas-cm` | Register a ring by canvas size. |
+| `rinkline boxing ring-position` | manager | `--id` | Ring bouts and rounds (manager). |
+| `rinkline boxing ring-retire` | operator | `--id` | Retire a ring for good. |
+| `rinkline boxing ring-return` | operator | `--id` | Return a ring to service. |
+| `rinkline boxing ring-sideline` | operator | `--id` | Sideline a ring. |
+| `rinkline boxing rings` | manager | `--status`, `--limit` | Rings by status (manager). |
+| `rinkline boxing round` | operator | `--bout-id`, `--red-points`, `--blue-points`, `--red-knockdowns`, `--blue-knockdowns`, `--scored-at` | Score one round, ten-point must. |
+| `rinkline boxing rounds` | manager | `--status`, `--bout-id`, `--limit` | Scored rounds (manager). |
+| `rinkline boxing summary` | manager | `--from`, `--to` | Boxing club summary (manager). |
 | `rinkline bridge catalogue` | viewer | — | Grades, movements, and directions. |
 | `rinkline bridge deals` | manager | `--status`, `--session-id`, `--limit` | Deal register (manager). |
 | `rinkline bridge deck-add` | manager | `--code`, `--pattern` | Add a card deck (manager). |
@@ -861,6 +1031,37 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline creche room-add` | manager | `--label`, `--capacity`, `--min-age-months`, `--max-age-months`, `--hourly-cents` | Add an age-banded room (manager). |
 | `rinkline creche rooms` | manager | `--status`, `--limit` | Creche room register (manager). |
 | `rinkline creche summary` | manager | `--from`, `--to` | Creche summary over a window (manager). |
+| `rinkline cricket ball` | operator | `--match-id`, `--bowler-id`, `--batter-id`, `--runs-off-bat`, `--extras-kind`, `--extra-runs`, `--wicket`, `--bowled-at` | Score one delivery. |
+| `rinkline cricket balls` | manager | `--extras-kind`, `--status`, `--match-id`, `--bowler-id`, `--batter-id`, `--limit` | Scored deliveries (manager). |
+| `rinkline cricket catalogue` | viewer | — | Surfaces, extras kinds, player roles. |
+| `rinkline cricket kit` | manager | `--status`, `--limit` | Shared kit bags (manager). |
+| `rinkline cricket kit-add` | operator | `--code`, `--pads-pairs`, `--helmets` | Register a shared kit bag. |
+| `rinkline cricket kit-retire` | operator | `--id` | Retire a kit bag for good. |
+| `rinkline cricket kit-return` | operator | `--id` | Return a kit bag to service. |
+| `rinkline cricket kit-sideline` | operator | `--id` | Sideline a kit bag. |
+| `rinkline cricket match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline cricket match-schedule` | operator | `--pitch-id`, `--team-id`, `--opponent-name`, `--starts-at`, `--overs-limit`, `--member-kind` | Book a limited-overs match. |
+| `rinkline cricket match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline cricket matches` | manager | `--status`, `--pitch-id`, `--team-id`, `--limit` | Matches by status (manager). |
+| `rinkline cricket pitch-add` | operator | `--code`, `--name`, `--surface` | Register a pitch by surface. |
+| `rinkline cricket pitch-retire` | operator | `--id` | Retire a pitch for good. |
+| `rinkline cricket pitch-return` | operator | `--id` | Return a pitch to service. |
+| `rinkline cricket pitch-sideline` | operator | `--id` | Sideline a pitch. |
+| `rinkline cricket pitches` | manager | `--surface`, `--status`, `--limit` | Pitches by surface (manager). |
+| `rinkline cricket player-add` | operator | `--code`, `--name`, `--email`, `--role` | Register a player by role. |
+| `rinkline cricket player-position` | manager | `--id` | Player runs and wickets (manager). |
+| `rinkline cricket player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline cricket player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline cricket player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline cricket players` | manager | `--role`, `--status`, `--limit` | Players by role (manager). |
+| `rinkline cricket position` | manager | `--id` | Innings score and run rate (manager). |
+| `rinkline cricket quote` | viewer | `--overs-limit`, `--member-kind`, `--target-runs` | Bowler limit, fee, and chase rate. |
+| `rinkline cricket summary` | manager | `--from`, `--to` | Cricket club summary (manager). |
+| `rinkline cricket team-add` | operator | `--code`, `--name`, `--captain-name` | Register a side under its captain. |
+| `rinkline cricket team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline cricket team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline cricket team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline cricket teams` | manager | `--status`, `--limit` | Teams and captains (manager). |
 | `rinkline croquet bisque` | operator | `--match-id`, `--player-id`, `--taken-at` | Spend a bisque for an extra turn. |
 | `rinkline croquet catalogue` | viewer | — | Lawn surfaces and stroke kinds. |
 | `rinkline croquet lawn-add` | operator | `--code`, `--name`, `--surface` | Register a six-hoop lawn. |
@@ -1345,6 +1546,40 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline glassblowing summary` | manager | `--from`, `--to` | Glassblowing summary over a window (manager). |
 | `rinkline glassblowing tool-add` | manager | `--code`, `--name`, `--kind` | Add a tool (manager). |
 | `rinkline glassblowing tools` | manager | `--kind`, `--status`, `--limit` | Tool register (manager). |
+| `rinkline go board-add` | operator | `--code`, `--name`, `--board-size`, `--wood` | Register a board by size and wood. |
+| `rinkline go board-position` | manager | `--id` | Board matches by status (manager). |
+| `rinkline go board-retire` | operator | `--id` | Retire a board for good. |
+| `rinkline go board-return` | operator | `--id` | Return a board to service. |
+| `rinkline go board-sideline` | operator | `--id` | Sideline a board. |
+| `rinkline go boards` | manager | `--wood`, `--status`, `--board-size`, `--limit` | Boards by size and wood (manager). |
+| `rinkline go catalogue` | viewer | — | Board sizes, woods, columns, member kinds. |
+| `rinkline go ladder` | manager | `--limit` | Players ranked by wins (manager). |
+| `rinkline go match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline go match-schedule` | operator | `--board-id`, `--black-id`, `--white-id`, `--starts-at`, `--member-kind`, `--main-minutes`, `--byoyomi-periods`, `--byoyomi-seconds` | Book a match on a board. |
+| `rinkline go match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline go matches` | manager | `--status`, `--board-id`, `--black-id`, `--white-id`, `--limit` | Matches by status (manager). |
+| `rinkline go move` | operator | `--match-id`, `--colour`, `--coordinate`, `--captures`, `--played-at` | Record one move by coordinate. |
+| `rinkline go move-void` | operator | `--id` | Void the latest recorded move. |
+| `rinkline go moves` | manager | `--status`, `--colour`, `--match-id`, `--limit` | Recorded moves (manager). |
+| `rinkline go player-add` | operator | `--code`, `--name`, `--email`, `--rank` | Register a player at a rank. |
+| `rinkline go player-position` | manager | `--id` | Player matches and wins (manager). |
+| `rinkline go player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline go player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline go player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline go players` | manager | `--status`, `--rank`, `--limit` | Players with ranks (manager). |
+| `rinkline go position` | manager | `--id` | Match moves and captures (manager). |
+| `rinkline go quote` | viewer | `--black-rank`, `--white-rank`, `--member-kind` | Handicap stones, komi, and match fee. |
+| `rinkline go recent-results` | manager | `--limit` | Latest results as scoresheet text (manager). |
+| `rinkline go result` | operator | `--match-id`, `--kind`, `--black-territory`, `--white-territory`, `--black-prisoners`, `--white-prisoners`, `--winner-colour`, `--recorded-at` | Record the result and close the match. |
+| `rinkline go results` | manager | `--status`, `--kind`, `--match-id`, `--limit` | Recorded results (manager). |
+| `rinkline go sizes` | manager | — | Matches by goban size (manager). |
+| `rinkline go stone-sets` | manager | `--material`, `--status`, `--limit` | Stone sets (manager). |
+| `rinkline go stones-add` | operator | `--code`, `--material`, `--diameter-tenths-mm` | Register a stone set. |
+| `rinkline go stones-retire` | operator | `--id` | Retire a stone set for good. |
+| `rinkline go stones-return` | operator | `--id` | Return a stone set to service. |
+| `rinkline go stones-sideline` | operator | `--id` | Sideline a stone set. |
+| `rinkline go summary` | manager | `--from`, `--to` | Go club summary (manager). |
+| `rinkline go winners` | manager | — | Results by winner and kind (manager). |
 | `rinkline goalframes catalogue` | viewer | — | Sizes, peg kinds, mesh limit. |
 | `rinkline goalframes displacement` | operator | `--frame-id`, `--game-label`, `--period-number`, `--occurred-at`, `--play-stopped` | Record a frame displacement. |
 | `rinkline goalframes frame-add` | manager | `--code`, `--sheet-label`, `--size`, `--net-installed-at` | Add a goal frame (manager). |
@@ -1362,6 +1597,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline goaliekit release` | operator | `--id`, `--at` | Release dried kit back to available. |
 | `rinkline goaliekit return` | operator | `--id`, `--returned-at` | Return a loan; kit dries for a day. |
 | `rinkline goaliekit summary` | manager | `--from`, `--to` | Goalie kit summary (manager). |
+| `rinkline golf cart-add` | operator | `--code`, `--seats`, `--battery-percent` | Register a buggy. |
+| `rinkline golf cart-retire` | operator | `--id` | Retire a buggy for good. |
+| `rinkline golf cart-return` | operator | `--id` | Return a buggy to service. |
+| `rinkline golf cart-sideline` | operator | `--id` | Sideline a buggy. |
+| `rinkline golf carts` | manager | `--status`, `--limit` | Buggies (manager). |
+| `rinkline golf catalogue` | viewer | — | Tee colours and member kinds. |
+| `rinkline golf course-add` | operator | `--code`, `--name`, `--holes`, `--par`, `--slope` | Register a course by slope. |
+| `rinkline golf course-retire` | operator | `--id` | Retire a course for good. |
+| `rinkline golf course-return` | operator | `--id` | Return a course to service. |
+| `rinkline golf course-sideline` | operator | `--id` | Sideline a course. |
+| `rinkline golf courses` | manager | `--status`, `--holes`, `--limit` | Courses by status (manager). |
+| `rinkline golf hole-add` | operator | `--course-id`, `--hole-number`, `--par`, `--stroke-index`, `--length-metres`, `--tee-colour` | Card one hole of a course. |
+| `rinkline golf holes` | manager | `--tee-colour`, `--course-id`, `--limit` | Carded holes (manager). |
+| `rinkline golf player-add` | operator | `--code`, `--name`, `--email`, `--handicap-tenths` | Register a player at a handicap index. |
+| `rinkline golf player-position` | manager | `--id` | Player rounds and Stableford (manager). |
+| `rinkline golf player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline golf player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline golf player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline golf players` | manager | `--status`, `--limit` | Players with handicaps (manager). |
+| `rinkline golf position` | manager | `--id` | Round card so far (manager). |
+| `rinkline golf quote` | viewer | `--handicap-tenths`, `--slope`, `--member-kind` | Course handicap, playing handicap, green fee. |
+| `rinkline golf round-cancel` | operator | `--id`, `--cancelled-at` | Cancel a round for a ladder refund. |
+| `rinkline golf round-schedule` | operator | `--course-id`, `--player-id`, `--starts-at`, `--member-kind` | Book a round on a course. |
+| `rinkline golf round-start` | operator | `--id` | Tee off a scheduled round. |
+| `rinkline golf rounds` | manager | `--status`, `--course-id`, `--player-id`, `--limit` | Rounds by status (manager). |
+| `rinkline golf score` | operator | `--round-id`, `--strokes`, `--putts`, `--played-at` | Card the next hole of a round. |
+| `rinkline golf scores` | manager | `--status`, `--round-id`, `--limit` | Hole scores (manager). |
+| `rinkline golf summary` | manager | `--from`, `--to` | Golf club summary (manager). |
 | `rinkline grants application-add` | manager | `--project-name`, `--funder`, `--contact-email`, `--eligible-cents`, `--share-basis-points`, `--funder-deadline-at`, `--starts-at`, `--ends-at` | Open a grant application (manager). |
 | `rinkline grants applications` | manager | `--funder`, `--status`, `--limit` | Grant applications (manager). |
 | `rinkline grants award` | manager | `--id` | Mark an application awarded (manager). |
@@ -1416,6 +1679,39 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline guests list` | operator | `--status`, `--membership-id`, `--limit` | List guest passes (names sensitive). |
 | `rinkline guests redeem` | operator | `--id`, `--at` | Redeem a guest pass. |
 | `rinkline guests void` | manager | `--id` | Void an issued guest pass. |
+| `rinkline gymnastics apparatus` | manager | `--apparatus-kind`, `--status`, `--limit` | Apparatus and mats (manager). |
+| `rinkline gymnastics apparatus-add` | operator | `--code`, `--name`, `--apparatus-kind`, `--mat-thickness-mm` | Register a piece of apparatus. |
+| `rinkline gymnastics apparatus-position` | manager | `--apparatus` | Apparatus routines and best (manager). |
+| `rinkline gymnastics apparatus-retire` | operator | `--id` | Retire apparatus for good. |
+| `rinkline gymnastics apparatus-return` | operator | `--id` | Return apparatus to service. |
+| `rinkline gymnastics apparatus-sideline` | operator | `--id` | Sideline a piece of apparatus. |
+| `rinkline gymnastics catalogue` | viewer | — | Apparatus and levels. |
+| `rinkline gymnastics entries` | manager | `--status`, `--meet-id`, `--gymnast-id`, `--team-id`, `--limit` | Entries with totals (manager). |
+| `rinkline gymnastics entry-add` | operator | `--meet-id`, `--gymnast-id`, `--team-id`, `--member-kind` | Enter a gymnast for a team. |
+| `rinkline gymnastics entry-position` | manager | `--id` | Entry apparatus remaining (manager). |
+| `rinkline gymnastics entry-withdraw` | operator | `--id`, `--withdrawn-at` | Withdraw an entry for a ladder refund. |
+| `rinkline gymnastics gymnast-add` | operator | `--code`, `--name`, `--email`, `--level` | Register a gymnast at a level. |
+| `rinkline gymnastics gymnast-position` | manager | `--id` | Gymnast totals and routines (manager). |
+| `rinkline gymnastics gymnast-reinstate` | operator | `--id` | Reinstate a suspended gymnast. |
+| `rinkline gymnastics gymnast-retire` | operator | `--id` | Retire a gymnast for good. |
+| `rinkline gymnastics gymnast-suspend` | operator | `--id` | Suspend a gymnast. |
+| `rinkline gymnastics gymnasts` | manager | `--level`, `--status`, `--limit` | Gymnasts with levels (manager). |
+| `rinkline gymnastics medal-table` | manager | `--id` | Meet medal table by level (manager). |
+| `rinkline gymnastics meet-finish` | operator | `--id` | Finish a meet with no open entries. |
+| `rinkline gymnastics meet-schedule` | operator | `--code`, `--name`, `--starts-at` | Schedule a meet with full apparatus. |
+| `rinkline gymnastics meet-start` | operator | `--id` | Start a scheduled meet. |
+| `rinkline gymnastics meets` | manager | `--status`, `--limit` | Meets by status (manager). |
+| `rinkline gymnastics position` | manager | `--id` | Meet entries, routines, fees (manager). |
+| `rinkline gymnastics quote` | viewer | `--level`, `--member-kind`, `--difficulty-hundredths`, `--execution-hundredths`, `--penalty-hundredths` | Difficulty cap, routine score, and entry fee. |
+| `rinkline gymnastics routine` | operator | `--entry-id`, `--apparatus`, `--difficulty-hundredths`, `--execution-hundredths`, `--penalty-hundredths`, `--performed-at` | Record one apparatus routine. |
+| `rinkline gymnastics routines` | manager | `--apparatus`, `--status`, `--entry-id`, `--limit` | Routines by apparatus (manager). |
+| `rinkline gymnastics summary` | manager | `--from`, `--to` | Gymnastics club summary (manager). |
+| `rinkline gymnastics team-add` | operator | `--code`, `--name`, `--level` | Register a team at a level. |
+| `rinkline gymnastics team-position` | manager | `--meet-id`, `--team-id` | Team counting total (manager). |
+| `rinkline gymnastics team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline gymnastics team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline gymnastics team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline gymnastics teams` | manager | `--level`, `--status`, `--limit` | Teams by level (manager). |
 | `rinkline hamradio antenna-add` | operator | `--station-id`, `--antenna-kind`, `--band`, `--gain-dbi-tenths`, `--height-m` | Register an antenna cut for its band. |
 | `rinkline hamradio antenna-retire` | operator | `--id` | Retire an antenna. |
 | `rinkline hamradio antenna-return` | operator | `--id` | Return an antenna to service. |
@@ -1599,6 +1895,28 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline jerseys overdue` | manager | `--at` | Overdue issues (manager). |
 | `rinkline jerseys return` | operator | `--id`, `--returned-at`, `--condition` | Return and settle deposit. |
 | `rinkline jerseys summary` | manager | `--from`, `--to` | Kit money summary (manager). |
+| `rinkline judo catalogue` | viewer | — | Grades, weight classes, and score kinds. |
+| `rinkline judo contest-cancel` | operator | `--id`, `--cancelled-at` | Cancel a contest for a ladder refund. |
+| `rinkline judo contest-finish` | operator | `--id`, `--seconds-fought` | Close a contest at full time or golden score. |
+| `rinkline judo contest-schedule` | operator | `--mat-id`, `--judoka-one-id`, `--judoka-two-id`, `--member-kind`, `--starts-at` | Schedule a contest inside one class. |
+| `rinkline judo contest-start` | operator | `--id` | Start a scheduled contest. |
+| `rinkline judo contests` | manager | `--status`, `--mat-id`, `--limit` | Contests by status (manager). |
+| `rinkline judo judoka` | manager | `--weight-class`, `--grade`, `--status`, `--limit` | Judoka with bodyweights (manager). |
+| `rinkline judo judoka-add` | operator | `--code`, `--name`, `--email`, `--bodyweight-grams`, `--grade` | Register a judoka by bodyweight and grade. |
+| `rinkline judo judoka-position` | manager | `--id` | Judoka wins and scores (manager). |
+| `rinkline judo judoka-reinstate` | operator | `--id` | Reinstate a suspended judoka. |
+| `rinkline judo judoka-retire` | operator | `--id` | Retire a judoka for good. |
+| `rinkline judo judoka-suspend` | operator | `--id` | Suspend a judoka. |
+| `rinkline judo mat-add` | operator | `--code`, `--name`, `--tatami-count` | Register a contest mat. |
+| `rinkline judo mat-retire` | operator | `--id` | Retire a mat for good. |
+| `rinkline judo mat-return` | operator | `--id` | Return a mat to service. |
+| `rinkline judo mat-sideline` | operator | `--id` | Sideline a mat. |
+| `rinkline judo mats` | manager | `--status`, `--limit` | Mats and tatami counts (manager). |
+| `rinkline judo position` | manager | `--id` | Mat contests, scores, fees (manager). |
+| `rinkline judo quote` | viewer | `--bodyweight-grams`, `--member-kind`, `--hold-seconds` | Class, contest fee, and hold score. |
+| `rinkline judo score` | operator | `--contest-id`, `--judoka-id`, `--kind`, `--technique`, `--hold-seconds`, `--at-seconds`, `--scored-at` | Record an ippon, waza-ari, or shido. |
+| `rinkline judo scores` | manager | `--kind`, `--status`, `--contest-id`, `--judoka-id`, `--limit` | Scores and penalties (manager). |
+| `rinkline judo summary` | manager | `--from`, `--to` | Judo club summary (manager). |
 | `rinkline jumbotron board-add` | manager | `--label`, `--width-px`, `--height-px`, `--pitch-tenths-mm`, `--brightness-nits`, `--power-watts`, `--calibrated-at` | Add an LED board (manager). |
 | `rinkline jumbotron boards` | manager | `--status`, `--limit` | Board register (manager). |
 | `rinkline jumbotron calibration-due` | manager | `--at` | Boards past calibration (manager). |
@@ -1617,6 +1935,35 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline jumbotron spot-cancel` | manager | `--id` | Cancel a spot (manager). |
 | `rinkline jumbotron spots` | manager | `--kind`, `--status`, `--show-id`, `--limit` | Spot register (manager). |
 | `rinkline jumbotron summary` | manager | `--from`, `--to` | Jumbotron summary over a window (manager). |
+| `rinkline karate bout-cancel` | operator | `--id`, `--cancelled-at` | Cancel a bout for a ladder refund. |
+| `rinkline karate bout-finish` | operator | `--id` | Call time and decide the bout. |
+| `rinkline karate bout-schedule` | operator | `--dojo-id`, `--aka-id`, `--ao-id`, `--starts-at`, `--member-kind` | Match aka against ao in a dojo. |
+| `rinkline karate bout-start` | operator | `--id` | Start a scheduled bout. |
+| `rinkline karate bouts` | manager | `--status`, `--dojo-id`, `--limit` | Bouts by status (manager). |
+| `rinkline karate catalogue` | viewer | — | Techniques and grades. |
+| `rinkline karate dojo-add` | operator | `--code`, `--name`, `--tatami-count` | Register a dojo by tatami count. |
+| `rinkline karate dojo-position` | manager | `--id` | Dojo bouts and points (manager). |
+| `rinkline karate dojo-retire` | operator | `--id` | Retire a dojo for good. |
+| `rinkline karate dojo-return` | operator | `--id` | Return a dojo to service. |
+| `rinkline karate dojo-sideline` | operator | `--id` | Sideline a dojo. |
+| `rinkline karate dojos` | manager | `--status`, `--limit` | Dojos by status (manager). |
+| `rinkline karate grade-position` | manager | `--grade` | Grade holders and kata best (manager). |
+| `rinkline karate grading` | operator | `--karateka-id`, `--passed`, `--graded-at` | Grade a karateka one rung up. |
+| `rinkline karate gradings` | manager | `--status`, `--karateka-id`, `--limit` | Gradings by outcome (manager). |
+| `rinkline karate karateka` | manager | `--grade`, `--status`, `--limit` | Karateka with grades (manager). |
+| `rinkline karate karateka-add` | operator | `--code`, `--name`, `--email`, `--grade` | Register a karateka at a grade. |
+| `rinkline karate karateka-position` | manager | `--id` | Karateka record and kata best (manager). |
+| `rinkline karate karateka-reinstate` | operator | `--id` | Reinstate a suspended karateka. |
+| `rinkline karate karateka-retire` | operator | `--id` | Retire a karateka for good. |
+| `rinkline karate karateka-suspend` | operator | `--id` | Suspend a karateka. |
+| `rinkline karate kata` | manager | `--status`, `--karateka-id`, `--limit` | Kata performances (manager). |
+| `rinkline karate kata-record` | operator | `--karateka-id`, `--technical-scores`, `--athletic-scores`, `--performed-at` | Record a kata performance. |
+| `rinkline karate position` | manager | `--id` | Bout points and senshu (manager). |
+| `rinkline karate quote` | viewer | `--member-kind`, `--grade`, `--technical-scores`, `--athletic-scores` | Kata total, next grade, and fees. |
+| `rinkline karate score` | operator | `--bout-id`, `--karateka-id`, `--kind`, `--scored-at` | Record a scoring technique. |
+| `rinkline karate scores` | manager | `--kind`, `--status`, `--bout-id`, `--limit` | Scoring techniques (manager). |
+| `rinkline karate summary` | manager | `--from`, `--to` | Karate club summary (manager). |
+| `rinkline karate technique-position` | manager | `--kind` | Technique scores and share (manager). |
 | `rinkline keys catalogue` | viewer | — | Zones, kinds, and caps. |
 | `rinkline keys deactivate` | manager | `--id`, `--at` | Deactivate a credential (manager). |
 | `rinkline keys expire` | operator | `--id`, `--at` | Close an expired credential. |
@@ -2270,6 +2617,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline physio practitioners` | manager | `--status`, `--limit` | Practitioner register (manager). |
 | `rinkline physio room-check` | operator | `--checked-at`, `--couch-paper-ok`, `--sharps-bin-ok`, `--handwash-ok`, `--checker-name` | Daily room check. |
 | `rinkline physio summary` | manager | `--from`, `--to` | Physio summary (manager). |
+| `rinkline pickleball catalogue` | viewer | — | Surfaces, formats, and sides. |
+| `rinkline pickleball court-add` | operator | `--code`, `--name`, `--surface` | Register a court by surface. |
+| `rinkline pickleball court-retire` | operator | `--id` | Retire a court for good. |
+| `rinkline pickleball court-return` | operator | `--id` | Return a court to service. |
+| `rinkline pickleball court-sideline` | operator | `--id` | Sideline a court. |
+| `rinkline pickleball courts` | manager | `--surface`, `--status`, `--limit` | Courts by surface (manager). |
+| `rinkline pickleball game` | operator | `--match-id`, `--points`, `--opponent-points`, `--played-at` | Record one finished game. |
+| `rinkline pickleball games` | manager | `--status`, `--match-id`, `--limit` | Recorded games (manager). |
+| `rinkline pickleball match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline pickleball match-schedule` | operator | `--court-id`, `--player-id`, `--opponent-id`, `--starts-at`, `--match-format`, `--target-points`, `--member-kind` | Book a match on a court. |
+| `rinkline pickleball match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline pickleball matches` | manager | `--format`, `--status`, `--court-id`, `--player-id`, `--opponent-id`, `--limit` | Matches by format (manager). |
+| `rinkline pickleball paddle-add` | operator | `--code`, `--weight-grams`, `--grip-tenths-mm` | Register a house paddle. |
+| `rinkline pickleball paddle-retire` | operator | `--id` | Retire a paddle for good. |
+| `rinkline pickleball paddle-return` | operator | `--id` | Return a paddle to service. |
+| `rinkline pickleball paddle-sideline` | operator | `--id` | Sideline a paddle. |
+| `rinkline pickleball paddles` | manager | `--status`, `--limit` | House paddles (manager). |
+| `rinkline pickleball player-add` | operator | `--code`, `--name`, `--email`, `--rating-hundredths` | Register a player at a rating. |
+| `rinkline pickleball player-position` | manager | `--id` | Player matches and band (manager). |
+| `rinkline pickleball player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline pickleball player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline pickleball player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline pickleball players` | manager | `--status`, `--limit` | Players with ratings (manager). |
+| `rinkline pickleball position` | manager | `--id` | Match games and score (manager). |
+| `rinkline pickleball quote` | viewer | `--target-points`, `--member-kind`, `--rating-hundredths` | Game cap, match fee, and rating band. |
+| `rinkline pickleball rallies` | manager | `--serving-side`, `--status`, `--match-id`, `--limit` | Recorded rallies (manager). |
+| `rinkline pickleball rally` | operator | `--match-id`, `--rally-winner`, `--played-at` | Score one rally. |
+| `rinkline pickleball summary` | manager | `--from`, `--to` | Pickleball club summary (manager). |
 | `rinkline players check` | manager | `--player-id`, `--at` | May this player play at a date? |
 | `rinkline players injure` | operator | `--id` | Mark a player injured. |
 | `rinkline players list` | operator | `--status`, `--team-id`, `--limit` | List players (names are sensitive). |
@@ -2610,6 +2985,46 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline rowing seat-assign` | operator | `--outing-id`, `--seat-number`, `--rower-name`, `--role`, `--weight-grams` | Fill one crew seat. |
 | `rinkline rowing seat-withdraw` | operator | `--id` | Withdraw a crew member. |
 | `rinkline rowing summary` | manager | `--from`, `--to` | Rowing summary (manager). |
+| `rinkline rugby ball-add` | operator | `--code`, `--size`, `--grip` | Register a match ball. |
+| `rinkline rugby ball-retire` | operator | `--id` | Retire a ball for good. |
+| `rinkline rugby ball-return` | operator | `--id` | Return a ball to service. |
+| `rinkline rugby ball-sideline` | operator | `--id` | Sideline a ball. |
+| `rinkline rugby balls` | manager | `--grip`, `--status`, `--size`, `--limit` | Match balls (manager). |
+| `rinkline rugby card` | operator | `--match-id`, `--player-id`, `--minute`, `--offence`, `--carded-at` | Sin-bin a player for ten minutes. |
+| `rinkline rugby cards` | manager | `--status`, `--match-id`, `--player-id`, `--limit` | Sin-bin cards (manager). |
+| `rinkline rugby catalogue` | viewer | — | Surfaces, positions, scoring values. |
+| `rinkline rugby kinds` | manager | — | Scoring events by kind (manager). |
+| `rinkline rugby match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline rugby match-finish` | operator | `--id` | Full time: settle league points. |
+| `rinkline rugby match-schedule` | operator | `--pitch-id`, `--home-team-id`, `--away-team-id`, `--starts-at`, `--member-kind` | Book a fixture on a pitch. |
+| `rinkline rugby match-start` | operator | `--id` | Kick off a scheduled match. |
+| `rinkline rugby matches` | manager | `--status`, `--pitch-id`, `--home-team-id`, `--away-team-id`, `--limit` | Matches by status (manager). |
+| `rinkline rugby pitch-add` | operator | `--code`, `--name`, `--surface` | Register a rugby pitch by surface. |
+| `rinkline rugby pitch-retire` | operator | `--id` | Retire a rugby pitch for good. |
+| `rinkline rugby pitch-return` | operator | `--id` | Return a rugby pitch to service. |
+| `rinkline rugby pitch-sideline` | operator | `--id` | Sideline a rugby pitch. |
+| `rinkline rugby pitches` | manager | `--surface`, `--status`, `--limit` | Pitches by surface (manager). |
+| `rinkline rugby player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position` | Register a player for a team. |
+| `rinkline rugby player-position` | manager | `--id` | Player tries and cards (manager). |
+| `rinkline rugby player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline rugby player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline rugby player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline rugby players` | manager | `--status`, `--position`, `--team-id`, `--limit` | Players by team and position (manager). |
+| `rinkline rugby position` | manager | `--id` | Match score and cards (manager). |
+| `rinkline rugby quote` | viewer | `--home-tries`, `--member-kind` | Try-bonus line, sin-bin, and fee. |
+| `rinkline rugby recent-scores` | manager | `--limit` | Latest scoring events (manager). |
+| `rinkline rugby score` | operator | `--match-id`, `--team-id`, `--player-id`, `--kind`, `--minute`, `--scored-at` | Record one scoring event. |
+| `rinkline rugby score-void` | operator | `--id` | Void the latest scoring event. |
+| `rinkline rugby scores` | manager | `--status`, `--kind`, `--match-id`, `--team-id`, `--player-id`, `--limit` | Recorded scores (manager). |
+| `rinkline rugby summary` | manager | `--from`, `--to` | Rugby club summary (manager). |
+| `rinkline rugby surfaces` | manager | — | Matches by pitch surface (manager). |
+| `rinkline rugby table` | manager | `--limit` | League standings (manager). |
+| `rinkline rugby team-add` | operator | `--code`, `--name`, `--captain-name` | Register a team under its captain. |
+| `rinkline rugby team-position` | manager | `--id` | Team league totals (manager). |
+| `rinkline rugby team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline rugby team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline rugby team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline rugby teams` | manager | `--status`, `--limit` | Teams (manager). |
 | `rinkline safeguarding act` | manager | `--case-id`, `--acted-at`, `--action` | Record a case action (manager). |
 | `rinkline safeguarding bar` | admin | `--person-ref`, `--barred-at`, `--reason` | Bar a person (admin). |
 | `rinkline safeguarding bars` | admin | `--status`, `--limit` | Bar register (admin). |
@@ -2937,6 +3352,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline sleds quote` | viewer | `--hip-width-mm`, `--bucket-width-mm` | Whether a bucket fits a hip width. |
 | `rinkline sleds return` | manager | `--id`, `--at` | Return an issued sled (manager). |
 | `rinkline sleds summary` | manager | `--from`, `--to` | Sled summary over a window (manager). |
+| `rinkline snooker break` | operator | `--match-id`, `--player-id`, `--colours`, `--made-at` | Record a break by its balls. |
+| `rinkline snooker breaks` | manager | `--status`, `--match-id`, `--player-id`, `--limit` | Recorded breaks (manager). |
+| `rinkline snooker catalogue` | viewer | — | Ball values, cloth colours, member kinds. |
+| `rinkline snooker cue-add` | operator | `--code`, `--weight-grams`, `--tip-tenths-mm` | Register a house cue. |
+| `rinkline snooker cue-retire` | operator | `--id` | Retire a cue for good. |
+| `rinkline snooker cue-return` | operator | `--id` | Return a cue to service. |
+| `rinkline snooker cue-sideline` | operator | `--id` | Sideline a cue. |
+| `rinkline snooker cues` | manager | `--status`, `--limit` | House cues (manager). |
+| `rinkline snooker frame` | operator | `--match-id`, `--points`, `--opponent-points`, `--highest-break`, `--played-at` | Record one frame of a match. |
+| `rinkline snooker frames` | manager | `--status`, `--match-id`, `--limit` | Recorded frames (manager). |
+| `rinkline snooker match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline snooker match-schedule` | operator | `--table-id`, `--player-id`, `--opponent-id`, `--starts-at`, `--member-kind`, `--target-frames` | Book a match on a table. |
+| `rinkline snooker match-start` | operator | `--id` | Break off a scheduled match. |
+| `rinkline snooker matches` | manager | `--status`, `--table-id`, `--player-id`, `--opponent-id`, `--limit` | Matches by status (manager). |
+| `rinkline snooker player-add` | operator | `--code`, `--name`, `--email`, `--handicap-points` | Register a player at a handicap. |
+| `rinkline snooker player-position` | manager | `--id` | Player matches and breaks (manager). |
+| `rinkline snooker player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline snooker player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline snooker player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline snooker players` | manager | `--status`, `--limit` | Players with handicaps (manager). |
+| `rinkline snooker position` | manager | `--id` | Match frame score and highest break (manager). |
+| `rinkline snooker quote` | viewer | `--player-handicap`, `--opponent-handicap`, `--member-kind` | Handicap start and match fee. |
+| `rinkline snooker summary` | manager | `--from`, `--to` | Snooker club summary (manager). |
+| `rinkline snooker table-add` | operator | `--code`, `--name`, `--cloth-colour` | Register a table by cloth colour. |
+| `rinkline snooker table-retire` | operator | `--id` | Retire a table for good. |
+| `rinkline snooker table-return` | operator | `--id` | Return a table to service. |
+| `rinkline snooker table-sideline` | operator | `--id` | Sideline a table. |
+| `rinkline snooker tables` | manager | `--cloth-colour`, `--status`, `--limit` | Tables by cloth colour (manager). |
 | `rinkline snow cancel` | manager | `--id` | Cancel a contract (manager). |
 | `rinkline snow catalogue` | viewer | — | Snow clearance zones and trigger rules. |
 | `rinkline snow close` | manager | `--id`, `--at` | Close a finished season (manager). |
@@ -3009,6 +3452,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline speedskating summary` | manager | `--from`, `--to` | Speed skating summary over a window (manager). |
 | `rinkline speedskating transponder-add` | manager | `--code`, `--kind`, `--athlete-name`, `--battery-pct` | Register a transponder (manager). |
 | `rinkline speedskating transponders` | manager | `--kind`, `--status`, `--limit` | Transponder register (manager). |
+| `rinkline squash appeal` | operator | `--match-id`, `--appellant-id`, `--kind`, `--rally-score-one`, `--rally-score-two`, `--decided-at` | Record a let or stroke decision. |
+| `rinkline squash appeals` | manager | `--kind`, `--status`, `--match-id`, `--limit` | Let and stroke decisions (manager). |
+| `rinkline squash catalogue` | viewer | — | Court kinds, grades, and appeal outcomes. |
+| `rinkline squash court-add` | operator | `--code`, `--name`, `--court-kind` | Register a court by kind. |
+| `rinkline squash court-retire` | operator | `--id` | Retire a court for good. |
+| `rinkline squash court-return` | operator | `--id` | Return a court to service. |
+| `rinkline squash court-sideline` | operator | `--id` | Sideline a court. |
+| `rinkline squash courts` | manager | `--court-kind`, `--status`, `--limit` | Courts with tin heights (manager). |
+| `rinkline squash game` | operator | `--match-id`, `--points-one`, `--points-two`, `--minutes`, `--at` | Record one finished game. |
+| `rinkline squash games` | manager | `--status`, `--match-id`, `--limit` | Games with point scores (manager). |
+| `rinkline squash match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline squash match-schedule` | operator | `--court-id`, `--player-one-id`, `--player-two-id`, `--kind`, `--best-of`, `--starts-at` | Schedule a match on a court. |
+| `rinkline squash match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline squash matches` | manager | `--status`, `--court-id`, `--limit` | Matches with game scores (manager). |
+| `rinkline squash player-add` | operator | `--code`, `--name`, `--email`, `--rating`, `--grade` | Register a player by grade. |
+| `rinkline squash player-position` | manager | `--id` | Player wins, points, appeals (manager). |
+| `rinkline squash player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline squash player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline squash player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline squash players` | manager | `--grade`, `--status`, `--limit` | Players with ratings and emails (manager). |
+| `rinkline squash position` | manager | `--id` | Court matches, games, appeals, fees (manager). |
+| `rinkline squash quote` | viewer | `--court-kind`, `--best-of`, `--member-kind`, `--points-won` | Exact fee, games needed, tin, serve box. |
+| `rinkline squash racket-add` | operator | `--code`, `--owner-name`, `--head-area-sq-cm`, `--length-mm`, `--string-tension-lb` | Register a racket by head and frame. |
+| `rinkline squash racket-found` | operator | `--id` | Return a racket to the bag. |
+| `rinkline squash racket-lost` | operator | `--id` | Mark a racket lost. |
+| `rinkline squash racket-retire` | operator | `--id` | Retire a racket for good. |
+| `rinkline squash rackets` | manager | `--status`, `--limit` | Rackets with owner names (manager). |
+| `rinkline squash summary` | manager | `--from`, `--to` | Squash club summary (manager). |
 | `rinkline staff add` | manager | `--name`, `--role-title`, `--hourly-wage-cents`, `--max-weekly-minutes`, `--hired-at`, `--contact-email` | Register a staff member (wage sensitive). |
 | `rinkline staff appraisal-acknowledge` | operator | `--id` | Acknowledge an appraisal (manager). |
 | `rinkline staff appraisal-add` | manager | `--staff-id`, `--appraised-at`, `--rating`, `--strengths`, `--development` | Record an appraisal (manager). |
@@ -3079,6 +3550,31 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline subjectaccess summary` | admin | `--from`, `--to` | Subject access summary (admin). |
 | `rinkline subjectaccess verify` | admin | `--id`, `--verified-at` | Verify requester identity (admin). |
 | `rinkline subjectaccess withdraw` | admin | `--id`, `--at` | Withdraw a request (admin). |
+| `rinkline swimming catalogue` | viewer | — | Strokes and distances. |
+| `rinkline swimming entries` | manager | `--stroke`, `--status`, `--gala-id`, `--swimmer-id`, `--distance-m`, `--limit` | Entries with seed times (manager). |
+| `rinkline swimming entry-add` | operator | `--gala-id`, `--swimmer-id`, `--stroke`, `--distance-m`, `--member-kind`, `--entry-time-cs` | Enter a swimmer in an event. |
+| `rinkline swimming entry-withdraw` | operator | `--id`, `--withdrawn-at` | Withdraw an entry for a ladder refund. |
+| `rinkline swimming gala-finish` | operator | `--id` | Finish a gala with no open entries. |
+| `rinkline swimming gala-schedule` | operator | `--code`, `--name`, `--pool-id`, `--starts-at` | Schedule a gala at a pool. |
+| `rinkline swimming gala-start` | operator | `--id` | Start a scheduled gala. |
+| `rinkline swimming galas` | manager | `--status`, `--pool-id`, `--limit` | Galas by status (manager). |
+| `rinkline swimming pool-add` | operator | `--code`, `--name`, `--length-m`, `--lanes` | Register a pool by length and lanes. |
+| `rinkline swimming pool-retire` | operator | `--id` | Retire a pool for good. |
+| `rinkline swimming pool-return` | operator | `--id` | Return a pool to service. |
+| `rinkline swimming pool-sideline` | operator | `--id` | Sideline a pool. |
+| `rinkline swimming pools` | manager | `--status`, `--length-m`, `--limit` | Pools by length and lanes (manager). |
+| `rinkline swimming position` | manager | `--id` | Gala entries, results, fees (manager). |
+| `rinkline swimming quote` | viewer | `--stroke`, `--distance-m`, `--member-kind`, `--lanes` | Entry fee, qualifying standard, fastest lane. |
+| `rinkline swimming result` | operator | `--entry-id`, `--place`, `--splits-cs`, `--disqualified`, `--dq-reason`, `--raced-at` | Record a result from its splits. |
+| `rinkline swimming results` | manager | `--status`, `--entry-id`, `--place`, `--limit` | Results with splits (manager). |
+| `rinkline swimming seed` | operator | `--gala-id`, `--stroke`, `--distance-m` | Seed an event's heats from entry times. |
+| `rinkline swimming summary` | manager | `--from`, `--to` | Swimming club summary (manager). |
+| `rinkline swimming swimmer-add` | operator | `--code`, `--name`, `--email`, `--squad` | Register a swimmer in a squad. |
+| `rinkline swimming swimmer-position` | manager | `--id` | Swimmer points and wins (manager). |
+| `rinkline swimming swimmer-reinstate` | operator | `--id` | Reinstate a suspended swimmer. |
+| `rinkline swimming swimmer-retire` | operator | `--id` | Retire a swimmer for good. |
+| `rinkline swimming swimmer-suspend` | operator | `--id` | Suspend a swimmer. |
+| `rinkline swimming swimmers` | manager | `--squad`, `--status`, `--limit` | Swimmers with emails (manager). |
 | `rinkline synchro catalogue` | viewer | — | Levels, elements, deductions. |
 | `rinkline synchro deduction` | operator | `--performance-id`, `--kind`, `--noted-at` | Record a deduction. |
 | `rinkline synchro element` | operator | `--performance-id`, `--element`, `--base-value-tenths`, `--grade-tenths` | Record an element. |
@@ -3320,6 +3816,34 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline vending slot-add` | manager | `--machine-id`, `--slot-code`, `--product`, `--capacity`, `--quantity`, `--price-cents` | Add a slot (manager). |
 | `rinkline vending slots` | viewer | `--status`, `--limit` | List slots and prices. |
 | `rinkline vending summary` | manager | `--from`, `--to` | Vending revenue summary (manager). |
+| `rinkline volleyball catalogue` | viewer | — | Divisions and court positions. |
+| `rinkline volleyball court-add` | operator | `--code`, `--name`, `--division` | Register a court by division. |
+| `rinkline volleyball court-retire` | operator | `--id` | Retire a court for good. |
+| `rinkline volleyball court-return` | operator | `--id` | Return a court to service. |
+| `rinkline volleyball court-sideline` | operator | `--id` | Sideline a court. |
+| `rinkline volleyball courts` | manager | `--division`, `--status`, `--limit` | Courts with net heights (manager). |
+| `rinkline volleyball match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline volleyball match-schedule` | operator | `--court-id`, `--team-one-id`, `--team-two-id`, `--member-kind`, `--starts-at` | Schedule a match between full squads. |
+| `rinkline volleyball match-start` | operator | `--id` | Start a scheduled match. |
+| `rinkline volleyball matches` | manager | `--status`, `--court-id`, `--limit` | Matches with set scores (manager). |
+| `rinkline volleyball player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position`, `--shirt-number`, `--is-captain` | Register a player by position. |
+| `rinkline volleyball player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline volleyball player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline volleyball player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline volleyball players` | manager | `--position`, `--status`, `--team-id`, `--limit` | Players with emails (manager). |
+| `rinkline volleyball position` | manager | `--id` | Court matches, sets, fees (manager). |
+| `rinkline volleyball quote` | viewer | `--division`, `--member-kind`, `--points-won`, `--points-lost` | Exact fee, net height, points ratio. |
+| `rinkline volleyball set` | operator | `--match-id`, `--points-one`, `--points-two`, `--minutes`, `--at` | Record one finished set. |
+| `rinkline volleyball sets` | manager | `--status`, `--match-id`, `--limit` | Sets with point scores (manager). |
+| `rinkline volleyball substitution` | operator | `--match-id`, `--team-id`, `--set-number`, `--player-off-id`, `--player-on-id`, `--score-one`, `--score-two`, `--made-at` | Record a substitution or libero swap. |
+| `rinkline volleyball substitutions` | manager | `--status`, `--match-id`, `--team-id`, `--limit` | Substitutions and libero swaps (manager). |
+| `rinkline volleyball summary` | manager | `--from`, `--to` | Volleyball club summary (manager). |
+| `rinkline volleyball team-add` | operator | `--code`, `--name`, `--division` | Register a team by division. |
+| `rinkline volleyball team-position` | manager | `--id` | Team sets, points, ratios (manager). |
+| `rinkline volleyball team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline volleyball team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline volleyball team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline volleyball teams` | manager | `--division`, `--status`, `--limit` | Teams by division (manager). |
 | `rinkline volunteers add` | manager | `--name`, `--email`, `--duty`, `--background-check-expires-at`, `--induction-at` | Register a volunteer (manager). |
 | `rinkline volunteers assign` | operator | `--volunteer-id`, `--duty`, `--starts-at`, `--ends-at` | Assign a duty within caps. |
 | `rinkline volunteers assignments` | manager | `--duty`, `--status`, `--limit` | List assignments (manager). |
@@ -3366,6 +3890,35 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline weather sensor-add` | manager | `--code`, `--kind`, `--location`, `--calibrated-at` | Add a sensor (manager). |
 | `rinkline weather sensors` | viewer | `--status`, `--limit` | List sensors. |
 | `rinkline weather summary` | manager | `--from`, `--to` | Climate summary (manager). |
+| `rinkline weightlifting attempt` | operator | `--entry-id`, `--lift`, `--weight-kg`, `--succeeded`, `--lifted-at` | Record one snatch or clean-and-jerk attempt. |
+| `rinkline weightlifting attempts` | manager | `--lift`, `--status`, `--entry-id`, `--limit` | Attempts by lift (manager). |
+| `rinkline weightlifting bar-add` | operator | `--code`, `--bar-kind` | Register a bar by kind. |
+| `rinkline weightlifting bar-retire` | operator | `--id` | Retire a bar for good. |
+| `rinkline weightlifting bar-return` | operator | `--id` | Return a bar to service. |
+| `rinkline weightlifting bar-sideline` | operator | `--id` | Sideline a bar. |
+| `rinkline weightlifting bars` | manager | `--bar-kind`, `--status`, `--limit` | Bars by kind and mass (manager). |
+| `rinkline weightlifting catalogue` | viewer | — | Lifts, weight classes, and bar kinds. |
+| `rinkline weightlifting entries` | manager | `--status`, `--meet-id`, `--lifter-id`, `--limit` | Entries with totals (manager). |
+| `rinkline weightlifting entry-add` | operator | `--meet-id`, `--lifter-id`, `--member-kind` | Enter a lifter in a meet. |
+| `rinkline weightlifting entry-withdraw` | operator | `--id`, `--withdrawn-at` | Withdraw an entry for a ladder refund. |
+| `rinkline weightlifting lifter-add` | operator | `--code`, `--name`, `--email`, `--bodyweight-grams` | Register a lifter by bodyweight. |
+| `rinkline weightlifting lifter-position` | manager | `--id` | Lifter totals and bomb-outs (manager). |
+| `rinkline weightlifting lifter-reinstate` | operator | `--id` | Reinstate a suspended lifter. |
+| `rinkline weightlifting lifter-retire` | operator | `--id` | Retire a lifter for good. |
+| `rinkline weightlifting lifter-suspend` | operator | `--id` | Suspend a lifter. |
+| `rinkline weightlifting lifters` | manager | `--weight-class`, `--status`, `--limit` | Lifters with bodyweights (manager). |
+| `rinkline weightlifting meet-finish` | operator | `--id` | Finish a meet with no open entries. |
+| `rinkline weightlifting meet-schedule` | operator | `--code`, `--name`, `--platform-id`, `--starts-at` | Schedule a meet on a platform. |
+| `rinkline weightlifting meet-start` | operator | `--id` | Start a scheduled meet. |
+| `rinkline weightlifting meets` | manager | `--status`, `--platform-id`, `--limit` | Meets by status (manager). |
+| `rinkline weightlifting platform-add` | operator | `--code`, `--name`, `--boards-count` | Register a lifting platform. |
+| `rinkline weightlifting platform-retire` | operator | `--id` | Retire a platform for good. |
+| `rinkline weightlifting platform-return` | operator | `--id` | Return a platform to service. |
+| `rinkline weightlifting platform-sideline` | operator | `--id` | Sideline a platform. |
+| `rinkline weightlifting platforms` | manager | `--status`, `--limit` | Platforms and boards (manager). |
+| `rinkline weightlifting position` | manager | `--id` | Meet entries, attempts, fees (manager). |
+| `rinkline weightlifting quote` | viewer | `--bodyweight-grams`, `--member-kind`, `--total-kg` | Class, coefficient, score, and entry fee. |
+| `rinkline weightlifting summary` | manager | `--from`, `--to` | Weightlifting club summary (manager). |
 | `rinkline wifi catalogue` | viewer | — | Wifi tiers and limits. |
 | `rinkline wifi end-session` | operator | `--session-id`, `--ended-at` | End a device session. |
 | `rinkline wifi extend` | manager | `--voucher-id`, `--expires-at` | Extend a voucher (manager). |
