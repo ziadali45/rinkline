@@ -23,10 +23,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 from rinkline import commands
-from rinkline.dates import format_ts, overlaps, parse_ts, require_order
+from rinkline.dates import format_ts, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.permissions import ROLE_RANK
-from rinkline.store import Record, Spec, Store, count, email, money, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, email, money, specs_of, stamp, status, text
 
 BOARD_COUNT = 24
 POSITION_MONTHLY_CENTS = {"centre": 45_000, "corner": 30_000, "ends": 25_000}
@@ -77,14 +77,21 @@ def _validate_contract(store: Store, values: Record) -> None:
     values["total_cents"] = total
     starts = parse_ts(str(values["starts_at"]))
     ends = parse_ts(str(values["ends_at"]))
-    for row in store.list("board_ads", where={"board_number": values["board_number"]}):
-        if row["status"] not in LIVE_STATUSES or row["id"] == values.get("id"):
-            continue
-        if overlaps(starts, ends, parse_ts(str(row["starts_at"])), parse_ts(str(row["ends_at"]))):
-            raise ConflictError(
-                f"board {values['board_number']} already carries {row['sponsor_name']!r} "
-                f"until {row['ends_at']}"
-            )
+    # One board, one sponsor: the overlap predicate runs in SQL
+    # over live contracts on this board, bound by board number.
+    clash = store.overlapping(
+        "board_ads",
+        starts,
+        ends,
+        where={"board_number": values["board_number"], "status": LIVE_STATUSES},
+        exclude_id=values.get("id"),
+        skip_statuses=(),
+    )
+    if clash is not None:
+        raise ConflictError(
+            f"board {values['board_number']} already carries {clash['sponsor_name']!r} "
+            f"until {clash['ends_at']}"
+        )
     if int(values["paid_cents"]) > total:
         raise ValidationError("paid_cents may not pass the contract total")
 
@@ -110,7 +117,7 @@ AD_SPEC = Spec(
     before_create=_validate_contract,
 )
 
-SPECS = {AD_SPEC.table: AD_SPEC}
+SPECS = specs_of(AD_SPEC)
 
 
 def _strip_email(ctx: commands.Context, row: Record) -> Record:
@@ -224,10 +231,18 @@ def occupancy(ctx: commands.Context, args: commands.Args) -> Record:
     """Boards carrying a live sponsor at an explicit date."""
     at = commands.require_date(args, "at")
     taken: dict[int, str] = {}
-    for row in ctx.store.list("board_ads"):
-        if row["status"] not in LIVE_STATUSES:
-            continue
-        if parse_ts(str(row["starts_at"])) <= at < parse_ts(str(row["ends_at"])):
+    # Live contracts that have started by the explicit date are
+    # bound in SQL; only the end comparison stays in Python.
+    started = ctx.store.list_compared(
+        "board_ads",
+        "starts_at",
+        "<=",
+        format_ts(at),
+        where={"status": LIVE_STATUSES},
+        order="board_number",
+    )
+    for row in started:
+        if at < parse_ts(str(row["ends_at"])):
             taken[int(row["board_number"])] = str(row["sponsor_name"])
     return {
         "boards": BOARD_COUNT,
@@ -242,11 +257,19 @@ def occupancy(ctx: commands.Context, args: commands.Args) -> Record:
 def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
     at, _days, horizon = commands.horizon(args)
     rows: list[Record] = []
-    for row in ctx.store.list("board_ads", order="ends_at"):
-        if row["status"] not in LIVE_STATUSES:
-            continue
+    # Bound below in SQL with the live-status set; the inclusive
+    # horizon stays in Python, as before.
+    candidates = ctx.store.list_compared(
+        "board_ads",
+        "ends_at",
+        ">=",
+        format_ts(at),
+        where={"status": LIVE_STATUSES},
+        order="ends_at",
+    )
+    for row in candidates:
         ends = parse_ts(str(row["ends_at"]))
-        if at <= ends <= horizon:
+        if ends <= horizon:
             row["days_left"] = (ends - at).days
             rows.append(_strip_email(ctx, row))
     return rows
@@ -256,24 +279,40 @@ def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
     """Contract value by position over a start window (manager)."""
     start, end = commands.date_window(args)
-    rows = [
-        row
-        for row in ctx.store.list("board_ads", order="starts_at")
-        if row["status"] != "cancelled" and start <= parse_ts(str(row["starts_at"])) < end
-    ]
+    window = ctx.store.window(start, end)
+    # Per-position figures aggregate in SQL over the half-open
+    # start window with cancelled contracts excluded by status
+    # set; no contract rows leave the database.
+    live_statuses = ("reserved", "active", "expired")
     by_position: dict[str, Record] = {}
-    for row in rows:
-        bucket = by_position.setdefault(
-            str(row["position"]), {"contracts": 0, "total_cents": 0, "paid_cents": 0}
-        )
-        bucket["contracts"] += 1
-        bucket["total_cents"] += int(row["total_cents"])
-        bucket["paid_cents"] += int(row["paid_cents"])
+    for position in POSITION_MONTHLY_CENTS:
+        contracts = window.count("board_ads", "starts_at", status=live_statuses, position=position)
+        if not contracts:
+            continue
+        by_position[position] = {
+            "contracts": contracts,
+            "total_cents": window.total(
+                "board_ads",
+                "total_cents",
+                "starts_at",
+                status=live_statuses,
+                position=position,
+            ),
+            "paid_cents": window.total(
+                "board_ads",
+                "paid_cents",
+                "starts_at",
+                status=live_statuses,
+                position=position,
+            ),
+        }
     return {
-        "contracts": len(rows),
+        "contracts": window.count("board_ads", "starts_at", status=live_statuses),
         "by_position": by_position,
-        "booked_cents": commands.total_cents(rows, "total_cents"),
-        "collected_cents": commands.total_cents(rows, "paid_cents"),
+        "booked_cents": window.total("board_ads", "total_cents", "starts_at", status=live_statuses),
+        "collected_cents": window.total(
+            "board_ads", "paid_cents", "starts_at", status=live_statuses
+        ),
     }
 
 
