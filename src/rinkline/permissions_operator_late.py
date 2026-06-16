@@ -229,4 +229,31 @@ OPERATOR_GROUPS_LATE: dict[str, str] = {
         "paddle-retire paddle-return paddle-sideline player-add "
         "player-reinstate player-retire player-suspend rally"
     ),
+    "go": (
+        "board-add board-retire board-return board-sideline match-cancel "
+        "match-schedule match-start move move-void player-add player-reinstate "
+        "player-retire player-suspend result stones-add stones-retire "
+        "stones-return stones-sideline"
+    ),
+    "backgammon": (
+        "board-add board-retire board-return board-sideline cube dice-add "
+        "dice-retire dice-return dice-sideline game match-cancel "
+        "match-schedule match-start player-add player-reinstate "
+        "player-retire player-suspend roll roll-void"
+    ),
+    "rugby": (
+        "ball-add ball-retire ball-return ball-sideline card match-cancel "
+        "match-finish match-schedule match-start pitch-add pitch-retire "
+        "pitch-return pitch-sideline player-add player-reinstate "
+        "player-retire player-suspend score score-void team-add team-reinstate "
+        "team-retire team-suspend"
+    ),
+    "baseball": (
+        "at-bat bat-add bat-retire bat-return bat-sideline diamond-add "
+        "diamond-retire diamond-return diamond-sideline game-cancel "
+        "game-schedule game-start half half-void pitching-record player-add "
+        "player-reinstate "
+        "player-retire player-suspend team-add team-reinstate team-retire "
+        "team-suspend"
+    ),
 }

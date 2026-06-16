@@ -272,4 +272,8 @@ VIEWER_GROUPS: dict[str, str] = {
     "golf": "catalogue quote",
     "cricket": "catalogue quote",
     "pickleball": "catalogue quote",
+    "go": "catalogue quote",
+    "backgammon": "catalogue quote",
+    "rugby": "catalogue quote",
+    "baseball": "catalogue quote",
 }

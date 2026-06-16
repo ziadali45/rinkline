@@ -154,4 +154,10 @@ SLICE_NAMES_LATE = (
     "golf_club",
     "cricket_club",
     "pickleball_club",
+    # Stone, cube, try, and diamond: go, backgammon, rugby,
+    # and baseball.
+    "go_club",
+    "backgammon_club",
+    "rugby_club",
+    "baseball_club",
 )

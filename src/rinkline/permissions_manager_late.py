@@ -364,4 +364,20 @@ MANAGER_GROUPS_LATE: dict[str, str] = {
     "golf": ("carts courses holes player-position players position rounds scores summary"),
     "cricket": ("balls kit matches pitches player-position players position summary teams"),
     "pickleball": ("courts games matches paddles player-position players position rallies summary"),
+    "go": (
+        "board-position boards ladder matches moves player-position players "
+        "position recent-results results sizes stone-sets summary winners"
+    ),
+    "backgammon": (
+        "board-position boards dice-sets games leaderboard matches player-position recent-games "
+        "cubes players position rolls summary targets"
+    ),
+    "rugby": (
+        "balls cards matches pitches player-position players position recent-scores scores summary "
+        "kinds surfaces table team-position teams"
+    ),
+    "baseball": (
+        "bats diamonds games halves pitching player-position players "
+        "position recent-games runs standings summary surfaces team-position teams"
+    ),
 }
