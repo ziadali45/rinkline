@@ -26,7 +26,7 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, flag, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, flag, ref, specs_of, stamp, status, text
 
 KINDS = ("electricity", "gas", "water", "district_heat")
 UNITS = {"electricity": "kWh", "gas": "m3", "water": "m3", "district_heat": "kWh"}
@@ -138,7 +138,7 @@ READING_SPEC = Spec(
     before_update=_validate_reading,
 )
 
-SPECS = {spec.table: spec for spec in (METER_SPEC, READING_SPEC)}
+SPECS = specs_of(METER_SPEC, READING_SPEC)
 
 
 @commands.options()
@@ -229,10 +229,12 @@ def latest(ctx: commands.Context, args: commands.Args) -> list[Record]:
     if kind and kind not in KINDS:
         raise ValidationError(f"unknown meter kind {kind!r}")
     rows: list[Record] = []
-    for meter in ctx.store.list("utility_meters", order="code"):
-        if kind and meter["kind"] != kind:
-            continue
-        reading = _previous_reading(ctx.store, int(meter["id"]))
+    # The kind filter and the latest-per-meter pick both run in
+    # SQL; no meter history is folded down in Python.
+    meters = ctx.store.list("utility_meters", where={"kind": kind} if kind else None, order="code")
+    latest_by_meter = ctx.store.latest_by("meter_readings", "meter_id", "read_at")
+    for meter in meters:
+        reading = latest_by_meter.get(int(meter["id"]))
         rows.append(
             {
                 "code": meter["code"],
@@ -249,21 +251,47 @@ def latest(ctx: commands.Context, args: commands.Args) -> list[Record]:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = commands.window_rows(ctx.store, "meter_readings", "read_at", args, status="recorded")
-    meters = {int(row["id"]): row for row in ctx.store.list("utility_meters")}
+    """Consumption and cost by utility kind in a window."""
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    # Per-kind figures aggregate in SQL over that kind's meter
+    # ids, bound as a set; no reading rows leave the database.
     by_kind: dict[str, Record] = {}
-    for row in rows:
-        kind = str(meters[int(row["meter_id"])]["kind"])
-        bucket = by_kind.setdefault(kind, {"readings": 0, "consumed_units": 0, "cost_cents": 0})
-        bucket["readings"] += 1
-        bucket["consumed_units"] += int(row["consumed_units"])
-        bucket["cost_cents"] += int(row["cost_cents"])
+    for kind in KINDS:
+        meter_ids = tuple(
+            int(row["id"])
+            for row in ctx.store.list("utility_meters", where={"kind": kind}, order="code")
+        )
+        if not meter_ids:
+            continue
+        readings = window.count("meter_readings", "read_at", status="recorded", meter_id=meter_ids)
+        if not readings:
+            continue
+        by_kind[kind] = {
+            "readings": readings,
+            "consumed_units": window.total(
+                "meter_readings",
+                "consumed_units",
+                "read_at",
+                status="recorded",
+                meter_id=meter_ids,
+            ),
+            "cost_cents": window.total(
+                "meter_readings",
+                "cost_cents",
+                "read_at",
+                status="recorded",
+                meter_id=meter_ids,
+            ),
+        }
     return {
-        "readings": len(rows),
+        "readings": window.count("meter_readings", "read_at", status="recorded"),
         "by_kind": by_kind,
-        "anomalies": sum(int(row["anomaly"]) for row in rows),
-        "estimated": sum(int(row["estimated"]) for row in rows),
-        "total_cost_cents": sum(int(row["cost_cents"]) for row in rows),
+        "anomalies": window.total("meter_readings", "anomaly", "read_at", status="recorded"),
+        "estimated": window.total("meter_readings", "estimated", "read_at", status="recorded"),
+        "total_cost_cents": window.total(
+            "meter_readings", "cost_cents", "read_at", status="recorded"
+        ),
     }
 
 
