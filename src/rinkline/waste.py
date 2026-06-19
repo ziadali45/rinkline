@@ -27,7 +27,7 @@ from datetime import timedelta
 from rinkline import commands
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, ref, specs_of, stamp, status, text
 
 STREAMS = ("general", "recycling", "food", "glass", "cardboard", "hazardous")
 DIVERTED = ("recycling", "food", "glass", "cardboard")
@@ -110,7 +110,7 @@ COLLECTION_SPEC = Spec(
     before_update=_validate_collection,
 )
 
-SPECS = {spec.table: spec for spec in (STREAM_SPEC, COLLECTION_SPEC)}
+SPECS = specs_of(STREAM_SPEC, COLLECTION_SPEC)
 
 
 @commands.options()
@@ -174,22 +174,21 @@ def overdue(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Active streams past their collection interval at an instant."""
     at = commands.require_date(args, "at")
     rows: list[Record] = []
+    # Latest collected load per stream is picked in SQL (window
+    # function), not by loading every collection per stream.
+    latest = ctx.store.latest_by(
+        "waste_collections", "stream_id", "collected_at", where={"status": "collected"}
+    )
     for stream in ctx.store.list("waste_streams", where={"status": "active"}, order="name"):
-        taken = [
-            row
-            for row in ctx.store.list(
-                "waste_collections", where={"stream_id": stream["id"]}, order="collected_at"
-            )
-            if row["status"] == "collected"
-        ]
-        last = parse_ts(str(taken[-1]["collected_at"])) if taken else None
+        taken = latest.get(int(stream["id"]))
+        last = parse_ts(str(taken["collected_at"])) if taken else None
         due = last + timedelta(days=int(stream["collection_interval_days"])) if last else None
         if due is None or at > due:
             rows.append(
                 {
                     "name": stream["name"],
                     "kind": stream["kind"],
-                    "last_collected_at": taken[-1]["collected_at"] if taken else None,
+                    "last_collected_at": taken["collected_at"] if taken else None,
                     "days_overdue": (at - due).days if due else None,
                 }
             )
@@ -208,15 +207,25 @@ def stream_status(ctx: commands.Context, args: commands.Args) -> Record:
 @commands.options("from", "to")
 def diversion(ctx: commands.Context, args: commands.Args) -> Record:
     """Diversion rate over a window; viewer-safe aggregates."""
-    rows = [
-        row
-        for row in commands.window_rows(ctx.store, "waste_collections", "collected_at", args)
-        if row["status"] == "collected"
-    ]
-    kinds = {int(row["id"]): str(row["kind"]) for row in ctx.store.list("waste_streams")}
-    total = sum(int(row["weight_kg"]) for row in rows)
-    diverted = sum(
-        int(row["weight_kg"]) for row in rows if kinds[int(row["stream_id"])] in DIVERTED
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    # Collected weight sums in SQL; the diverted share sums
+    # over the diverted streams' ids, bound as a set.
+    diverted_ids = tuple(
+        int(row["id"])
+        for row in ctx.store.list("waste_streams", where={"kind": DIVERTED}, order="name")
+    )
+    total = window.total("waste_collections", "weight_kg", "collected_at", status="collected")
+    diverted = (
+        window.total(
+            "waste_collections",
+            "weight_kg",
+            "collected_at",
+            status="collected",
+            stream_id=diverted_ids,
+        )
+        if diverted_ids
+        else 0
     )
     return {
         "collected_kg": total,
@@ -227,25 +236,59 @@ def diversion(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = commands.window_rows(ctx.store, "waste_collections", "collected_at", args)
-    streams = {int(row["id"]): row for row in ctx.store.list("waste_streams")}
+    """Collected weight and cost by stream kind in a window."""
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    # Per-kind figures aggregate in SQL over that kind's stream
+    # ids. Void collections stay out of the kind buckets, as
+    # before, while the headline cost still counts every row
+    # in the window.
     by_kind: dict[str, Record] = {}
-    for row in rows:
-        if row["status"] == "void":
-            continue
-        kind = str(streams[int(row["stream_id"])]["kind"])
-        bucket = by_kind.setdefault(
-            kind, {"collections": 0, "rejected": 0, "weight_kg": 0, "cost_cents": 0}
+    for kind in STREAMS:
+        stream_ids = tuple(
+            int(row["id"])
+            for row in ctx.store.list("waste_streams", where={"kind": kind}, order="name")
         )
-        bucket["collections"] += 1
-        bucket["rejected"] += 1 if row["status"] == "rejected" else 0
-        bucket["weight_kg"] += int(row["weight_kg"]) if row["status"] == "collected" else 0
-        bucket["cost_cents"] += int(row["cost_cents"])
+        if not stream_ids:
+            continue
+        collections = window.count(
+            "waste_collections",
+            "collected_at",
+            status=("collected", "rejected"),
+            stream_id=stream_ids,
+        )
+        if not collections:
+            continue
+        by_kind[kind] = {
+            "collections": collections,
+            "rejected": window.count(
+                "waste_collections",
+                "collected_at",
+                status="rejected",
+                stream_id=stream_ids,
+            ),
+            "weight_kg": window.total(
+                "waste_collections",
+                "weight_kg",
+                "collected_at",
+                status="collected",
+                stream_id=stream_ids,
+            ),
+            "cost_cents": window.total(
+                "waste_collections",
+                "cost_cents",
+                "collected_at",
+                status=("collected", "rejected"),
+                stream_id=stream_ids,
+            ),
+        }
     return {
-        "collections": len([row for row in rows if row["status"] != "void"]),
+        "collections": window.count(
+            "waste_collections", "collected_at", status=("collected", "rejected")
+        ),
         "by_kind": by_kind,
-        "rejected": sum(1 for row in rows if row["status"] == "rejected"),
-        "total_cost_cents": sum(int(row["cost_cents"]) for row in rows),
+        "rejected": window.count("waste_collections", "collected_at", status="rejected"),
+        "total_cost_cents": window.total("waste_collections", "cost_cents", "collected_at"),
     }
 
 
