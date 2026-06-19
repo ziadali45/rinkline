@@ -26,19 +26,12 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from rinkline import commands
-from rinkline.dates import (
-    format_ts,
-    minutes_between,
-    overlaps,
-    parse_ts,
-    record_window,
-    require_order,
-)
+from rinkline.dates import format_ts, minutes_between, parse_ts, record_window, require_order
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, email, ref, stamp, status, text
+from rinkline.store import Record, Spec, Store, count, email, ref, specs_of, stamp, status, text
 
 DUTIES = ("steward", "scorekeeper", "skate_guard", "fundraiser", "driver")
 MAX_DAY_MINUTES = 8 * 60
@@ -63,9 +56,21 @@ def _validate_volunteer(_store: Store, values: Record) -> None:
         raise ValidationError("background check must expire after induction")
 
 
-def _live_assignments(store: Store, volunteer_id: int) -> list[Record]:
-    rows = store.list("volunteer_assignments", where={"volunteer_id": volunteer_id})
-    return [row for row in rows if row["status"] in LIVE_STATUSES]
+def _live_assignments(store: Store, volunteer_id: int, monday: datetime) -> list[Record]:
+    """Live assignments starting in the stated week, bound in SQL.
+
+    The day and week caps count assignments by their start, so
+    one half-open week window with the live status set is the
+    whole input; the clash check itself runs separately in SQL
+    through ``Store.overlapping``.
+    """
+    return store.between(
+        "volunteer_assignments",
+        "starts_at",
+        monday,
+        monday + timedelta(days=7),
+        where={"volunteer_id": volunteer_id, "status": LIVE_STATUSES},
+    )
 
 
 def _validate_assignment(store: Store, values: Record) -> None:
@@ -85,16 +90,25 @@ def _validate_assignment(store: Store, values: Record) -> None:
     day_minutes = span
     week_minutes = span
     monday = parse_ts(week_start_text(str(values["starts_at"])))
-    for other in _live_assignments(store, int(values["volunteer_id"])):
+    # The clash predicate is two bound comparisons in SQL over
+    # the volunteer's live assignments, not a register load.
+    clash = store.overlapping(
+        "volunteer_assignments",
+        starts,
+        ends,
+        where={"volunteer_id": int(values["volunteer_id"]), "status": LIVE_STATUSES},
+        exclude_id=values.get("id"),
+        skip_statuses=(),
+    )
+    if clash is not None:
+        raise ConflictError(f"overlaps assignment #{clash['id']}")
+    for other in _live_assignments(store, int(values["volunteer_id"]), monday):
         if values.get("id") == other["id"]:
             continue
         other_start, other_end = record_window(other)
-        if overlaps(starts, ends, other_start, other_end):
-            raise ConflictError(f"overlaps assignment #{other['id']}")
         if other_start.date() == starts.date():
             day_minutes += minutes_between(other_start, other_end)
-        if monday <= other_start < monday + timedelta(days=7):
-            week_minutes += minutes_between(other_start, other_end)
+        week_minutes += minutes_between(other_start, other_end)
     if day_minutes > MAX_DAY_MINUTES:
         raise ValidationError(f"scheduled day would pass {MAX_DAY_MINUTES} minutes")
     if week_minutes > MAX_WEEK_MINUTES:
@@ -129,7 +143,7 @@ ASSIGNMENT_SPEC = Spec(
     validate=_validate_assignment,
 )
 
-SPECS = {spec.table: spec for spec in (VOLUNTEER_SPEC, ASSIGNMENT_SPEC)}
+SPECS = specs_of(VOLUNTEER_SPEC, ASSIGNMENT_SPEC)
 
 
 @commands.options()
@@ -221,9 +235,19 @@ def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Active volunteers whose check expires within N days (manager)."""
     at, _days, horizon = commands.horizon(args)
     rows: list[Record] = []
-    for row in ctx.store.list("volunteers", where={"status": "active"}, order="name"):
+    # Bound below in SQL; the inclusive horizon stays in Python
+    # so a check expiring exactly at the horizon still lists.
+    candidates = ctx.store.list_compared(
+        "volunteers",
+        "background_check_expires_at",
+        ">=",
+        format_ts(at),
+        where={"status": "active"},
+        order="name",
+    )
+    for row in candidates:
         expires = parse_ts(str(row["background_check_expires_at"]))
-        if at <= expires <= horizon:
+        if expires <= horizon:
             row["days_left"] = (expires - at).days
             rows.append(row)
     return rows
@@ -232,21 +256,54 @@ def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
 @commands.options("from", "to")
 def hours(ctx: commands.Context, args: commands.Args) -> Record:
     """Completed actual minutes per volunteer and duty (manager)."""
-    rows = commands.window_rows(ctx.store, "volunteer_assignments", "starts_at", args)
-    done = [row for row in rows if row["status"] == "completed"]
-    names = {int(row["id"]): str(row["name"]) for row in ctx.store.list("volunteers")}
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    # Every figure is a bound aggregate over the window: counts
+    # and minute totals grouped in SQL, names fetched only for
+    # volunteers with completed work in the window.
+    completed_by_volunteer = ctx.store.group_counts(
+        "volunteer_assignments",
+        "volunteer_id",
+        where={"status": "completed"},
+        window=("starts_at", start, end),
+    )
+    people = ctx.store.get_many(
+        "volunteers", [int(person_id) for person_id in completed_by_volunteer]
+    )
     by_volunteer: dict[str, Record] = {}
-    by_duty: dict[str, int] = {}
-    for row in done:
-        name = names.get(int(row["volunteer_id"]), f"#{row['volunteer_id']}")
-        bucket = by_volunteer.setdefault(name, {"assignments": 0, "actual_minutes": 0})
-        bucket["assignments"] += 1
-        bucket["actual_minutes"] += int(row["actual_minutes"])
-        by_duty[str(row["duty"])] = by_duty.get(str(row["duty"]), 0) + int(row["actual_minutes"])
+    for person_id, assignments in completed_by_volunteer.items():
+        volunteer_id = int(person_id)
+        name = str(people[volunteer_id]["name"]) if volunteer_id in people else f"#{volunteer_id}"
+        by_volunteer[name] = {
+            "assignments": assignments,
+            "actual_minutes": window.total(
+                "volunteer_assignments",
+                "actual_minutes",
+                "starts_at",
+                status="completed",
+                volunteer_id=volunteer_id,
+            ),
+        }
+    by_duty = {
+        duty: minutes
+        for duty in DUTIES
+        if (
+            minutes := window.total(
+                "volunteer_assignments",
+                "actual_minutes",
+                "starts_at",
+                status="completed",
+                duty=duty,
+            )
+        )
+        or window.count("volunteer_assignments", "starts_at", status="completed", duty=duty)
+    }
     return {
-        "completed": len(done),
-        "no_shows": sum(1 for row in rows if row["status"] == "no_show"),
-        "actual_minutes": sum(int(row["actual_minutes"]) for row in done),
+        "completed": window.count("volunteer_assignments", "starts_at", status="completed"),
+        "no_shows": window.count("volunteer_assignments", "starts_at", status="no_show"),
+        "actual_minutes": window.total(
+            "volunteer_assignments", "actual_minutes", "starts_at", status="completed"
+        ),
         "by_volunteer": by_volunteer,
         "by_duty_minutes": by_duty,
     }
@@ -254,16 +311,32 @@ def hours(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("from", "to")
 def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    rows = commands.window_rows(ctx.store, "volunteer_assignments", "starts_at", args)
+    """Assignments and scheduled minutes in a window (manager)."""
+    start, end = commands.date_window(args)
+    window = ctx.store.window(start, end)
+    # Counts group in SQL; only live assignments are loaded, by
+    # bound status set, for the duration sum Python must derive.
+    live = ctx.store.between(
+        "volunteer_assignments", "starts_at", start, end, where={"status": LIVE_STATUSES}
+    )
+    by_status = {
+        status_name: n
+        for status_name, n in ctx.store.group_counts(
+            "volunteer_assignments",
+            "status",
+            window=("starts_at", start, end),
+            choices=("scheduled", "completed", "no_show", "cancelled"),
+        ).items()
+        if n
+    }
     return {
-        "assignments": len(rows),
-        "by_status": commands.by_status(rows),
+        "assignments": window.count("volunteer_assignments", "starts_at"),
+        "by_status": by_status,
         "volunteers_active": ctx.store.count("volunteers", where={"status": "active"}),
         "scheduled_minutes": round(
             sum(
                 minutes_between(parse_ts(str(row["starts_at"])), parse_ts(str(row["ends_at"])))
-                for row in rows
-                if row["status"] in LIVE_STATUSES
+                for row in live
             )
         ),
     }
