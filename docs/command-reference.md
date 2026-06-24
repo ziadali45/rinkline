@@ -1737,6 +1737,50 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline hamradio summary` | manager | `--from`, `--to` | Ham radio summary (manager). |
 | `rinkline hamradio swr` | operator | `--id`, `--forward-watts`, `--reflected-watts` | Measure an antenna standing wave ratio. |
 | `rinkline hamradio worked` | manager | `--station-id`, `--worked-callsign` | Contacts with one callsign (manager). |
+| `rinkline handball ball-add` | operator | `--code`, `--size`, `--grip` | Register a match ball. |
+| `rinkline handball ball-retire` | operator | `--id` | Retire a ball for good. |
+| `rinkline handball ball-return` | operator | `--id` | Return a ball to service. |
+| `rinkline handball ball-sideline` | operator | `--id` | Sideline a ball. |
+| `rinkline handball balls` | manager | `--grip`, `--status`, `--size`, `--limit` | Match balls (manager). |
+| `rinkline handball catalogue` | viewer | — | Surfaces, positions, goal and sanction kinds. |
+| `rinkline handball court-add` | operator | `--code`, `--name`, `--surface` | Register a handball court by surface. |
+| `rinkline handball court-retire` | operator | `--id` | Retire a handball court for good. |
+| `rinkline handball court-return` | operator | `--id` | Return a handball court to service. |
+| `rinkline handball court-sideline` | operator | `--id` | Sideline a handball court. |
+| `rinkline handball courts` | manager | `--surface`, `--status`, `--limit` | Courts by surface (manager). |
+| `rinkline handball goal` | operator | `--match-id`, `--team-id`, `--scorer-id`, `--minute`, `--kind`, `--scored-at` | Record one goal. |
+| `rinkline handball goal-void` | operator | `--id` | Void the latest goal. |
+| `rinkline handball goals` | manager | `--status`, `--kind`, `--match-id`, `--team-id`, `--scorer-id`, `--limit` | Recorded goals (manager). |
+| `rinkline handball kinds` | manager | — | Goals and throws grouped (manager). |
+| `rinkline handball match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline handball match-finish` | operator | `--id` | Full time: settle league points. |
+| `rinkline handball match-schedule` | operator | `--court-id`, `--home-team-id`, `--starts-at`, `--away-team-id`, `--member-kind` | Book a fixture on a court. |
+| `rinkline handball match-start` | operator | `--id` | Throw off a scheduled match. |
+| `rinkline handball matches` | manager | `--status`, `--court-id`, `--home-team-id`, `--away-team-id`, `--limit` | Matches by status (manager). |
+| `rinkline handball player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position` | Register a player for a team. |
+| `rinkline handball player-position` | manager | `--id` | Player goals and sanctions (manager). |
+| `rinkline handball player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline handball player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline handball player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline handball players` | manager | `--status`, `--position`, `--team-id`, `--limit` | Players by team and position (manager). |
+| `rinkline handball position` | manager | `--id` | Match score and sanctions (manager). |
+| `rinkline handball quote` | viewer | `--home-goals`, `--away-goals`, `--member-kind` | League points if the score stood, and fee. |
+| `rinkline handball recent-goals` | manager | `--limit` | Latest goals (manager). |
+| `rinkline handball sanction` | operator | `--match-id`, `--player-id`, `--kind`, `--minute`, `--offence`, `--sanctioned-at` | Sanction a player. |
+| `rinkline handball sanctions` | manager | `--status`, `--kind`, `--match-id`, `--player-id`, `--limit` | Sanctions shown (manager). |
+| `rinkline handball summary` | manager | `--from`, `--to` | Handball club summary (manager). |
+| `rinkline handball surfaces` | manager | — | Matches by court surface (manager). |
+| `rinkline handball table` | manager | `--limit` | League standings (manager). |
+| `rinkline handball team-add` | operator | `--code`, `--name`, `--captain-name` | Register a team under its captain. |
+| `rinkline handball team-position` | manager | `--id` | Team league and throw totals (manager). |
+| `rinkline handball team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline handball team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline handball team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline handball teams` | manager | `--status`, `--limit` | Teams (manager). |
+| `rinkline handball throw` | operator | `--match-id`, `--team-id`, `--shooter-id`, `--outcome`, `--minute`, `--taken-at` | Register a seven-metre throw. |
+| `rinkline handball throws` | manager | `--status`, `--outcome`, `--match-id`, `--team-id`, `--shooter-id`, `--limit` | Seven-metre throws (manager). |
+| `rinkline handball timeout` | operator | `--match-id`, `--team-id`, `--minute`, `--called-at` | Call a team timeout. |
+| `rinkline handball timeouts` | manager | `--status`, `--match-id`, `--team-id`, `--half`, `--limit` | Team timeouts (manager). |
 | `rinkline hearing appointments` | manager | `--kind`, `--status`, `--booth-id`, `--limit` | Appointment register (manager). |
 | `rinkline hearing audiometer-add` | manager | `--code`, `--model`, `--calibrated-at` | Add an audiometer (manager). |
 | `rinkline hearing audiometers` | manager | `--status`, `--limit` | Audiometer register (manager). |
@@ -1773,6 +1817,48 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline helmets size-quote` | viewer | `--head-mm` | Smallest shell for this head. |
 | `rinkline helmets summary` | manager | `--from`, `--to` | Helmet hire summary (manager). |
 | `rinkline helmets wash` | operator | `--helmet-id`, `--washed-at`, `--liner-replaced`, `--washer-name` | Wash or replace a liner. |
+| `rinkline hockey card` | operator | `--match-id`, `--player-id`, `--kind`, `--minute`, `--offence`, `--carded-at` | Card a player. |
+| `rinkline hockey cards` | manager | `--status`, `--kind`, `--match-id`, `--player-id`, `--limit` | Cards shown (manager). |
+| `rinkline hockey catalogue` | viewer | — | Surfaces, positions, goal and card kinds. |
+| `rinkline hockey corner` | operator | `--match-id`, `--team-id`, `--minute`, `--outcome`, `--recorded-at` | Record a penalty corner. |
+| `rinkline hockey corners` | manager | `--status`, `--outcome`, `--match-id`, `--team-id`, `--limit` | Penalty corners (manager). |
+| `rinkline hockey goal` | operator | `--match-id`, `--team-id`, `--kind`, `--scorer-id`, `--minute`, `--scored-at` | Record one goal. |
+| `rinkline hockey goal-void` | operator | `--id` | Void the latest goal. |
+| `rinkline hockey goals` | manager | `--status`, `--kind`, `--match-id`, `--team-id`, `--scorer-id`, `--limit` | Recorded goals (manager). |
+| `rinkline hockey kinds` | manager | — | Goals and cards by kind (manager). |
+| `rinkline hockey match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline hockey match-finish` | operator | `--id` | Full time: settle league points. |
+| `rinkline hockey match-schedule` | operator | `--pitch-id`, `--starts-at`, `--member-kind`, `--home-team-id`, `--away-team-id` | Book a fixture on a pitch. |
+| `rinkline hockey match-start` | operator | `--id` | Push back a scheduled match. |
+| `rinkline hockey matches` | manager | `--status`, `--pitch-id`, `--home-team-id`, `--away-team-id`, `--limit` | Matches by status (manager). |
+| `rinkline hockey pitch-add` | operator | `--code`, `--name`, `--surface` | Register a hockey pitch by surface. |
+| `rinkline hockey pitch-retire` | operator | `--id` | Retire a hockey pitch for good. |
+| `rinkline hockey pitch-return` | operator | `--id` | Return a hockey pitch to service. |
+| `rinkline hockey pitch-sideline` | operator | `--id` | Sideline a hockey pitch. |
+| `rinkline hockey pitches` | manager | `--surface`, `--status`, `--limit` | Pitches by surface (manager). |
+| `rinkline hockey player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position` | Register a player for a team. |
+| `rinkline hockey player-position` | manager | `--id` | Player goals and cards (manager). |
+| `rinkline hockey player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline hockey player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline hockey player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline hockey players` | manager | `--status`, `--position`, `--team-id`, `--limit` | Players by team and position (manager). |
+| `rinkline hockey position` | manager | `--id` | Match score, cards, corners (manager). |
+| `rinkline hockey quote` | viewer | `--green-cards`, `--yellow-cards`, `--member-kind` | Card suspension minutes and fee. |
+| `rinkline hockey recent-goals` | manager | `--limit` | Latest goals (manager). |
+| `rinkline hockey stick-add` | operator | `--code`, `--length-cm`, `--bow` | Register a stick by length and bow. |
+| `rinkline hockey stick-retire` | operator | `--id` | Retire a stick for good. |
+| `rinkline hockey stick-return` | operator | `--id` | Return a stick to service. |
+| `rinkline hockey stick-sideline` | operator | `--id` | Sideline a stick. |
+| `rinkline hockey sticks` | manager | `--bow`, `--status`, `--length-cm`, `--limit` | Sticks by bow (manager). |
+| `rinkline hockey summary` | manager | `--from`, `--to` | Hockey club summary (manager). |
+| `rinkline hockey surfaces` | manager | — | Matches by pitch surface (manager). |
+| `rinkline hockey table` | manager | `--limit` | League standings (manager). |
+| `rinkline hockey team-add` | operator | `--code`, `--name`, `--captain-name` | Register a team under its captain. |
+| `rinkline hockey team-position` | manager | `--id` | Team league and corner totals (manager). |
+| `rinkline hockey team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline hockey team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline hockey team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline hockey teams` | manager | `--status`, `--limit` | Teams (manager). |
 | `rinkline hydration catalogue` | viewer | — | Station kinds and flush limits. |
 | `rinkline hydration filter-change` | manager | `--station-id`, `--changed-at`, `--cartridge-kind`, `--cost-cents`, `--operator-name` | Change a filter cartridge (manager). |
 | `rinkline hydration flush` | operator | `--station-id`, `--flushed-at`, `--minutes`, `--outlet-tenths-c`, `--operator-name` | Flush a station. |
@@ -2008,6 +2094,48 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline kitrepairs quote` | viewer | `--quoted-cents` | Deposit floor for a repair quote. |
 | `rinkline kitrepairs summary` | manager | `--from`, `--to` | Repairs summary over a window (manager). |
 | `rinkline kitrepairs warranty-add` | manager | `--job-id`, `--claimed-at`, `--issue` | Lodge a warranty claim (manager). |
+| `rinkline lacrosse catalogue` | viewer | — | Surfaces, positions, goal points. |
+| `rinkline lacrosse faceoff` | operator | `--match-id`, `--winner-team-id`, `--winner-player-id`, `--minute`, `--taken-at` | Record a faceoff win. |
+| `rinkline lacrosse faceoffs` | manager | `--status`, `--match-id`, `--winner-team-id`, `--winner-player-id`, `--limit` | Faceoff wins (manager). |
+| `rinkline lacrosse field-add` | operator | `--code`, `--name`, `--surface` | Register a lacrosse field by surface. |
+| `rinkline lacrosse field-retire` | operator | `--id` | Retire a lacrosse field for good. |
+| `rinkline lacrosse field-return` | operator | `--id` | Return a lacrosse field to service. |
+| `rinkline lacrosse field-sideline` | operator | `--id` | Sideline a lacrosse field. |
+| `rinkline lacrosse fields` | manager | `--surface`, `--status`, `--limit` | Fields by surface (manager). |
+| `rinkline lacrosse goal` | operator | `--match-id`, `--team-id`, `--scorer-id`, `--assist-player-id`, `--kind`, `--minute`, `--scored-at` | Record one goal. |
+| `rinkline lacrosse goal-void` | operator | `--id` | Void the latest goal. |
+| `rinkline lacrosse goals` | manager | `--status`, `--kind`, `--match-id`, `--team-id`, `--scorer-id`, `--limit` | Recorded goals (manager). |
+| `rinkline lacrosse helmet-add` | operator | `--code`, `--size`, `--shell` | Register a helmet by size. |
+| `rinkline lacrosse helmet-retire` | operator | `--id` | Retire a helmet for good. |
+| `rinkline lacrosse helmet-return` | operator | `--id` | Return a helmet to service. |
+| `rinkline lacrosse helmet-sideline` | operator | `--id` | Sideline a helmet. |
+| `rinkline lacrosse helmets` | manager | `--size`, `--shell`, `--status`, `--limit` | Helmets by size (manager). |
+| `rinkline lacrosse kinds` | manager | — | Goals by kind (manager). |
+| `rinkline lacrosse match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline lacrosse match-finish` | operator | `--id` | Full time: settle league points. |
+| `rinkline lacrosse match-schedule` | operator | `--field-id`, `--home-team-id`, `--away-team-id`, `--starts-at`, `--member-kind` | Book a fixture on a field. |
+| `rinkline lacrosse match-start` | operator | `--id` | Opening faceoff of a scheduled match. |
+| `rinkline lacrosse matches` | manager | `--status`, `--field-id`, `--home-team-id`, `--away-team-id`, `--limit` | Matches by status (manager). |
+| `rinkline lacrosse penalties` | manager | `--status`, `--kind`, `--match-id`, `--player-id`, `--limit` | Penalties called (manager). |
+| `rinkline lacrosse penalty` | operator | `--match-id`, `--player-id`, `--kind`, `--minutes`, `--minute`, `--offence`, `--called-at` | Penalise a player. |
+| `rinkline lacrosse player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position` | Register a player for a team. |
+| `rinkline lacrosse player-position` | manager | `--id` | Player goals, assists, fouls (manager). |
+| `rinkline lacrosse player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline lacrosse player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline lacrosse player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline lacrosse players` | manager | `--status`, `--position`, `--team-id`, `--limit` | Players by team and position (manager). |
+| `rinkline lacrosse position` | manager | `--id` | Match score and penalties (manager). |
+| `rinkline lacrosse quote` | viewer | `--one-point-goals`, `--two-point-goals`, `--member-kind` | Points a hand of goals carries, and fee. |
+| `rinkline lacrosse recent-goals` | manager | `--limit` | Latest goals (manager). |
+| `rinkline lacrosse summary` | manager | `--from`, `--to` | Lacrosse club summary (manager). |
+| `rinkline lacrosse surfaces` | manager | — | Matches by field surface (manager). |
+| `rinkline lacrosse table` | manager | `--limit` | League standings (manager). |
+| `rinkline lacrosse team-add` | operator | `--code`, `--name`, `--captain-name` | Register a team under its captain. |
+| `rinkline lacrosse team-position` | manager | `--id` | Team league and faceoff totals (manager). |
+| `rinkline lacrosse team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline lacrosse team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline lacrosse team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline lacrosse teams` | manager | `--status`, `--limit` | Teams (manager). |
 | `rinkline lasershow book` | manager | `--show-id`, `--buyer-name`, `--buyer-email`, `--seats`, `--booked-at` | Sell seats (manager). |
 | `rinkline lasershow calibration-due` | manager | `--at` | Projectors past calibration (manager). |
 | `rinkline lasershow catalogue` | viewer | — | Laser classes, effects, calibration. |
@@ -2357,6 +2485,46 @@ only from `RINKLINE_TOKEN` (`--token` is refused), plus the role shown.
 | `rinkline neckguards retire` | manager | `--id`, `--at` | Retire a guard (manager). |
 | `rinkline neckguards return` | operator | `--id`, `--returned-at` | Take an issued guard back. |
 | `rinkline neckguards summary` | manager | `--from`, `--to` | Neck guard summary (manager). |
+| `rinkline netball ball-add` | operator | `--code`, `--size`, `--grip` | Register a match ball. |
+| `rinkline netball ball-retire` | operator | `--id` | Retire a ball for good. |
+| `rinkline netball ball-return` | operator | `--id` | Return a ball to service. |
+| `rinkline netball ball-sideline` | operator | `--id` | Sideline a ball. |
+| `rinkline netball balls` | manager | `--grip`, `--status`, `--size`, `--limit` | Match balls (manager). |
+| `rinkline netball catalogue` | viewer | — | Surfaces, positions, shooting positions. |
+| `rinkline netball court-add` | operator | `--code`, `--name`, `--surface`, `--indoor` | Register a netball court by surface. |
+| `rinkline netball court-retire` | operator | `--id` | Retire a netball court for good. |
+| `rinkline netball court-return` | operator | `--id` | Return a netball court to service. |
+| `rinkline netball court-sideline` | operator | `--id` | Sideline a netball court. |
+| `rinkline netball courts` | manager | `--surface`, `--status`, `--limit` | Courts by surface (manager). |
+| `rinkline netball goal` | operator | `--match-id`, `--team-id`, `--shooter-id`, `--centre-pass-team-id`, `--minute`, `--scored-at` | Record one goal. |
+| `rinkline netball goal-void` | operator | `--id` | Void the latest goal. |
+| `rinkline netball goals` | manager | `--status`, `--match-id`, `--team-id`, `--shooter-id`, `--quarter`, `--limit` | Recorded goals (manager). |
+| `rinkline netball infringement` | operator | `--match-id`, `--player-id`, `--kind`, `--minute`, `--recorded-at` | Record an infringement call. |
+| `rinkline netball infringements` | manager | `--status`, `--kind`, `--match-id`, `--player-id`, `--limit` | Infringement calls (manager). |
+| `rinkline netball match-cancel` | operator | `--id`, `--cancelled-at` | Cancel a match for a ladder refund. |
+| `rinkline netball match-finish` | operator | `--id` | Full time: settle league points. |
+| `rinkline netball match-schedule` | operator | `--court-id`, `--home-team-id`, `--away-team-id`, `--first-centre-pass-team-id`, `--starts-at`, `--member-kind` | Book a fixture on a court. |
+| `rinkline netball match-start` | operator | `--id` | First centre pass of a scheduled match. |
+| `rinkline netball matches` | manager | `--status`, `--court-id`, `--home-team-id`, `--away-team-id`, `--limit` | Matches by status (manager). |
+| `rinkline netball player-add` | operator | `--code`, `--name`, `--email`, `--team-id`, `--position` | Register a player for a team. |
+| `rinkline netball player-position` | manager | `--id` | Player goals and calls (manager). |
+| `rinkline netball player-reinstate` | operator | `--id` | Reinstate a suspended player. |
+| `rinkline netball player-retire` | operator | `--id` | Retire a player for good. |
+| `rinkline netball player-suspend` | operator | `--id` | Suspend a player. |
+| `rinkline netball players` | manager | `--status`, `--position`, `--team-id`, `--limit` | Players by team and position (manager). |
+| `rinkline netball position` | manager | `--id` | Match score and quarters (manager). |
+| `rinkline netball quarters` | manager | — | Goals by quarter (manager). |
+| `rinkline netball quote` | viewer | `--home-goals`, `--away-goals`, `--member-kind` | League points if the score stood, and fee. |
+| `rinkline netball recent-goals` | manager | `--limit` | Latest goals (manager). |
+| `rinkline netball summary` | manager | `--from`, `--to` | Netball club summary (manager). |
+| `rinkline netball surfaces` | manager | — | Matches by court surface (manager). |
+| `rinkline netball table` | manager | `--limit` | League standings (manager). |
+| `rinkline netball team-add` | operator | `--code`, `--name`, `--captain-name` | Register a team under its captain. |
+| `rinkline netball team-position` | manager | `--id` | Team league totals (manager). |
+| `rinkline netball team-reinstate` | operator | `--id` | Reinstate a suspended team. |
+| `rinkline netball team-retire` | operator | `--id` | Retire a team for good. |
+| `rinkline netball team-suspend` | operator | `--id` | Suspend a team. |
+| `rinkline netball teams` | manager | `--status`, `--limit` | Teams (manager). |
 | `rinkline netting catalogue` | viewer | — | Zones, aperture limit, inspection interval. |
 | `rinkline netting inspect` | operator | `--section-id`, `--inspected-at`, `--inspector-name`, `--aperture-mm`, `--broken-strands`, `--fixing-broken` | Inspect a section. |
 | `rinkline netting inspections` | manager | `--result`, `--section-id`, `--limit` | Inspection register (manager). |
