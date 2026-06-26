@@ -12,7 +12,7 @@ from datetime import timedelta
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, email, money, ref, spec, stamp, status, text
-from rinkline.store_spec import creating
+from rinkline.store_spec import creating, specs_of
 
 SEVERITIES = ("safety", "service", "minor")
 RESPONSE_HOURS = {"safety": 48, "service": 120, "minor": 240}
@@ -126,4 +126,4 @@ RESOLUTION_SPEC = spec(
     validate=_validate_resolution,
 )
 
-SPECS = {s.table: s for s in (COMPLAINT_SPEC, INVESTIGATION_SPEC, RESOLUTION_SPEC)}
+SPECS = specs_of(COMPLAINT_SPEC, INVESTIGATION_SPEC, RESOLUTION_SPEC)
