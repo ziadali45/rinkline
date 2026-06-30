@@ -256,4 +256,32 @@ OPERATOR_GROUPS_LATE: dict[str, str] = {
         "player-retire player-suspend team-add team-reinstate team-retire "
         "team-suspend"
     ),
+    "netball": (
+        "ball-add ball-retire ball-return ball-sideline court-add court-retire "
+        "court-return court-sideline goal goal-void infringement match-cancel "
+        "match-finish match-schedule match-start player-add player-reinstate "
+        "player-retire player-suspend team-add team-reinstate team-retire "
+        "team-suspend"
+    ),
+    "hockey": (
+        "card corner goal goal-void match-cancel match-finish match-schedule "
+        "match-start pitch-add pitch-retire pitch-return pitch-sideline "
+        "player-add player-reinstate player-retire player-suspend stick-add "
+        "stick-retire stick-return stick-sideline team-add team-reinstate "
+        "team-retire team-suspend"
+    ),
+    "lacrosse": (
+        "faceoff field-add field-retire field-return field-sideline goal "
+        "goal-void helmet-add helmet-retire helmet-return helmet-sideline "
+        "match-cancel match-finish match-schedule match-start penalty "
+        "player-add player-reinstate player-retire player-suspend team-add "
+        "team-reinstate team-retire team-suspend"
+    ),
+    "handball": (
+        "ball-add ball-retire ball-return ball-sideline court-add court-retire "
+        "court-return court-sideline goal goal-void match-cancel match-finish "
+        "match-schedule match-start player-add player-reinstate player-retire "
+        "player-suspend sanction team-add team-reinstate team-retire "
+        "team-suspend throw timeout"
+    ),
 }

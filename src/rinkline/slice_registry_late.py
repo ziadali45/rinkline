@@ -160,4 +160,10 @@ SLICE_NAMES_LATE = (
     "backgammon_club",
     "rugby_club",
     "baseball_club",
+    # Pass, corner, arc, and throw: netball, hockey, lacrosse,
+    # and handball.
+    "netball_club",
+    "hockey_club",
+    "lacrosse_club",
+    "handball_club",
 )
