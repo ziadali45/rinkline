@@ -39,6 +39,7 @@ from rinkline.migrations_growth import GROWTH_ROWS
 from rinkline.migrations_growth_late import GROWTH_LATE_ROWS
 from rinkline.migrations_guard_next import GUARD_NEXT_ROWS
 from rinkline.migrations_hall_ring_track import HALL_RING_TRACK_ROWS
+from rinkline.migrations_hall_ring_track_late import HALL_RING_TRACK_LATE_ROWS
 from rinkline.migrations_horizon import HORIZON_ROWS
 from rinkline.migrations_horizon_late import HORIZON_LATE_ROWS
 from rinkline.migrations_ice_depth import ICE_DEPTH_ROWS
@@ -52,6 +53,7 @@ from rinkline.migrations_new_clubs import NEW_CLUB_ROWS
 from rinkline.migrations_next import NEXT_ROWS
 from rinkline.migrations_operations import OPERATIONS_ROWS
 from rinkline.migrations_ops_next import OPS_NEXT_ROWS
+from rinkline.migrations_pass_corner_arc_throw import PASS_CORNER_ARC_THROW_ROWS
 from rinkline.migrations_plant import PLANT_ROWS
 from rinkline.migrations_plant_next import PLANT_NEXT_ROWS
 from rinkline.migrations_plant_split import PLANT_SPLIT_ROWS
@@ -156,8 +158,10 @@ _ROWS = (
     + WORD_LAWN_PONG_ROWS
     + COURT_POOL_MAT_ROWS
     + HALL_RING_TRACK_ROWS
+    + HALL_RING_TRACK_LATE_ROWS
     + CUE_GREEN_PITCH_COURT_ROWS
     + STONE_CUBE_TRY_DIAMOND_ROWS
+    + PASS_CORNER_ARC_THROW_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from rinkline.store_spec import IDENTIFIER_RE
+from rinkline.store_fields import IDENTIFIER_RE
 
 # A plain declaration, optionally wrapping a REFERENCES clause onto
 # its own indented line exactly as the shipped SQL spelled it.
@@ -76,3 +76,69 @@ def migration(*tables: str) -> str:
     if not tables:
         raise ValueError("a migration must declare at least one table")
     return "\n" + "".join(tables) + "        "
+
+
+def team_table(name: str) -> str:
+    """A club team register table: code, name, captain, status."""
+    columns = [
+        "code TEXT NOT NULL UNIQUE",
+        "name TEXT NOT NULL",
+        "captain_name TEXT NOT NULL",
+        f"status TEXT NOT NULL DEFAULT {'active'!r}",
+    ]
+    return table(name, *columns, index=(f"idx_{name}_status", "status"))
+
+
+def venue_table(name: str, *extra: str) -> str:
+    """A club venue table: code, name, surface, extras, status."""
+    return table(
+        name,
+        "code TEXT NOT NULL UNIQUE",
+        "name TEXT NOT NULL",
+        "surface TEXT NOT NULL",
+        *extra,
+        "status TEXT NOT NULL DEFAULT 'in_service'",
+        index=(f"idx_{name}_surface", "surface, status"),
+    )
+
+
+def player_table(name: str, team_table_name: str, *counters: str) -> str:
+    """A club player register: identity, team, position, counters."""
+    return table(
+        name,
+        "code TEXT NOT NULL UNIQUE",
+        "name TEXT NOT NULL",
+        "email TEXT NOT NULL UNIQUE",
+        f"team_id INTEGER NOT NULL REFERENCES {team_table_name}(id)",
+        "position TEXT NOT NULL",
+        *(f"{counter} INTEGER NOT NULL DEFAULT 0" for counter in counters),
+        "status TEXT NOT NULL DEFAULT 'active'",
+        index=(f"idx_{name}_team_id", "team_id, status"),
+    )
+
+
+def match_table(
+    name: str,
+    venue_key: str,
+    venue_table_name: str,
+    team_table_name: str,
+    score_columns: tuple[str, ...],
+    extra_columns: tuple[str, ...] = (),
+) -> str:
+    """A club fixture table: venue, teams, fee, score, league points."""
+    return table(
+        name,
+        f"{venue_key} INTEGER NOT NULL REFERENCES {venue_table_name}(id)",
+        f"home_team_id INTEGER NOT NULL REFERENCES {team_table_name}(id)",
+        f"away_team_id INTEGER NOT NULL REFERENCES {team_table_name}(id)",
+        *extra_columns,
+        "fee_cents INTEGER NOT NULL",
+        "refund_cents INTEGER NOT NULL DEFAULT 0",
+        "member_kind TEXT NOT NULL",
+        "starts_at TEXT NOT NULL",
+        *(f"{column} INTEGER NOT NULL DEFAULT 0" for column in score_columns),
+        "home_league_points INTEGER NOT NULL DEFAULT 0",
+        "away_league_points INTEGER NOT NULL DEFAULT 0",
+        "status TEXT NOT NULL DEFAULT 'scheduled'",
+        index=(f"idx_{name}_starts_at", "starts_at, status"),
+    )
