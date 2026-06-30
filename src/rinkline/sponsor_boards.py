@@ -20,20 +20,22 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import timedelta as timedelta
 
-from rinkline import commands
+from rinkline import commands as commands
 from rinkline.dates import format_ts, parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.permissions import ROLE_RANK
+from rinkline.sponsor_boards_reports import BOARD_COUNT as BOARD_COUNT
+from rinkline.sponsor_boards_reports import LIVE_STATUSES as LIVE_STATUSES
+from rinkline.sponsor_boards_reports import MAX_TERM_DAYS as MAX_TERM_DAYS
+from rinkline.sponsor_boards_reports import MIN_TERM_DAYS as MIN_TERM_DAYS
+from rinkline.sponsor_boards_reports import POSITION_MONTHLY_CENTS as POSITION_MONTHLY_CENTS
+from rinkline.sponsor_boards_reports import REMOVAL_FEE_PCT as REMOVAL_FEE_PCT
+from rinkline.sponsor_boards_reports import _strip_email as _strip_email
+from rinkline.sponsor_boards_reports import expiring as expiring
+from rinkline.sponsor_boards_reports import occupancy as occupancy
+from rinkline.sponsor_boards_reports import summary as summary
 from rinkline.store import Record, Spec, Store, count, email, money, specs_of, stamp, status, text
-
-BOARD_COUNT = 24
-POSITION_MONTHLY_CENTS = {"centre": 45_000, "corner": 30_000, "ends": 25_000}
-MIN_TERM_DAYS = 30
-MAX_TERM_DAYS = 730
-REMOVAL_FEE_PCT = 10
-LIVE_STATUSES = ("reserved", "active")
 
 
 def contract_total_cents(position: str, starts_at: str, ends_at: str) -> tuple[int, int, int]:
@@ -118,12 +120,6 @@ AD_SPEC = Spec(
 )
 
 SPECS = specs_of(AD_SPEC)
-
-
-def _strip_email(ctx: commands.Context, row: Record) -> Record:
-    if ROLE_RANK[ctx.actor.role] < ROLE_RANK["manager"]:
-        row.pop("contact_email", None)
-    return row
 
 
 @commands.options("position", "starts_at", "ends_at")
@@ -224,96 +220,6 @@ def renew(ctx: commands.Context, args: commands.Args) -> Record:
     )
     renewed["renewed_from_id"] = entry["id"]
     return _strip_email(ctx, renewed)
-
-
-@commands.options("at")
-def occupancy(ctx: commands.Context, args: commands.Args) -> Record:
-    """Boards carrying a live sponsor at an explicit date."""
-    at = commands.require_date(args, "at")
-    taken: dict[int, str] = {}
-    # Live contracts that have started by the explicit date are
-    # bound in SQL; only the end comparison stays in Python.
-    started = ctx.store.list_compared(
-        "board_ads",
-        "starts_at",
-        "<=",
-        format_ts(at),
-        where={"status": LIVE_STATUSES},
-        order="board_number",
-    )
-    for row in started:
-        if at < parse_ts(str(row["ends_at"])):
-            taken[int(row["board_number"])] = str(row["sponsor_name"])
-    return {
-        "boards": BOARD_COUNT,
-        "occupied": len(taken),
-        "free": BOARD_COUNT - len(taken),
-        "occupancy_rate": round(len(taken) / BOARD_COUNT, 4),
-        "sponsors_by_board": {str(board): taken[board] for board in sorted(taken)},
-    }
-
-
-@commands.options("at", "days")
-def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
-    at, _days, horizon = commands.horizon(args)
-    rows: list[Record] = []
-    # Bound below in SQL with the live-status set; the inclusive
-    # horizon stays in Python, as before.
-    candidates = ctx.store.list_compared(
-        "board_ads",
-        "ends_at",
-        ">=",
-        format_ts(at),
-        where={"status": LIVE_STATUSES},
-        order="ends_at",
-    )
-    for row in candidates:
-        ends = parse_ts(str(row["ends_at"]))
-        if ends <= horizon:
-            row["days_left"] = (ends - at).days
-            rows.append(_strip_email(ctx, row))
-    return rows
-
-
-@commands.options("from", "to")
-def summary(ctx: commands.Context, args: commands.Args) -> Record:
-    """Contract value by position over a start window (manager)."""
-    start, end = commands.date_window(args)
-    window = ctx.store.window(start, end)
-    # Per-position figures aggregate in SQL over the half-open
-    # start window with cancelled contracts excluded by status
-    # set; no contract rows leave the database.
-    live_statuses = ("reserved", "active", "expired")
-    by_position: dict[str, Record] = {}
-    for position in POSITION_MONTHLY_CENTS:
-        contracts = window.count("board_ads", "starts_at", status=live_statuses, position=position)
-        if not contracts:
-            continue
-        by_position[position] = {
-            "contracts": contracts,
-            "total_cents": window.total(
-                "board_ads",
-                "total_cents",
-                "starts_at",
-                status=live_statuses,
-                position=position,
-            ),
-            "paid_cents": window.total(
-                "board_ads",
-                "paid_cents",
-                "starts_at",
-                status=live_statuses,
-                position=position,
-            ),
-        }
-    return {
-        "contracts": window.count("board_ads", "starts_at", status=live_statuses),
-        "by_position": by_position,
-        "booked_cents": window.total("board_ads", "total_cents", "starts_at", status=live_statuses),
-        "collected_cents": window.total(
-            "board_ads", "paid_cents", "starts_at", status=live_statuses
-        ),
-    }
 
 
 COMMANDS = (
