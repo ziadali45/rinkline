@@ -13,12 +13,15 @@ import builtins
 import sqlite3
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rinkline.dates import format_ts
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import ValidationError
-from rinkline.store_spec import Record, Spec
+from rinkline.store_fields import Record, Spec
+
+if TYPE_CHECKING:
+    from rinkline.store import Store
 
 
 def _group_key(value: Any) -> str:
@@ -110,6 +113,35 @@ class AggregateQueries:
         )
         return int(self.conn.execute(sql, params).fetchone()[0])
 
+    def duration_minutes_between(
+        self,
+        table: str,
+        starts_field: str,
+        ends_field: str,
+        start: datetime,
+        end: datetime,
+        where: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Rounded whole minutes from ``starts_field`` to ``ends_field``.
+
+        Rows are confined to the half-open window on the start
+        stamp plus any equality filters, all bound parameters;
+        the duration arithmetic runs in SQL over the canonical
+        UTC text, so no live rows leave the database to be summed.
+        """
+        columns = self.spec(table).columns
+        if starts_field not in columns or ends_field not in columns:
+            raise ValidationError(f"cannot duration-sum {table} by {starts_field!r}")
+        clauses, params = self._window_clauses(
+            table, (starts_field, format_ts(start), format_ts(end)), where
+        )
+        sql = (
+            f"SELECT CAST(ROUND(COALESCE(SUM((julianday({_q(ends_field)})"
+            f" - julianday({_q(starts_field)})) * 1440), 0)) AS INTEGER)"
+            f" FROM {_q(table)} WHERE " + " AND ".join(clauses)
+        )
+        return int(self.conn.execute(sql, params).fetchone()[0])
+
     def group_counts(
         self,
         table: str,
@@ -149,6 +181,7 @@ class AggregateQueries:
         *,
         window: tuple[str, datetime, datetime] | None = None,
         choices: tuple[str, ...] = (),
+        where: Mapping[str, Any] | None = None,
     ) -> dict[str, int]:
         """Exact integer sums of ``sum_field`` per ``field`` value.
 
@@ -162,7 +195,7 @@ class AggregateQueries:
         text_window = None
         if window is not None:
             text_window = (window[0], format_ts(window[1]), format_ts(window[2]))
-        clauses, params = self._window_clauses(table, text_window, None)
+        clauses, params = self._window_clauses(table, text_window, where)
         sql = f"SELECT {_q(field)} AS grp, COALESCE(SUM({_q(sum_field)}), 0) AS n FROM {_q(table)}"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
@@ -295,7 +328,12 @@ class Window:
         )
 
     def groups(
-        self, table: str, field: str, choices: tuple[str, ...], window_field: str = ""
+        self,
+        table: str,
+        field: str,
+        choices: tuple[str, ...],
+        window_field: str = "",
+        **where: Any,
     ) -> dict[str, int]:
         """Counts per ``field`` value, seeded with every declared choice.
 
@@ -304,7 +342,9 @@ class Window:
         catalogues (units by status) beside windowed event figures.
         """
         window = (window_field, self.start, self.end) if window_field else None
-        return self._queries.group_counts(table, field, window=window, choices=choices)
+        return self._queries.group_counts(
+            table, field, where=where or None, window=window, choices=choices
+        )
 
     def totals_by(
         self,
@@ -313,6 +353,7 @@ class Window:
         sum_field: str,
         choices: tuple[str, ...],
         window_field: str,
+        **where: Any,
     ) -> dict[str, int]:
         """Windowed quantity sums per ``field`` value, seeded zeroes."""
         return self._queries.group_totals(
@@ -321,4 +362,135 @@ class Window:
             sum_field,
             window=(window_field, self.start, self.end),
             choices=choices,
+            where=where or None,
         )
+
+    def duration_minutes(self, table: str, starts_field: str, ends_field: str, **where: Any) -> int:
+        """Whole minutes between two stamps, summed in SQL.
+
+        Summaries loaded every live row to add up scheduled spans
+        in Python; the span sum is one bound aggregate over the
+        window instead, rounded once at the end exactly as the
+        Python sum was. Only rows starting in the window count.
+        """
+        return self._queries.duration_minutes_between(
+            table, starts_field, ends_field, self.start, self.end, where or None
+        )
+
+
+def finished_team_totals(
+    store: Store, table: str, team_id: int, home_field: str, away_field: str
+) -> dict[str, int]:
+    """Played, league points, and score for/against, summed in SQL.
+
+    Home-and-away league slices spelled the same eight bound
+    aggregates over finished fixtures; the sums live here once,
+    with the slice naming its score columns (goals or points).
+    """
+    finished = {"status": "finished"}
+    return {
+        "played": store.count(table, {"home_team_id": team_id, **finished})
+        + store.count(table, {"away_team_id": team_id, **finished}),
+        "league_points": store.sum_field(
+            table, "home_league_points", {"home_team_id": team_id, **finished}
+        )
+        + store.sum_field(table, "away_league_points", {"away_team_id": team_id, **finished}),
+        "points_for": store.sum_field(table, home_field, {"home_team_id": team_id, **finished})
+        + store.sum_field(table, away_field, {"away_team_id": team_id, **finished}),
+        "points_against": store.sum_field(table, away_field, {"home_team_id": team_id, **finished})
+        + store.sum_field(table, home_field, {"away_team_id": team_id, **finished}),
+    }
+
+
+def goal_totals(store: Store, table: str, match: Record) -> dict[str, int]:
+    """Goals per side, counted from recorded goals in SQL."""
+    return {
+        "home_goals": store.count(
+            table,
+            {
+                "match_id": int(match["id"]),
+                "team_id": int(match["home_team_id"]),
+                "status": "recorded",
+            },
+        ),
+        "away_goals": store.count(
+            table,
+            {
+                "match_id": int(match["id"]),
+                "team_id": int(match["away_team_id"]),
+                "status": "recorded",
+            },
+        ),
+    }
+
+
+def league_table_rows(
+    store: Store,
+    team_table: str,
+    match_table: str,
+    home_field: str,
+    away_field: str,
+    limit: int,
+    limit_max: int,
+    for_key: str,
+    against_key: str,
+    difference_key: str,
+) -> list[Record]:
+    """Standings by league points, then score difference.
+
+    Only active teams are ranked, bounded by ``limit``; each
+    team's totals are SQL sums over finished fixtures, and the
+    sort is the table's own stated order. The slice names its
+    score keys (goals or points) and its limit ceiling.
+    """
+    if not 1 <= limit <= limit_max:
+        raise ValidationError(f"limit runs 1-{limit_max}")
+    rows: list[Record] = []
+    for team in store.list(team_table, where={"status": "active"}, order="code"):
+        totals = finished_team_totals(store, match_table, int(team["id"]), home_field, away_field)
+        rows.append(
+            {
+                "code": team["code"],
+                "played": totals["played"],
+                "league_points": totals["league_points"],
+                for_key: totals["points_for"],
+                against_key: totals["points_against"],
+                difference_key: totals["points_for"] - totals["points_against"],
+            }
+        )
+    rows.sort(
+        key=lambda row: (
+            -int(row["league_points"]),
+            -int(row[difference_key]),
+            -int(row[for_key]),
+            str(row["code"]),
+        )
+    )
+    return rows[:limit]
+
+
+def goal_team_totals(store: Store, match_table: str, team_id: int) -> dict[str, int]:
+    """League points and goals for one team, summed in SQL."""
+    totals = finished_team_totals(store, match_table, team_id, "home_goals", "away_goals")
+    return {
+        "played": totals["played"],
+        "league_points": totals["league_points"],
+        "goals_for": totals["points_for"],
+        "goals_against": totals["points_against"],
+    }
+
+
+def goal_league_table(store: Store, prefix: str, limit: int, limit_max: int) -> list[Record]:
+    """Goal-difference standings for a club slice, bounded."""
+    return league_table_rows(
+        store,
+        f"{prefix}_teams",
+        f"{prefix}_matches",
+        "home_goals",
+        "away_goals",
+        limit,
+        limit_max,
+        "goals_for",
+        "goals_against",
+        "goal_difference",
+    )
