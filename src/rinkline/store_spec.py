@@ -1,26 +1,47 @@
-"""Record specs: field declarations, coercion, and field factories.
+"""Record specs: validator and fixture helpers, re-exported.
 
 Split from ``store`` so the declarative half (what a table looks like)
 reads separately from the transactional half (how rows are written).
-``store`` re-exports these names; slices import from either place.
+The Field/Spec declarations, factories, and coercion live in
+``store_fields`` and are re-exported here under the name slices
+already import; the shared validator and fixture helpers slices
+call live in this module, and ``store`` re-exports these names again.
 """
 
 from __future__ import annotations
 
-import re
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from rinkline.dates import normalise_ts
-from rinkline.errors import ValidationError
+from rinkline.errors import ConflictError, ValidationError
+from rinkline.store_fields import EMAIL_PATTERN as EMAIL_PATTERN
+from rinkline.store_fields import IDENTIFIER_RE as IDENTIFIER_RE
+from rinkline.store_fields import SERVICE_TRANSITIONS as SERVICE_TRANSITIONS
+from rinkline.store_fields import Field as Field
+from rinkline.store_fields import Hook as Hook
+from rinkline.store_fields import Record as Record
+from rinkline.store_fields import Spec as Spec
+from rinkline.store_fields import TransitionHook as TransitionHook
+from rinkline.store_fields import _check_identifier as _check_identifier
+from rinkline.store_fields import _coerce as _coerce
+from rinkline.store_fields import count as count
+from rinkline.store_fields import email as email
+from rinkline.store_fields import flag as flag
+from rinkline.store_fields import match_spec as match_spec
+from rinkline.store_fields import money as money
+from rinkline.store_fields import player_spec as player_spec
+from rinkline.store_fields import recorded_spec as recorded_spec
+from rinkline.store_fields import ref as ref
+from rinkline.store_fields import spec as spec
+from rinkline.store_fields import specs_of as specs_of
+from rinkline.store_fields import stamp as stamp
+from rinkline.store_fields import status as status
+from rinkline.store_fields import team_spec as team_spec
+from rinkline.store_fields import text as text
 
 if TYPE_CHECKING:
     from rinkline.store import Store
-
-Record = dict[str, Any]
-Hook = Callable[["Store", Record], None]
-TransitionHook = Callable[["Store", Record, str], None]
 
 
 def creating(values: Record) -> bool:
@@ -50,323 +71,219 @@ def require_computed(values: Record, field: str, expected: int) -> None:
         raise ValidationError(f"{field} must be the computed {expected}")
 
 
-_KINDS = ("text", "int", "float", "bool", "ts")
-# The one SQL-identifier shape every layer whitelists against:
-# db.quote_identifier, migration table rendering, and spec field
-# names all import this instead of re-declaring the pattern.
-IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+def require_playing(store: Store, table: str, match_id: int) -> Record:
+    """The fixture row, refused unless play is under way.
+
+    Every match slice spelled the same fetch-and-check in its
+    validators; the refusal lives here once, naming the match
+    and the status that blocks recording against it.
+    """
+    match = store.get(table, match_id)
+    if match["status"] != "playing":
+        raise ConflictError(f"match #{match['id']} is {match['status']}")
+    return match
 
 
-def _check_identifier(name: str, what: str) -> None:
-    if not IDENTIFIER_RE.fullmatch(name):
-        raise ValueError(f"{what} name {name!r} is not a safe SQL identifier")
+def sign_player(
+    store: Store,
+    player_table: str,
+    team_table: str,
+    positions: tuple[str, ...],
+    code: str,
+    name: str,
+    email: str,
+    team_id: int,
+    position: str,
+) -> Record:
+    """Sign a player to an active squad at a stated position."""
+    if position not in positions:
+        raise ValidationError(f"position must be one of {', '.join(positions)}")
+    with store.transaction():
+        team = store.get(team_table, team_id)
+        if team["status"] != "active":
+            raise ConflictError(f"team {team['code']} is {team['status']}")
+        return store.add(
+            player_table, code=code, name=name, email=email, team_id=team_id, position=position
+        )
 
 
-@dataclass(frozen=True)
-class Field:
-    name: str = ""
-    kind: str = "text"
-    required: bool = True
-    default: Any = None
-    choices: tuple[str, ...] = ()
-    minimum: float | None = None
-    maximum: float | None = None
-    max_length: int | None = None
-    pattern: str | None = None
-    immutable: bool = False
-
-    def __post_init__(self) -> None:
-        # An empty name is a placeholder that ``spec()`` fills from
-        # the keyword the field was declared under; a Spec refuses
-        # placeholders, so one can never reach SQL unnamed.
-        if self.name:
-            _check_identifier(self.name, "field")
-        if self.kind not in _KINDS:
-            raise ValueError(f"unknown field kind {self.kind!r}")
+def register_team(store: Store, table: str, code: str, name: str, captain_name: str) -> Record:
+    """Register a team under its captain."""
+    return store.add(table, code=code, name=name, captain_name=captain_name)
 
 
-@dataclass(frozen=True)
-class Spec:
-    """Declarative shape of one table plus its lifecycle."""
-
-    table: str
-    fields: tuple[Field, ...]
-    unique: tuple[str, ...] = ()
-    # Inferred when omitted: a field named "status" is the lifecycle
-    # field, statuses missing from ``transitions`` are final, and a
-    # ``validate`` hook guards both create and update. Slices declare
-    # only what differs from those defaults.
-    status_field: str | None = None
-    transitions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    validate: Hook | None = None
-    before_create: Hook | None = None
-    before_update: Hook | None = None
-    before_transition: TransitionHook | None = None
-
-    def __post_init__(self) -> None:
-        _check_identifier(self.table, "table")
-        if any(not item.name for item in self.fields):
-            raise ValueError(f"table {self.table} declares an unnamed field")
-        names = [item.name for item in self.fields]
-        if len(names) != len(set(names)):
-            raise ValueError(f"table {self.table} declares a field twice")
-        for column in self.unique:
-            if column not in names:
-                raise ValueError(f"table {self.table} unique column {column!r} is not a field")
-        if self.status_field is None and "status" in names:
-            object.__setattr__(self, "status_field", "status")
-        if self.status_field is not None:
-            choices = self.field_map[self.status_field].choices
-            filled = {state: tuple(self.transitions.get(state, ())) for state in choices}
-            object.__setattr__(self, "transitions", filled)
-        if self.validate is not None:
-            if self.before_create is None:
-                object.__setattr__(self, "before_create", self.validate)
-            if self.before_update is None:
-                object.__setattr__(self, "before_update", self.validate)
-
-    @property
-    def field_map(self) -> dict[str, Field]:
-        return {item.name: item for item in self.fields}
-
-    @property
-    def columns(self) -> list[str]:
-        return ["id", *[item.name for item in self.fields], "created_at", "updated_at"]
+def schedule_fixture(
+    store: Store,
+    match_table: str,
+    venue_key: str,
+    venue_id: int,
+    starts_at: str,
+    member_kind: str,
+    fee_cents: int,
+    home_team_id: int,
+    away_team_id: int,
+    extra: dict[str, Any] | None = None,
+) -> Record:
+    """Book a fixture; the validator pins fee, venue, and teams."""
+    with store.transaction():
+        return store.add(
+            match_table,
+            **{
+                venue_key: venue_id,
+                "home_team_id": home_team_id,
+                "away_team_id": away_team_id,
+                **(extra or {}),
+                "starts_at": starts_at,
+                "member_kind": member_kind,
+                "fee_cents": fee_cents,
+            },
+        )
 
 
-# Field factories: the recurring shapes, declared once. Money is always
-# integer cents, references are immutable foreign keys, stamps are UTC.
-def text(
-    name: str = "",
-    max_length: int = 80,
-    *,
-    required: bool = True,
-    default: Any = None,
-    choices: tuple[str, ...] = (),
-    pattern: str | None = None,
-) -> Field:
-    return Field(
-        name,
-        required=required,
-        default=default,
-        choices=choices,
-        max_length=max_length,
-        pattern=pattern,
-    )
+def start_fixture(
+    store: Store, match_table: str, venue_table: str, venue_key: str, match_id: int
+) -> Record:
+    """Start a scheduled fixture on an in-service venue."""
+    with store.transaction():
+        match = store.get(match_table, match_id)
+        if match["status"] != "scheduled":
+            raise ConflictError(f"match #{match_id} is {match['status']}")
+        venue = store.get(venue_table, int(match[venue_key]))
+        if venue["status"] != "in_service":
+            raise ConflictError(f"venue {venue['code']} is {venue['status']}")
+        return store.transition(match_table, match_id, "playing")
 
 
-def ref(name: str = "", *, required: bool = True) -> Field:
-    return Field(name, "int", required=required, immutable=True)
+def cancel_fixture(
+    store: Store,
+    match_table: str,
+    match_id: int,
+    cancelled_at: str,
+    refund_cents: Callable[[int, str, str], int],
+) -> Record:
+    """Cancel a scheduled fixture, refunding by notice."""
+    with store.transaction():
+        match = store.get(match_table, match_id)
+        if match["status"] != "scheduled":
+            raise ConflictError(f"match #{match_id} cannot cancel: {match['status']}")
+        return store.transition(
+            match_table,
+            match_id,
+            "cancelled",
+            {
+                "refund_cents": refund_cents(
+                    int(match["fee_cents"]), str(match["starts_at"]), cancelled_at
+                )
+            },
+        )
 
 
-def money(
-    name: str = "",
-    *,
-    default: int | None = None,
-    maximum: int = 10_000_000,
-    required: bool | None = None,
-) -> Field:
-    return Field(
-        name,
-        "int",
-        required=default is None if required is None else required,
-        default=default,
-        minimum=0,
-        maximum=maximum,
-    )
+def check_fixture(
+    store: Store,
+    values: Record,
+    venue_table: str,
+    venue_key: str,
+    team_table: str,
+) -> None:
+    """Refuse self-play; on create, venue in service, teams active."""
+    if int(values["home_team_id"]) == int(values["away_team_id"]):
+        raise ValidationError("a team cannot play themselves")
+    if not creating(values):
+        return
+    venue = store.get(venue_table, int(values[venue_key]))
+    if venue["status"] != "in_service":
+        raise ConflictError(f"venue {venue['code']} is {venue['status']}")
+    for key in ("home_team_id", "away_team_id"):
+        team = store.get(team_table, int(values[key]))
+        if team["status"] != "active":
+            raise ConflictError(f"team {team['code']} is {team['status']}")
 
 
-def count(
-    name: str = "",
-    *,
-    minimum: int = 0,
-    maximum: int = 100_000,
-    default: int | None = None,
-    required: bool | None = None,
-) -> Field:
-    return Field(
-        name,
-        "int",
-        required=default is None if required is None else required,
-        default=default,
-        minimum=minimum,
-        maximum=maximum,
-    )
-
-
-def stamp(name: str = "", *, required: bool = True) -> Field:
-    return Field(name, "ts", required=required)
-
-
-def status(default: str, choices: tuple[str, ...]) -> Field:
-    return Field("status", default=default, choices=choices)
-
-
-EMAIL_PATTERN = r"[^@\s]+@[^@\s]+\.[^@\s]+"
-
-# The in-service lifecycle shared by equipment-like slices: a failed
-# check sidelines the unit, a passing one returns it, retirement is
-# final from either state. Declared once so slices stop copying it.
-SERVICE_TRANSITIONS: dict[str, tuple[str, ...]] = {
-    "in_service": ("out_of_service", "retired"),
-    "out_of_service": ("in_service", "retired"),
-}
-
-
-def email(name: str = "contact_email", *, required: bool = True) -> Field:
-    """A contact email: one pattern, declared once for every slice."""
-    return Field(name, required=required, max_length=120, pattern=EMAIL_PATTERN)
-
-
-def flag(name: str = "") -> Field:
-    return Field(name, "bool", default=0)
-
-
-def spec(
+def recent_rows(
+    store: Store,
     table: str,
-    *,
-    unique: tuple[str, ...] = (),
-    status_field: str | None = None,
-    transitions: Mapping[str, tuple[str, ...]] | None = None,
-    validate: Hook | None = None,
-    before_create: Hook | None = None,
-    before_update: Hook | None = None,
-    before_transition: TransitionHook | None = None,
-    **fields: Field,
-) -> Spec:
-    """Declare a table with each field named once, as a keyword.
-
-    ``code=text(max_length=20)`` replaces ``text("code", ...)``:
-    the column name is the keyword, so it cannot be spelled two
-    ways in one declaration, and renaming a column is one edit
-    that every reference checker can follow. Field order is the
-    declaration order, which is the migration column order the
-    store pins at startup. A field that carries a different
-    explicit name is refused rather than silently renamed; the
-    ``email()`` factory's conventional default is the one
-    placeholder allowed to yield to the keyword.
-    """
-    named: list[Field] = []
-    for name, declared in fields.items():
-        if declared.name not in ("", "contact_email", name):
-            raise ValueError(f"field declared as {name!r} but named {declared.name!r} in {table}")
-        named.append(replace(declared, name=name))
-    return Spec(
-        table=table,
-        fields=tuple(named),
-        unique=unique,
-        status_field=status_field,
-        transitions=transitions or {},
-        validate=validate,
-        before_create=before_create,
-        before_update=before_update,
-        before_transition=before_transition,
+    order_field: str,
+    limit: int,
+    limit_max: int,
+    fields: tuple[str, ...],
+) -> list[Record]:
+    """Latest recorded rows, newest first, bounded, fields picked."""
+    if not 1 <= limit <= limit_max:
+        raise ValidationError(f"limit runs 1-{limit_max}")
+    rows = store.list(
+        table,
+        where={"status": "recorded"},
+        order=order_field,
+        descending=True,
+        limit=limit,
     )
+    return [{field: row[field] for field in fields} for row in rows]
 
 
-def recorded_spec(
-    table: str,
-    *,
-    unique: tuple[str, ...] = (),
-    validate: Hook | None = None,
-    **fields: Field,
-) -> Spec:
-    """An append-only event table: recorded once, voidable, never edited.
+def club_summary(
+    store: Store,
+    start: datetime,
+    end: datetime,
+    prefix: str,
+    venue_table: str,
+    venue_key: str,
+    extras: Record,
+) -> Record:
+    """Window summary shared by club slices, extras stated per slice.
 
-    Readings, checks, deliveries, and payments across the rink share
-    exactly this lifecycle — a row is ``recorded`` and the only move
-    is to ``void`` so a mistaken entry leaves an audit trail instead
-    of vanishing. Declaring that pair per slice invited drift (one
-    slice voiding from a state another forbade); here it is stated
-    once and every event table inherits the same refusal. The status
-    field is appended last, matching the migration column order the
-    slices already ship, and a caller that also declares ``status``
-    is refused rather than silently overriding the lifecycle.
+    Venue, team, and player counts are live-status counts; match
+    and goal counts are confined to the half-open window in bound
+    SQL, and fees sum over fixtures not cancelled.
     """
-    if "status" in fields:
-        raise ValueError(f"recorded table {table} must not declare its own status")
-    declared: dict[str, Field] = {**fields, "status": status("recorded", ("recorded", "void"))}
-    named: list[Field] = []
-    for name, declared_field in declared.items():
-        if declared_field.name not in ("", "contact_email", name):
-            raise ValueError(
-                f"field declared as {name!r} but named {declared_field.name!r} in {table}"
-            )
-        named.append(replace(declared_field, name=name))
-    return Spec(
-        table=table,
-        fields=tuple(named),
-        unique=unique,
-        transitions={"recorded": ("void",)},
-        validate=validate,
-    )
+    window = store.window(start, end)
+    return {
+        venue_key: store.count(venue_table, {"status": "in_service"}),
+        "teams_active": store.count(f"{prefix}_teams", {"status": "active"}),
+        "players_active": store.count(f"{prefix}_players", {"status": "active"}),
+        "matches": window.count(f"{prefix}_matches", "starts_at"),
+        "matches_finished": store.count(f"{prefix}_matches", {"status": "finished"}),
+        "goals": window.count(f"{prefix}_goals", "scored_at"),
+        **extras,
+        "fees_cents": store.sum_field(
+            f"{prefix}_matches",
+            "fee_cents",
+            {"status": ("scheduled", "playing", "finished")},
+        ),
+    }
 
 
-def specs_of(*declared: Spec) -> dict[str, Spec]:
-    """Index a slice's specs by table, refusing a table claimed twice.
+def finish_fixture(
+    store: Store,
+    match_table: str,
+    match_id: int,
+    totals_of: Callable[[Store, Record], dict[str, int]],
+    league_points: Callable[[int, int], int],
+    home_key: str,
+    away_key: str,
+) -> Record:
+    """Full time: settle league points from the recorded score."""
+    with store.transaction():
+        match = store.get(match_table, match_id)
+        if match["status"] != "playing":
+            raise ConflictError(f"match #{match_id} is {match['status']}")
+        totals = totals_of(store, match)
+        return store.transition(
+            match_table,
+            match_id,
+            "finished",
+            {
+                **totals,
+                "home_league_points": league_points(totals[home_key], totals[away_key]),
+                "away_league_points": league_points(totals[away_key], totals[home_key]),
+            },
+        )
 
-    Every slice ends with the same dict comprehension; the one place
-    it lives now also checks the mistake that comprehension hid —
-    listing one spec twice, or two specs for one table, which used
-    to drop a table from the registry without a word.
-    """
-    indexed: dict[str, Spec] = {}
-    for item in declared:
-        if item.table in indexed:
-            raise ValueError(f"table {item.table!r} is declared twice in one slice")
-        indexed[item.table] = item
-    return indexed
 
-
-def _coerce(spec_field: Field, value: Any) -> Any:
-    name, kind = spec_field.name, spec_field.kind
-    if value is None:
-        if spec_field.required:
-            raise ValidationError(f"{name} is required")
-        return None
-    try:
-        if kind == "int":
-            if isinstance(value, bool):
-                raise ValueError
-            coerced: Any = int(value)
-            if isinstance(value, float) and value != coerced:
-                raise ValueError
-        elif kind == "float":
-            if isinstance(value, bool):
-                raise ValueError
-            coerced = float(value)
-        elif kind == "bool":
-            if isinstance(value, str):
-                lowered = value.strip().lower()
-                if lowered in ("true", "yes", "1"):
-                    coerced = 1
-                elif lowered in ("false", "no", "0"):
-                    coerced = 0
-                else:
-                    raise ValueError
-            else:
-                coerced = 1 if value else 0
-        elif kind == "ts":
-            coerced = normalise_ts(str(value), name)
-        else:
-            coerced = str(value).strip()
-            if spec_field.required and not coerced:
-                raise ValidationError(f"{name} must not be blank")
-    except (TypeError, ValueError):
-        raise ValidationError(f"{name} must be a valid {kind}: {value!r}") from None
-    if spec_field.choices and coerced not in spec_field.choices:
-        allowed = ", ".join(spec_field.choices)
-        raise ValidationError(f"{name} must be one of {allowed}: {coerced!r}")
-    if isinstance(coerced, (int, float)) and not isinstance(coerced, bool):
-        if spec_field.minimum is not None and coerced < spec_field.minimum:
-            raise ValidationError(f"{name} must be >= {spec_field.minimum:g}")
-        if spec_field.maximum is not None and coerced > spec_field.maximum:
-            raise ValidationError(f"{name} must be <= {spec_field.maximum:g}")
-    if isinstance(coerced, str):
-        if spec_field.max_length is not None and len(coerced) > spec_field.max_length:
-            raise ValidationError(f"{name} exceeds {spec_field.max_length} characters")
-        # An optional patterned field may be left blank; a supplied
-        # value must still match the pattern exactly.
-        if spec_field.pattern and coerced and not re.fullmatch(spec_field.pattern, coerced):
-            raise ValidationError(f"{name} has an invalid format: {coerced!r}")
-    return coerced
+def matches_by_surface(
+    store: Store, venue_table: str, match_table: str, venue_key: str, surfaces: tuple[str, ...]
+) -> dict[str, int]:
+    """Matches grouped by venue surface, counted per venue in SQL."""
+    by_surface: dict[str, int] = {surface: 0 for surface in surfaces}
+    for venue in store.list(venue_table, order="code"):
+        by_surface[str(venue["surface"])] += store.count(match_table, {venue_key: int(venue["id"])})
+    return by_surface
