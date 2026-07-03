@@ -24,6 +24,8 @@ __all__ = (
     "grams_from_kg",
     "ml_from_litres",
     "notice_refund_cents",
+    "rate_bp",
+    "share_bp",
     "tenths_from_celsius",
     "watts_from_kw",
 )
@@ -85,6 +87,34 @@ def basis_points(part: int, total: int, label: str = "total") -> int:
     if part < 0 or part > total:
         raise ValidationError(f"share must sit inside {label}")
     return part * 10_000 // total
+
+
+def share_bp(part: int, total: int, message: str) -> int:
+    """Share of a whole in basis points, empty whole reads zero.
+
+    The reporting twin of :func:`basis_points`: a slice summary
+    over no matches yet reports nought rather than refusing, but
+    a part outside its whole is still a refused inconsistency.
+    The slice keeps its own domain wording in ``message``.
+    """
+    if part < 0 or total < 0 or part > total:
+        raise ValidationError(message)
+    if total == 0:
+        return 0
+    return part * 10_000 // total
+
+
+def rate_bp(count: int, per: int, message: str) -> int:
+    """Per-match rate in basis points, no matches reads zero.
+
+    30000 is three a match. Negative counts are refused with
+    the slice's own wording in ``message``.
+    """
+    if count < 0 or per < 0:
+        raise ValidationError(message)
+    if per == 0:
+        return 0
+    return count * 10_000 // per
 
 
 def notice_refund_cents(
