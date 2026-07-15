@@ -8,6 +8,14 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-27
+
+### Added
+
+- Community slices through migration 314 and shared club
+  fixture helpers in the store layer.
+
+
 ## 0.5.0 - 2026-12-27
 
 ### Added
