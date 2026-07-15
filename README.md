@@ -79,11 +79,31 @@ pytest
 uv run python scripts/generate_command_reference.py  # after command changes
 ```
 
-Layout: `src/rinkline/` holds foundation modules (`errors`, `dates`,
-`db`, `store`, `auth`, `observability`, `commands`, `cli`) and one
-module per domain slice (`sheets`, `sessions`, `rentals`, `incidents`).
-Tests mirror the slices and assert each slice's unique rules exactly,
-including the failure cases.
+Layout: `src/rinkline/` holds the foundation modules (`errors`,
+`dates`, `db`, `store` with its `store_reads`, `store_writes`,
+`store_aggregates`, and `store_league` companions, `auth`,
+`observability`, `commands`, `cli`) and the registry that wires
+everything together: `slice_registry` and `slice_registry_late`
+name every domain slice in order, and `cli_registry` loads them,
+refusing a duplicate slice, a table claimed twice, a command
+registered twice, or a permission map that drifts from the
+registry in either direction. At v0.6.0 that registry holds 278
+slices declaring 1,130 tables and 4,127 commands, from the rink
+core (`sheets`, `sessions`, `rentals`, `incidents`, `security`)
+through plant, programme, retail, and people slices to the club
+and community slices; [docs/command-reference.md](docs/command-reference.md)
+is the generated catalogue of that whole surface, with each
+command's minimum role and options, pinned to the live registry
+by a test. Each slice is one registry module declaring `SPECS`
+and `COMMANDS`, split at a real seam where it grows: a `_domain`
+module for constants, validators, and specs, a `_services`
+module for transactional logic over the shared store, and a
+`_reports` module for read-only summaries that aggregate in SQL.
+Schema history lives in the append-only `migrations*` modules,
+applied in version order and checksum-pinned. Tests under
+`tests/` mirror the slices and assert each slice's unique rules
+exactly, including the failure cases, against a real on-disk
+SQLite database.
 
 ## Install
 
