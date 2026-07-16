@@ -10,9 +10,9 @@ The transactional half lives in ``athletics_club_services``.
 
 from __future__ import annotations
 
+from rinkline import store_spec
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, require_computed, specs_of
 from rinkline.units import notice_refund_cents
 
 EVENTS = ("sprint_100", "sprint_200", "middle_800", "long_jump", "shot_put")
@@ -63,8 +63,7 @@ QUALIFYING_POINTS = {"senior": 800, "under_20": 650, "under_17": 500, "masters":
 
 def attempts_allowed(event_kind: str) -> int:
     """One race on the track, three attempts in the field."""
-    if event_kind not in EVENTS:
-        raise ValidationError(f"event_kind must be one of {', '.join(EVENTS)}")
+    store_spec.require_choice("event_kind", event_kind, EVENTS)
     return FIELD_ATTEMPTS if event_kind in FIELD_EVENTS else 1
 
 
@@ -76,8 +75,7 @@ def event_points(event_kind: str, mark: int) -> int:
     millimetre past the reference. Worse than the reference is
     zero points, not a debt carried into the team total.
     """
-    if event_kind not in EVENTS:
-        raise ValidationError(f"event_kind must be one of {', '.join(EVENTS)}")
+    store_spec.require_choice("event_kind", event_kind, EVENTS)
     if mark <= 0:
         raise ValidationError("mark must be positive")
     reference = REFERENCE_MARK[event_kind]
@@ -94,8 +92,7 @@ def wind_legal(event_kind: str, wind_tenths: int) -> bool:
     800 metres and the shot are not wind-read at all, so any
     stated reading is legal there and usually means calm.
     """
-    if event_kind not in EVENTS:
-        raise ValidationError(f"event_kind must be one of {', '.join(EVENTS)}")
+    store_spec.require_choice("event_kind", event_kind, EVENTS)
     if event_kind in ("middle_800", "shot_put"):
         return True
     return wind_tenths <= WIND_LIMIT_TENTHS
@@ -110,8 +107,7 @@ def is_false_start(reaction_ms: int) -> bool:
 
 def better_mark(event_kind: str, current: int, candidate: int) -> int:
     """The better of two marks, direction by event; zero is none."""
-    if event_kind not in EVENTS:
-        raise ValidationError(f"event_kind must be one of {', '.join(EVENTS)}")
+    store_spec.require_choice("event_kind", event_kind, EVENTS)
     if current == 0:
         return candidate
     if candidate == 0:
@@ -123,8 +119,7 @@ def better_mark(event_kind: str, current: int, candidate: int) -> int:
 
 def entry_fee_cents(member_kind: str) -> int:
     """Exact event entry fee by member kind."""
-    if member_kind not in MEMBER_KINDS:
-        raise ValidationError(f"member_kind must be one of {', '.join(MEMBER_KINDS)}")
+    store_spec.require_choice("member_kind", member_kind, MEMBER_KINDS)
     return ENTRY_FEE_CENTS[member_kind]
 
 
@@ -134,8 +129,8 @@ def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> in
 
 
 def _check_entry(store: Store, values: Record) -> None:
-    require_computed(values, "fee_cents", entry_fee_cents(str(values["member_kind"])))
-    if not creating(values):
+    store_spec.require_computed(values, "fee_cents", entry_fee_cents(str(values["member_kind"])))
+    if not store_spec.creating(values):
         return
     meet = store.get("ath_meets", int(values["meet_id"]))
     if meet["status"] not in ("scheduled", "competing"):
@@ -159,10 +154,10 @@ def _check_entry(store: Store, values: Record) -> None:
 def _check_result(store: Store, values: Record) -> None:
     entry = store.get("ath_entries", int(values["entry_id"]))
     event_kind = str(entry["event_kind"])
-    require_computed(values, "points", event_points(event_kind, int(values["mark"])))
+    store_spec.require_computed(values, "points", event_points(event_kind, int(values["mark"])))
     legal = 1 if wind_legal(event_kind, int(values["wind_tenths"])) else 0
-    require_computed(values, "wind_legal", legal)
-    if not creating(values):
+    store_spec.require_computed(values, "wind_legal", legal)
+    if not store_spec.creating(values):
         return
     if entry["status"] != "entered":
         raise ConflictError(f"entry #{entry['id']} is {entry['status']}")
@@ -175,8 +170,8 @@ def _check_result(store: Store, values: Record) -> None:
 
 def _check_start(store: Store, values: Record) -> None:
     expected = 1 if is_false_start(int(values["reaction_ms"])) else 0
-    require_computed(values, "false_start", expected)
-    if not creating(values):
+    store_spec.require_computed(values, "false_start", expected)
+    if not store_spec.creating(values):
         return
     entry = store.get("ath_entries", int(values["entry_id"]))
     if str(entry["event_kind"]) not in TRACK_EVENTS:
@@ -193,7 +188,7 @@ TRACK_SPEC = spec(
     surface=text(choices=SURFACES),
     status=status("in_service", ("in_service", "out_of_service", "retired")),
     unique=("code",),
-    transitions=SERVICE_TRANSITIONS,
+    transitions=store_spec.SERVICE_TRANSITIONS,
 )
 ATHLETE_SPEC = spec(
     "ath_athletes",
@@ -268,7 +263,9 @@ def quote_athletics(event_kind: str, member_kind: str, mark: int, wind_tenths: i
     }
 
 
-SPECS = specs_of(TRACK_SPEC, ATHLETE_SPEC, MEET_SPEC, ENTRY_SPEC, RESULT_SPEC, START_SPEC)
+SPECS = store_spec.specs_of(
+    TRACK_SPEC, ATHLETE_SPEC, MEET_SPEC, ENTRY_SPEC, RESULT_SPEC, START_SPEC
+)
 
 
 def qualifying_points(category: str) -> int:
