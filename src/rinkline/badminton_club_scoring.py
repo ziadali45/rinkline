@@ -10,7 +10,7 @@ from __future__ import annotations
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
-from rinkline.store_spec import creating, require_computed
+from rinkline.store_spec import creating, require_choice, require_computed
 from rinkline.units import notice_refund_cents
 
 COURT_SURFACES = ("mat", "wood", "synthetic")
@@ -147,8 +147,7 @@ def grip_size(hand_length_mm: int) -> str:
 
 def rally_seconds_estimate(total_points: int, match_format: str) -> int:
     """Rough court seconds a match ran, by format rally pace."""
-    if match_format not in MATCH_FORMATS:
-        raise ValidationError(f"match_format must be one of {', '.join(MATCH_FORMATS)}")
+    require_choice("match_format", match_format, MATCH_FORMATS)
     if total_points < 1:
         raise ValidationError("total_points must be positive")
     pace = {"singles": 28, "doubles": 22, "mixed": 24}[match_format]
@@ -157,8 +156,7 @@ def rally_seconds_estimate(total_points: int, match_format: str) -> int:
 
 def shuttle_tube_cents(shuttles: int, grade: str) -> int:
     """Exact cents for a tube share of feather shuttles."""
-    if grade not in PLAYER_GRADES:
-        raise ValidationError(f"grade must be one of {', '.join(PLAYER_GRADES)}")
+    require_choice("grade", grade, PLAYER_GRADES)
     if shuttles < 1 or shuttles > 60:
         raise ValidationError("shuttles sit outside a tube order")
     per_shuttle = {"social": 90, "club": 140, "county": 210}[grade]
