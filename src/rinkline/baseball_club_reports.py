@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import baseball_club_domain as domain
-from rinkline.errors import ValidationError
 from rinkline.store import Record, Store
+from rinkline.store_spec import matches_by_surface, require_limit
 
 
 def _team_totals(store: Store, team_id: int) -> dict[str, int]:
@@ -88,18 +88,57 @@ def player_position(store: Store, player_id: int) -> Record:
 
 
 def standings(store: Store, limit: int) -> list[Record]:
-    """Teams ranked by wins, then run difference, bounded."""
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    """Teams ranked by wins, then run difference, bounded.
+
+    Played, runs, and wins come from grouped finished-game
+    axes (wins by a column comparison in SQL), assembled in
+    Python; the query count is fixed however many teams rank.
+    """
+    require_limit(limit, 100)
     teams = store.list("bb_teams", where={"status": "active"}, order="code")
-    rows = [
-        {
-            "code": team["code"],
-            **(totals := _team_totals(store, int(team["id"]))),
-            "run_difference": totals["runs_for"] - totals["runs_against"],
-        }
-        for team in teams
-    ]
+    choices = tuple(str(int(team["id"])) for team in teams)
+    finished = {"status": "finished"}
+    played = {
+        side: store.group_counts("bb_games", f"{side}_team_id", where=finished, choices=choices)
+        for side in ("home", "away")
+    }
+    runs = {
+        (side, field): store.group_totals(
+            "bb_games", f"{side}_team_id", field, choices=choices, where=finished
+        )
+        for side in ("home", "away")
+        for field in ("home_runs", "away_runs")
+    }
+    wins = {
+        side: store.group_counts_column_compared(
+            "bb_games",
+            f"{side}_team_id",
+            f"{side}_runs",
+            ">",
+            f"{'away' if side == 'home' else 'home'}_runs",
+            where=finished,
+            choices=choices,
+        )
+        for side in ("home", "away")
+    }
+    rows: list[Record] = []
+    for team in teams:
+        key = str(int(team["id"]))
+        played_count = played["home"][key] + played["away"][key]
+        won = wins["home"][key] + wins["away"][key]
+        runs_for = runs[("home", "home_runs")][key] + runs[("away", "away_runs")][key]
+        runs_against = runs[("home", "away_runs")][key] + runs[("away", "home_runs")][key]
+        rows.append(
+            {
+                "code": team["code"],
+                "played": played_count,
+                "won": won,
+                "lost": played_count - won,
+                "runs_for": runs_for,
+                "runs_against": runs_against,
+                "run_difference": runs_for - runs_against,
+            }
+        )
     rows.sort(key=lambda row: (-row["won"], -row["run_difference"], -row["runs_for"], row["code"]))
     return rows[:limit]
 
@@ -132,8 +171,7 @@ def recent_games(store: Store, limit: int) -> list[Record]:
     game and a mercy blowout are told apart in the listing
     without loading a single half-inning.
     """
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     rows = store.list(
         "bb_games",
         where={"status": "finished"},
@@ -172,10 +210,9 @@ def runs_by_half(store: Store) -> Record:
 
 
 def games_by_surface(store: Store) -> Record:
-    """Games grouped by diamond surface, counted per diamond in SQL."""
-    by_surface: dict[str, int] = {surface: 0 for surface in domain.DIAMOND_SURFACES}
-    for diamond in store.list("bb_diamonds", order="code"):
-        by_surface[str(diamond["surface"])] += store.count(
-            "bb_games", {"diamond_id": int(diamond["id"])}
+    """Games grouped by diamond surface, one grouped join in SQL."""
+    return {
+        "by_surface": matches_by_surface(
+            store, "bb_diamonds", "bb_games", "diamond_id", domain.DIAMOND_SURFACES
         )
-    return {"by_surface": by_surface}
+    }
