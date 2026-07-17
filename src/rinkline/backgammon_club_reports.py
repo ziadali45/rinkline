@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import backgammon_club_domain as domain
-from rinkline.errors import ValidationError
 from rinkline.store import Record, Store
+from rinkline.store_spec import require_limit
 
 
 def player_position(store: Store, player_id: int) -> Record:
@@ -82,8 +82,7 @@ def board_position(store: Store, board_id: int) -> Record:
 
 def leaderboard(store: Store, limit: int) -> list[Record]:
     """Players ranked by matches won, best first, bounded."""
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     rows = store.list(
         "bg_players",
         where={"status": "active"},
@@ -121,8 +120,7 @@ def backgammon_summary(store: Store, start: datetime, end: datetime) -> Record:
 
 def recent_games(store: Store, limit: int) -> list[Record]:
     """Latest recorded games, newest first, bounded."""
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     rows = store.list(
         "bg_games",
         where={"status": "recorded"},
