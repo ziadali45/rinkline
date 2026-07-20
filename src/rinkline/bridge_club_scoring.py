@@ -7,6 +7,7 @@ and IMP conversion, split from validators and specs.
 from __future__ import annotations
 
 from rinkline.errors import ValidationError
+from rinkline.store_spec import require_choice
 from rinkline.units import basis_points
 
 MOVEMENTS = ("mitchell", "howell", "barometer")
@@ -73,10 +74,8 @@ def contract_score(
     """
     if not 1 <= level <= 7:
         raise ValidationError(f"contract level must sit 1-7: {level}")
-    if strain not in STRAINS:
-        raise ValidationError(f"strain must be one of {', '.join(STRAINS)}: {strain!r}")
-    if double_state not in DOUBLE_STATES:
-        raise ValidationError(f"double_state must be one of {', '.join(DOUBLE_STATES)}")
+    require_choice("strain", strain, STRAINS, show_value=True)
+    require_choice("double_state", double_state, DOUBLE_STATES)
     if not 0 <= tricks_taken <= 13:
         raise ValidationError(f"tricks_taken must sit 0-13: {tricks_taken}")
     target = 6 + level
