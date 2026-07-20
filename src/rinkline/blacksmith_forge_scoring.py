@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ValidationError
+from rinkline.store_spec import require_choice
 
 HEARTH_KINDS = ("coal", "gas", "induction")
 
@@ -97,8 +98,7 @@ def quench_passed(grade: str, medium: str, temp_c: int, hardness_hrc_x10: int) -
     """Whether a quench sat in window, medium, and hardness."""
     if grade not in QUENCH_WINDOW_C:
         raise ValidationError(f"grade must be one of {', '.join(STEEL_GRADES)}: {grade!r}")
-    if medium not in QUENCH_MEDIA:
-        raise ValidationError(f"medium must be one of {', '.join(QUENCH_MEDIA)}: {medium!r}")
+    require_choice("medium", medium, QUENCH_MEDIA, show_value=True)
     low, high = QUENCH_WINDOW_C[grade]
     return (
         low <= temp_c <= high
