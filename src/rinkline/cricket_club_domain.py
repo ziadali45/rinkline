@@ -10,10 +10,10 @@ transactional half lives in ``cricket_club_services``.
 
 from __future__ import annotations
 
+from rinkline import store_spec
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, require_computed, specs_of
-from rinkline.units import notice_refund_cents
+from rinkline.units import catalogue_fee_cents, notice_refund_cents
 
 BALLS_PER_OVER = 6
 WICKETS_PER_INNINGS = 10
@@ -32,8 +32,7 @@ POINTS_TIE = 1
 
 def is_legal_ball(extras_kind: str) -> bool:
     """Whether a delivery counts toward the six-ball over."""
-    if extras_kind not in EXTRAS_KINDS:
-        raise ValidationError(f"extras_kind must be one of {', '.join(EXTRAS_KINDS)}")
+    store_spec.require_choice("extras_kind", extras_kind, EXTRAS_KINDS)
     return extras_kind not in ILLEGAL_EXTRAS
 
 
@@ -103,9 +102,7 @@ def league_points(result: str) -> int:
 
 def match_fee_cents(member_kind: str) -> int:
     """Match fee for the side, by member kind."""
-    if member_kind not in CRICKET_FEE_CENTS:
-        raise ValidationError(f"member_kind must be one of {', '.join(MEMBER_KINDS)}")
-    return CRICKET_FEE_CENTS[member_kind]
+    return catalogue_fee_cents("member_kind", member_kind, CRICKET_FEE_CENTS, MEMBER_KINDS)
 
 
 def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> int:
@@ -114,9 +111,9 @@ def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> in
 
 
 def _check_match(store: Store, values: Record) -> None:
-    require_computed(values, "fee_cents", match_fee_cents(str(values["member_kind"])))
+    store_spec.require_computed(values, "fee_cents", match_fee_cents(str(values["member_kind"])))
     bowler_over_limit(int(values["overs_limit"]))
-    if not creating(values):
+    if not store_spec.creating(values):
         return
     pitch = store.get("cri_pitches", int(values["pitch_id"]))
     if pitch["status"] != "in_service":
@@ -130,9 +127,11 @@ def _check_ball(store: Store, values: Record) -> None:
     total = delivery_runs(
         int(values["runs_off_bat"]), str(values["extras_kind"]), int(values["extra_runs"])
     )
-    require_computed(values, "total_runs", total)
-    require_computed(values, "legal_ball", 1 if is_legal_ball(str(values["extras_kind"])) else 0)
-    if not creating(values):
+    store_spec.require_computed(values, "total_runs", total)
+    store_spec.require_computed(
+        values, "legal_ball", 1 if is_legal_ball(str(values["extras_kind"])) else 0
+    )
+    if not store_spec.creating(values):
         return
     match = store.get("cri_matches", int(values["match_id"]))
     if match["status"] != "playing":
@@ -182,7 +181,7 @@ PITCH_SPEC = spec(
     surface=text(choices=SURFACES),
     status=status("in_service", ("in_service", "out_of_service", "retired")),
     unique=("code",),
-    transitions=SERVICE_TRANSITIONS,
+    transitions=store_spec.SERVICE_TRANSITIONS,
 )
 PLAYER_SPEC = spec(
     "cri_players",
@@ -245,7 +244,7 @@ KIT_SPEC = spec(
     helmets=count(minimum=0, maximum=20),
     status=status("in_service", ("in_service", "out_of_service", "retired")),
     unique=("code",),
-    transitions=SERVICE_TRANSITIONS,
+    transitions=store_spec.SERVICE_TRANSITIONS,
 )
 
 
@@ -261,4 +260,4 @@ def quote_cricket(overs_limit: int, member_kind: str, target_runs: int) -> Recor
     }
 
 
-SPECS = specs_of(PITCH_SPEC, PLAYER_SPEC, TEAM_SPEC, MATCH_SPEC, BALL_SPEC, KIT_SPEC)
+SPECS = store_spec.specs_of(PITCH_SPEC, PLAYER_SPEC, TEAM_SPEC, MATCH_SPEC, BALL_SPEC, KIT_SPEC)

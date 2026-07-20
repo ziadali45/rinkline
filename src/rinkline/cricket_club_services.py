@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from rinkline import store_spec
 from rinkline.cricket_club_domain import (
     BALLS_PER_OVER,
     MEMBER_KINDS,
@@ -28,24 +29,16 @@ from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
 
-
-def add_pitch(store: Store, code: str, name: str, surface: str) -> Record:
-    """Register a pitch by its surface."""
-    if surface not in SURFACES:
-        raise ValidationError(f"surface must be one of {', '.join(SURFACES)}")
-    return store.add("cri_pitches", code=code, name=name, surface=surface)
+add_pitch = store_spec.venue_registrar("cri_pitches", SURFACES)
 
 
 def add_player(store: Store, code: str, name: str, email: str, role: str) -> Record:
     """Register a player by their role in the side."""
-    if role not in PLAYER_ROLES:
-        raise ValidationError(f"role must be one of {', '.join(PLAYER_ROLES)}")
+    store_spec.require_choice("role", role, PLAYER_ROLES)
     return store.add("cri_players", code=code, name=name, email=email, role=role)
 
 
-def add_team(store: Store, code: str, name: str, captain_name: str) -> Record:
-    """Register a side under its captain."""
-    return store.add("cri_teams", code=code, name=name, captain_name=captain_name)
+add_team = store_spec.team_registrar("cri_teams")
 
 
 def add_kit_bag(store: Store, code: str, pads_pairs: int, helmets: int) -> Record:
