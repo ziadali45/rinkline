@@ -10,8 +10,8 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import go_club_domain as domain
-from rinkline.errors import ValidationError
 from rinkline.store import Record, Store
+from rinkline.store_spec import require_limit
 
 
 def player_position(store: Store, player_id: int) -> Record:
@@ -79,8 +79,7 @@ def board_position(store: Store, board_id: int) -> Record:
 
 def ladder(store: Store, limit: int) -> list[Record]:
     """Players ranked by registered wins, best first, bounded."""
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     rows = store.list(
         "go_players", where={"status": "active"}, order="wins", descending=True, limit=limit
     )
@@ -121,8 +120,7 @@ def recent_results(store: Store, limit: int) -> list[Record]:
     in half-points, so the club book reads B+1.5 or W+R
     exactly as the count settled it.
     """
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     rows = store.list(
         "go_results",
         where={"status": "recorded"},
