@@ -8,9 +8,15 @@ transactional half lives in ``croquet_club_services``.
 
 from __future__ import annotations
 
+from rinkline import store_spec
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, require_computed, specs_of
+from rinkline.store_spec import (
+    SERVICE_TRANSITIONS,
+    creating,
+    require_computed,
+    specs_of,
+)
 from rinkline.units import notice_refund_cents
 
 SURFACES = ("fine", "club", "rough")
@@ -74,8 +80,8 @@ def allowed_strokes(previous_kind: str | None, same_player: bool) -> tuple[str, 
     hands the turn over, and a fresh turn opens with a hoop
     attempt, a roquet, or a miss.
     """
-    if previous_kind is not None and previous_kind not in STROKE_KINDS:
-        raise ValidationError(f"stroke_kind must be one of {', '.join(STROKE_KINDS)}")
+    if previous_kind is not None:
+        store_spec.require_choice("stroke_kind", previous_kind, STROKE_KINDS)
     if same_player and previous_kind == "roquet":
         return ("croquet",)
     if same_player and previous_kind == "croquet":
@@ -149,8 +155,7 @@ def _check_match(store: Store, values: Record) -> None:
 
 def _check_turn(store: Store, values: Record) -> None:
     kind = str(values["stroke_kind"])
-    if kind not in STROKE_KINDS:
-        raise ValidationError(f"stroke_kind must be one of {', '.join(STROKE_KINDS)}")
+    store_spec.require_choice("stroke_kind", kind, STROKE_KINDS)
     scored = 1 if kind == "hoop" and int(values["succeeded"]) else 0
     require_computed(values, "points", scored)
     if not creating(values):
