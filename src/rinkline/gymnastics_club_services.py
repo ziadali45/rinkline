@@ -8,7 +8,6 @@ imports keep working. Caps and specs stay in domain.
 
 from __future__ import annotations
 
-from rinkline.errors import ValidationError
 from rinkline.gymnastics_club_domain import APPARATUS, LEVELS
 from rinkline.gymnastics_club_reports import apparatus_position as apparatus_position
 from rinkline.gymnastics_club_reports import enter_meet as enter_meet
@@ -24,14 +23,14 @@ from rinkline.gymnastics_club_reports import start_meet as start_meet
 from rinkline.gymnastics_club_reports import team_position as team_position
 from rinkline.gymnastics_club_reports import withdraw_entry as withdraw_entry
 from rinkline.store import Record, Store
+from rinkline.store_spec import require_choice
 
 
 def add_apparatus(
     store: Store, code: str, name: str, apparatus_kind: str, mat_thickness_mm: int
 ) -> Record:
     """Register one piece of apparatus with its landing mat."""
-    if apparatus_kind not in APPARATUS:
-        raise ValidationError(f"apparatus_kind must be one of {', '.join(APPARATUS)}")
+    require_choice("apparatus_kind", apparatus_kind, APPARATUS)
     return store.add(
         "gym_apparatus",
         code=code,
@@ -43,13 +42,11 @@ def add_apparatus(
 
 def add_gymnast(store: Store, code: str, name: str, email: str, level: str) -> Record:
     """Register a gymnast at a stated competition level."""
-    if level not in LEVELS:
-        raise ValidationError(f"level must be one of {', '.join(LEVELS)}")
+    require_choice("level", level, LEVELS)
     return store.add("gym_gymnasts", code=code, name=name, email=email, level=level)
 
 
 def add_team(store: Store, code: str, name: str, level: str) -> Record:
     """Register a team; its gymnasts must match this level."""
-    if level not in LEVELS:
-        raise ValidationError(f"level must be one of {', '.join(LEVELS)}")
+    require_choice("level", level, LEVELS)
     return store.add("gym_teams", code=code, name=name, level=level)
