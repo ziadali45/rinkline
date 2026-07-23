@@ -15,7 +15,7 @@ from math import isqrt
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
-from rinkline.store_spec import creating, require_computed
+from rinkline.store_spec import creating, require_choice, require_computed
 from rinkline.units import notice_refund_cents
 
 LICENCE_CLASSES = ("foundation", "intermediate", "full")
@@ -98,8 +98,7 @@ def rst_ok(rst: int, mode: str) -> bool:
     nine; phone modes report readability and strength only,
     so their tone digit stays at the neutral nine.
     """
-    if mode not in MODES:
-        raise ValidationError(f"mode must be one of {', '.join(MODES)}")
+    require_choice("mode", mode, MODES)
     readability, strength, tone = rst // 100, rst // 10 % 10, rst % 10
     if not 1 <= readability <= 5 or not 1 <= strength <= 9 or not 1 <= tone <= 9:
         return False
