@@ -18,6 +18,7 @@ from rinkline.store_spec import (
     SERVICE_TRANSITIONS,
     check_fixture,
     creating,
+    require_choice,
     require_computed,
     require_playing,
     specs_of,
@@ -25,7 +26,14 @@ from rinkline.store_spec import (
 )
 from rinkline.store_spec import match_spec as _match_spec
 from rinkline.store_spec import player_spec as _player_spec
-from rinkline.units import notice_refund_cents, rate_bp, share_bp
+from rinkline.units import (
+    catalogue_fee_cents,
+    league_points_for,
+    notice_refund_cents,
+    period_of,
+    rate_bp,
+    share_bp,
+)
 
 COURT_SURFACES = ("wood", "synthetic", "resin")
 MEMBER_KINDS = ("member", "guest", "junior")
@@ -59,9 +67,7 @@ REFUND_TIERS = ((192, 9_000), (72, 5_000), (12, 2_500))
 
 def half_of(minute: int) -> int:
     """Half a match minute falls in: one before thirty, else two."""
-    if not 0 <= minute < MATCH_MINUTES:
-        raise ValidationError(f"minute sits between 0 and {MATCH_MINUTES - 1}")
-    return 1 if minute < HALF_MINUTES else 2
+    return period_of(minute, HALF_MINUTES, MATCH_MINUTES)
 
 
 def sanction_return_minute(kind: str, minute: int) -> int:
@@ -71,8 +77,7 @@ def sanction_return_minute(kind: str, minute: int) -> int:
     minutes capped at the buzzer, and a disqualification
     returns nobody before the end.
     """
-    if kind not in SANCTION_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(SANCTION_KINDS)}")
+    require_choice("kind", kind, SANCTION_KINDS)
     if not 0 <= minute < MATCH_MINUTES:
         raise ValidationError(f"sanction minute sits between 0 and {MATCH_MINUTES - 1}")
     if kind == "warning":
@@ -84,18 +89,14 @@ def sanction_return_minute(kind: str, minute: int) -> int:
 
 def league_points(goals_for: int, goals_against: int) -> int:
     """League points for one side: two, one, or nothing."""
-    if min(goals_for, goals_against) < 0:
-        raise ValidationError("goal counts cannot be negative")
-    if goals_for > goals_against:
-        return WIN_POINTS
-    return DRAW_POINTS if goals_for == goals_against else 0
+    return league_points_for(
+        goals_for, goals_against, WIN_POINTS, DRAW_POINTS, "goal counts cannot be negative"
+    )
 
 
 def match_fee_cents(member_kind: str) -> int:
     """Court fee for a match, by member kind."""
-    if member_kind not in HANDBALL_FEE_CENTS:
-        raise ValidationError(f"member_kind must be one of {', '.join(MEMBER_KINDS)}")
-    return HANDBALL_FEE_CENTS[member_kind]
+    return catalogue_fee_cents("member_kind", member_kind, HANDBALL_FEE_CENTS, MEMBER_KINDS)
 
 
 def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> int:
@@ -176,20 +177,18 @@ def _team_sanctions(store: Store, values: Record, player: Record, kind: str) -> 
     """Sanctions of one kind against a player's team, in SQL.
 
     The sanctions table names players, so the team count is
-    summed over the squad register one bound count at a time.
+    one bound IN count over the squad register.
     """
-    total = 0
-    for mate in store.list("han_players", where={"team_id": int(player["team_id"])}, order="code"):
-        total += store.count(
-            "han_sanctions",
-            {
-                "match_id": int(values["match_id"]),
-                "player_id": int(mate["id"]),
-                "kind": kind,
-                "status": "recorded",
-            },
-        )
-    return total
+    squad = store.list("han_players", where={"team_id": int(player["team_id"])}, order="code")
+    return store.count(
+        "han_sanctions",
+        {
+            "match_id": int(values["match_id"]),
+            "player_id": tuple(int(mate["id"]) for mate in squad),
+            "kind": kind,
+            "status": "recorded",
+        },
+    )
 
 
 def _check_timeout(store: Store, values: Record) -> None:

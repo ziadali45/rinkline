@@ -10,47 +10,14 @@ finishes a match.
 from __future__ import annotations
 
 from rinkline import handball_club_domain as domain
+from rinkline import store_spec
 from rinkline.dates import parse_ts
-from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
-from rinkline.store_aggregates import goal_totals
-from rinkline.store_spec import (
-    cancel_fixture,
-    finish_fixture,
-    schedule_fixture,
-    sign_player,
-    start_fixture,
-)
-from rinkline.store_spec import register_team as _register_team
+from rinkline.store_league import goal_finisher, goal_voider, record_goal_row
 
-
-def add_court(store: Store, code: str, name: str, surface: str) -> Record:
-    """Register a court by its surface."""
-    if surface not in domain.COURT_SURFACES:
-        raise ValidationError(f"surface must be one of {', '.join(domain.COURT_SURFACES)}")
-    return store.add("han_courts", code=code, name=name, surface=surface)
-
-
-def add_team(store: Store, code: str, name: str, captain_name: str) -> Record:
-    """Register a team under its captain."""
-    return _register_team(store, "han_teams", code, name, captain_name)
-
-
-def add_player(
-    store: Store, code: str, name: str, email: str, team_id: int, position: str
-) -> Record:
-    """Sign a handball player to a squad."""
-    return sign_player(
-        store,
-        "han_players",
-        "han_teams",
-        domain.POSITIONS,
-        code=code,
-        name=name,
-        email=email,
-        team_id=team_id,
-        position=position,
-    )
+add_court = store_spec.venue_registrar("han_courts", domain.COURT_SURFACES)
+add_team = store_spec.team_registrar("han_teams")
+add_player = store_spec.player_signer("han", domain.POSITIONS)
 
 
 def add_ball(store: Store, code: str, size: int, grip: str) -> Record:
@@ -68,7 +35,7 @@ def schedule_match(
 ) -> Record:
     """Book a fixture on a court."""
     parse_ts(starts_at, "starts_at")
-    return schedule_fixture(
+    return store_spec.schedule_fixture(
         store,
         "han_matches",
         "court_id",
@@ -81,9 +48,7 @@ def schedule_match(
     )
 
 
-def start_match(store: Store, match_id: int) -> Record:
-    """Throw-off: the match goes live."""
-    return start_fixture(store, "han_matches", "han_courts", "court_id", match_id)
+start_match = store_spec.fixture_starter("han_matches", "han_courts", "court_id")
 
 
 def record_goal(
@@ -102,28 +67,21 @@ def record_goal(
     the scorer's register moves in the same write.
     """
     parse_ts(scored_at, "scored_at")
-    if kind not in domain.GOAL_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(domain.GOAL_KINDS)}")
-    with store.transaction():
-        match = store.get("han_matches", match_id)
-        if match["status"] != "playing":
-            raise ConflictError(f"match #{match_id} is {match['status']}")
-        row = store.add(
-            "han_goals",
-            match_id=match_id,
-            team_id=scoring_team_id,
-            scorer_id=scorer_id,
-            kind=kind,
-            minute=minute,
-            half=domain.half_of(minute),
-            scored_at=scored_at,
-        )
-        totals = goal_totals(store, "han_goals", match)
-        store.patch("han_matches", match_id, **totals)
-        scorer = store.get("han_players", scorer_id)
-        store.patch("han_players", scorer_id, goals=int(scorer["goals"]) + 1)
-    row.update(totals)
-    return row
+    store_spec.require_choice("kind", kind, domain.GOAL_KINDS)
+    return record_goal_row(
+        store,
+        "han",
+        match_id,
+        scorer_id,
+        {
+            "team_id": scoring_team_id,
+            "scorer_id": scorer_id,
+            "kind": kind,
+            "minute": minute,
+            "half": domain.half_of(minute),
+            "scored_at": scored_at,
+        },
+    )
 
 
 def record_throw(
@@ -142,8 +100,7 @@ def record_throw(
     the same transaction, so the two never disagree.
     """
     parse_ts(taken_at, "taken_at")
-    if outcome not in domain.THROW_OUTCOMES:
-        raise ValidationError(f"outcome must be one of {', '.join(domain.THROW_OUTCOMES)}")
+    store_spec.require_choice("outcome", outcome, domain.THROW_OUTCOMES)
     with store.transaction():
         row = store.add(
             "han_throws",
@@ -209,56 +166,6 @@ def record_timeout(
         )
 
 
-def finish_match(store: Store, match_id: int) -> Record:
-    """Full time: settle league points from the recorded score."""
-    return finish_fixture(
-        store,
-        "han_matches",
-        match_id,
-        lambda s, m: goal_totals(s, "han_goals", m),
-        domain.league_points,
-        "home_goals",
-        "away_goals",
-    )
-
-
-def cancel_match(store: Store, match_id: int, cancelled_at: str) -> Record:
-    """Cancel before throw-off, refunding by notice."""
-    parse_ts(cancelled_at, "cancelled_at")
-    return cancel_fixture(
-        store,
-        "han_matches",
-        match_id,
-        cancelled_at,
-        domain.cancellation_refund_cents,
-    )
-
-
-def void_goal(store: Store, recorded_goal_id: int) -> Record:
-    """Void the latest goal from the score.
-
-    Only the last goal may be taken back, so the scoresheet
-    minutes never need rewriting; totals are re-counted in
-    SQL and the scorer's register drops in the same write.
-    """
-    with store.transaction():
-        goal = store.get("han_goals", recorded_goal_id)
-        if goal["status"] != "recorded":
-            raise ConflictError(f"goal #{recorded_goal_id} is {goal['status']}")
-        match = store.get("han_matches", int(goal["match_id"]))
-        if match["status"] != "playing":
-            raise ConflictError(f"match #{match['id']} is {match['status']}")
-        latest = store.latest(
-            "han_goals",
-            where={"match_id": int(goal["match_id"]), "status": "recorded"},
-            order="id",
-        )
-        if latest is None or int(latest["id"]) != recorded_goal_id:
-            raise ConflictError("only the latest goal may be voided")
-        row = store.transition("han_goals", recorded_goal_id, "void")
-        totals = goal_totals(store, "han_goals", match)
-        store.patch("han_matches", int(match["id"]), **totals)
-        scorer = store.get("han_players", int(goal["scorer_id"]))
-        store.patch("han_players", int(goal["scorer_id"]), goals=int(scorer["goals"]) - 1)
-    row.update(totals)
-    return row
+finish_match = goal_finisher("han", domain.league_points)
+cancel_match = store_spec.fixture_canceller("han_matches", domain.cancellation_refund_cents)
+void_goal = goal_voider("han", "scorer_id")
