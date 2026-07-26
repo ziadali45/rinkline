@@ -11,7 +11,7 @@ from datetime import datetime
 
 from rinkline import hockey_club_domain as domain
 from rinkline.store import Record, Store
-from rinkline.store_aggregates import goal_league_table, goal_team_totals
+from rinkline.store_league import goal_league_table, goal_team_totals
 from rinkline.store_spec import club_summary, recent_rows
 from rinkline.store_spec import matches_by_surface as _matches_by_surface
 

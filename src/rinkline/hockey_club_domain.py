@@ -18,6 +18,7 @@ from rinkline.store_spec import (
     SERVICE_TRANSITIONS,
     match_spec,
     player_spec,
+    require_choice,
     require_computed,
     require_playing,
     team_spec,
@@ -25,7 +26,14 @@ from rinkline.store_spec import (
 from rinkline.store_spec import check_fixture as _check_fixture
 from rinkline.store_spec import creating as _creating
 from rinkline.store_spec import specs_of as _specs_of
-from rinkline.units import notice_refund_cents, rate_bp, share_bp
+from rinkline.units import (
+    catalogue_fee_cents,
+    league_points_for,
+    notice_refund_cents,
+    period_of,
+    rate_bp,
+    share_bp,
+)
 
 PITCH_SURFACES = ("water_based", "sand_dressed", "sand_filled")
 MEMBER_KINDS = ("member", "guest", "junior")
@@ -51,9 +59,7 @@ def quarter_of(minute: int) -> int:
     Minutes run nought to fifty-nine: the sixtieth minute is
     the hooter, and play recorded past it is refused.
     """
-    if not 0 <= minute < MATCH_MINUTES:
-        raise ValidationError(f"minute sits between 0 and {MATCH_MINUTES - 1}")
-    return minute // QUARTER_MINUTES + 1
+    return period_of(minute, QUARTER_MINUTES, MATCH_MINUTES)
 
 
 def card_return_minute(kind: str, minute: int) -> int:
@@ -63,8 +69,7 @@ def card_return_minute(kind: str, minute: int) -> int:
     capped at the hooter; a red card returns nobody, so the
     return minute is the end of the match itself.
     """
-    if kind not in CARD_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(CARD_KINDS)}")
+    require_choice("kind", kind, CARD_KINDS)
     if not 0 <= minute < MATCH_MINUTES:
         raise ValidationError(f"card minute sits between 0 and {MATCH_MINUTES - 1}")
     if kind == "red":
@@ -84,18 +89,14 @@ def suspension_minutes(green_cards: int, yellow_cards: int) -> int:
 
 def league_points(goals_for: int, goals_against: int) -> int:
     """League points for one side: three, one, or nothing."""
-    if min(goals_for, goals_against) < 0:
-        raise ValidationError("goal counts cannot be negative")
-    if goals_for > goals_against:
-        return WIN_POINTS
-    return DRAW_POINTS if goals_for == goals_against else 0
+    return league_points_for(
+        goals_for, goals_against, WIN_POINTS, DRAW_POINTS, "goal counts cannot be negative"
+    )
 
 
 def match_fee_cents(member_kind: str) -> int:
     """Pitch fee for a match, by member kind."""
-    if member_kind not in HOCKEY_FEE_CENTS:
-        raise ValidationError(f"member_kind must be one of {', '.join(MEMBER_KINDS)}")
-    return HOCKEY_FEE_CENTS[member_kind]
+    return catalogue_fee_cents("member_kind", member_kind, HOCKEY_FEE_CENTS, MEMBER_KINDS)
 
 
 def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> int:
