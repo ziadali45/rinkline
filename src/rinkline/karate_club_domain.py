@@ -9,9 +9,15 @@ specs. The transactional half lives in ``karate_club_services``.
 
 from __future__ import annotations
 
+from rinkline import store_spec
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, require_computed, specs_of
+from rinkline.store_spec import (
+    SERVICE_TRANSITIONS,
+    creating,
+    require_computed,
+    specs_of,
+)
 from rinkline.units import notice_refund_cents
 
 # Technique values: a punch scores one, a body kick two, and a
@@ -121,8 +127,7 @@ def kata_total_hundredths(technical_csv: str, athletic_csv: str) -> int:
 
 def next_grade(grade: str) -> str:
     """The one grade a grading may award from here."""
-    if grade not in GRADES:
-        raise ValidationError(f"grade must be one of {', '.join(GRADES)}")
+    store_spec.require_choice("grade", grade, GRADES)
     index = GRADES.index(grade)
     if index == len(GRADES) - 1:
         raise ValidationError(f"{grade} is the top of the ladder")
@@ -131,8 +136,7 @@ def next_grade(grade: str) -> str:
 
 def grading_fee_cents(to_grade: str) -> int:
     """Dan gradings cost more than kyu gradings, exactly."""
-    if to_grade not in GRADES:
-        raise ValidationError(f"grade must be one of {', '.join(GRADES)}")
+    store_spec.require_choice("grade", to_grade, GRADES)
     return GRADING_FEE_CENTS["dan" if to_grade.startswith("black") else "kyu"]
 
 
