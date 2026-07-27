@@ -18,6 +18,7 @@ from rinkline.store_spec import (
     SERVICE_TRANSITIONS,
     check_fixture,
     creating,
+    require_choice,
     require_computed,
     require_playing,
     specs_of,
@@ -25,7 +26,14 @@ from rinkline.store_spec import (
 )
 from rinkline.store_spec import match_spec as _match_spec
 from rinkline.store_spec import player_spec as _player_spec
-from rinkline.units import notice_refund_cents, rate_bp, share_bp
+from rinkline.units import (
+    catalogue_fee_cents,
+    league_points_for,
+    notice_refund_cents,
+    period_of,
+    rate_bp,
+    share_bp,
+)
 
 FIELD_SURFACES = ("grass", "artificial_turf", "indoor_carpet")
 MEMBER_KINDS = ("member", "guest", "junior")
@@ -48,15 +56,12 @@ REFUND_TIERS = ((240, 9_000), (96, 5_000), (24, 2_000))
 
 def quarter_of(minute: int) -> int:
     """Quarter a match minute falls in, one to four."""
-    if not 0 <= minute < MATCH_MINUTES:
-        raise ValidationError(f"minute sits between 0 and {MATCH_MINUTES - 1}")
-    return minute // QUARTER_MINUTES + 1
+    return period_of(minute, QUARTER_MINUTES, MATCH_MINUTES)
 
 
 def goal_points(kind: str) -> int:
     """Points one goal carries, by where the shot was taken."""
-    if kind not in GOAL_POINTS:
-        raise ValidationError(f"kind must be one of {', '.join(GOAL_POINTS)}")
+    require_choice("kind", kind, GOAL_POINTS)
     return GOAL_POINTS[kind]
 
 
@@ -67,8 +72,7 @@ def penalty_seconds(kind: str, minutes: int, minute: int) -> int:
     its stated one to three minutes, and an ejection runs to
     the final whistle from the minute it was called.
     """
-    if kind not in PENALTY_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(PENALTY_KINDS)}")
+    require_choice("kind", kind, PENALTY_KINDS)
     if not 0 <= minute < MATCH_MINUTES:
         raise ValidationError(f"penalty minute sits between 0 and {MATCH_MINUTES - 1}")
     if kind == "technical":
@@ -86,18 +90,14 @@ def penalty_seconds(kind: str, minutes: int, minute: int) -> int:
 
 def league_points(points_for: int, points_against: int) -> int:
     """League points for one side: two, one, or nothing."""
-    if min(points_for, points_against) < 0:
-        raise ValidationError("point counts cannot be negative")
-    if points_for > points_against:
-        return WIN_POINTS
-    return DRAW_POINTS if points_for == points_against else 0
+    return league_points_for(
+        points_for, points_against, WIN_POINTS, DRAW_POINTS, "point counts cannot be negative"
+    )
 
 
 def match_fee_cents(member_kind: str) -> int:
     """Field fee for a match, by member kind."""
-    if member_kind not in LACROSSE_FEE_CENTS:
-        raise ValidationError(f"member_kind must be one of {', '.join(MEMBER_KINDS)}")
-    return LACROSSE_FEE_CENTS[member_kind]
+    return catalogue_fee_cents("member_kind", member_kind, LACROSSE_FEE_CENTS, MEMBER_KINDS)
 
 
 def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> int:

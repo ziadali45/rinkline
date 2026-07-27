@@ -10,52 +10,19 @@ match.
 from __future__ import annotations
 
 from rinkline import lacrosse_club_domain as domain
+from rinkline import store_spec
 from rinkline.dates import parse_ts
-from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
-from rinkline.store_spec import (
-    cancel_fixture,
-    finish_fixture,
-    register_team,
-    schedule_fixture,
-    sign_player,
-    start_fixture,
-)
+from rinkline.store_league import bump_register, goal_finisher, record_goal_row, void_latest_goal
 
-
-def add_field(store: Store, code: str, name: str, surface: str) -> Record:
-    """Register a field by its surface."""
-    if surface not in domain.FIELD_SURFACES:
-        raise ValidationError(f"surface must be one of {', '.join(domain.FIELD_SURFACES)}")
-    return store.add("lac_fields", code=code, name=name, surface=surface)
-
-
-def add_team(store: Store, code: str, name: str, captain_name: str) -> Record:
-    """Register a team under its captain."""
-    return register_team(store, "lac_teams", code, name, captain_name)
-
-
-def add_player(
-    store: Store, code: str, name: str, email: str, team_id: int, position: str
-) -> Record:
-    """Add a player to a lacrosse squad."""
-    return sign_player(
-        store,
-        "lac_players",
-        "lac_teams",
-        domain.POSITIONS,
-        code,
-        name,
-        email,
-        team_id,
-        position,
-    )
+add_field = store_spec.venue_registrar("lac_fields", domain.FIELD_SURFACES)
+add_team = store_spec.team_registrar("lac_teams")
+add_player = store_spec.player_signer("lac", domain.POSITIONS)
 
 
 def add_helmet(store: Store, code: str, size: str, shell: str) -> Record:
     """Register a helmet by size and shell finish."""
-    if size not in domain.HELMET_SIZES:
-        raise ValidationError(f"size must be one of {', '.join(domain.HELMET_SIZES)}")
+    store_spec.require_choice("size", size, domain.HELMET_SIZES)
     return store.add("lac_helmets", code=code, size=size, shell=shell)
 
 
@@ -69,7 +36,7 @@ def schedule_match(
 ) -> Record:
     """Book a fixture on a field."""
     parse_ts(starts_at, "starts_at")
-    return schedule_fixture(
+    return store_spec.schedule_fixture(
         store,
         "lac_matches",
         "field_id",
@@ -82,9 +49,7 @@ def schedule_match(
     )
 
 
-def start_match(store: Store, match_id: int) -> Record:
-    """Opening faceoff: the match goes live."""
-    return start_fixture(store, "lac_matches", "lac_fields", "field_id", match_id)
+start_match = store_spec.fixture_starter("lac_matches", "lac_fields", "field_id")
 
 
 def _totals(store: Store, match: Record) -> dict[str, int]:
@@ -120,32 +85,28 @@ def record_goal(
     assister registers move in the same transaction.
     """
     parse_ts(scored_at, "scored_at")
-    points = domain.goal_points(kind)
-    with store.transaction():
-        match = store.get("lac_matches", match_id)
-        if match["status"] != "playing":
-            raise ConflictError(f"match #{match_id} is {match['status']}")
-        row = store.add(
-            "lac_goals",
-            match_id=match_id,
-            team_id=team_id,
-            scorer_id=scorer_id,
-            assist_player_id=assist_player_id or None,
-            kind=kind,
-            points=points,
-            minute=minute,
-            quarter=domain.quarter_of(minute),
-            scored_at=scored_at,
-        )
-        totals = _totals(store, match)
-        store.patch("lac_matches", match_id, **totals)
-        scorer = store.get("lac_players", scorer_id)
-        store.patch("lac_players", scorer_id, goals=int(scorer["goals"]) + 1)
-        if assist_player_id:
-            assister = store.get("lac_players", assist_player_id)
-            store.patch("lac_players", assist_player_id, assists=int(assister["assists"]) + 1)
-    row.update(totals)
-    return row
+    return record_goal_row(
+        store,
+        "lac",
+        match_id,
+        scorer_id,
+        {
+            "team_id": team_id,
+            "scorer_id": scorer_id,
+            "assist_player_id": assist_player_id or None,
+            "kind": kind,
+            "points": domain.goal_points(kind),
+            "minute": minute,
+            "quarter": domain.quarter_of(minute),
+            "scored_at": scored_at,
+        },
+        totals_of=_totals,
+        on_record=(
+            (lambda: bump_register(store, "lac", assist_player_id, "assists", 1))
+            if assist_player_id
+            else None
+        ),
+    )
 
 
 def record_penalty(
@@ -196,29 +157,8 @@ def record_faceoff(
         )
 
 
-def finish_match(store: Store, match_id: int) -> Record:
-    """Full time: settle league points from the recorded score."""
-    return finish_fixture(
-        store,
-        "lac_matches",
-        match_id,
-        _totals,
-        domain.league_points,
-        "home_points",
-        "away_points",
-    )
-
-
-def cancel_match(store: Store, match_id: int, cancelled_at: str) -> Record:
-    """Cancel before the faceoff, refunding by notice."""
-    parse_ts(cancelled_at, "cancelled_at")
-    return cancel_fixture(
-        store,
-        "lac_matches",
-        match_id,
-        cancelled_at,
-        domain.cancellation_refund_cents,
-    )
+finish_match = goal_finisher("lac", domain.league_points, _totals, "home_points", "away_points")
+cancel_match = store_spec.fixture_canceller("lac_matches", domain.cancellation_refund_cents)
 
 
 def void_goal(store: Store, goal_id: int) -> Record:
@@ -228,31 +168,15 @@ def void_goal(store: Store, goal_id: int) -> Record:
     re-summed in SQL and the scorer and assister registers
     drop in the same transaction.
     """
-    with store.transaction():
-        goal = store.get("lac_goals", goal_id)
-        if goal["status"] != "recorded":
-            raise ConflictError(f"goal #{goal_id} is {goal['status']}")
-        match = store.get("lac_matches", int(goal["match_id"]))
-        if match["status"] != "playing":
-            raise ConflictError(f"match #{match['id']} is {match['status']}")
-        latest = store.latest(
-            "lac_goals",
-            where={"match_id": int(goal["match_id"]), "status": "recorded"},
-            order="id",
-        )
-        if latest is None or int(latest["id"]) != goal_id:
-            raise ConflictError("only the latest goal may be voided")
-        row = store.transition("lac_goals", goal_id, "void")
-        totals = _totals(store, match)
-        store.patch("lac_matches", int(match["id"]), **totals)
-        scorer = store.get("lac_players", int(goal["scorer_id"]))
-        store.patch("lac_players", int(goal["scorer_id"]), goals=int(scorer["goals"]) - 1)
-        if goal["assist_player_id"] is not None:
-            assister = store.get("lac_players", int(goal["assist_player_id"]))
-            store.patch(
-                "lac_players",
-                int(goal["assist_player_id"]),
-                assists=int(assister["assists"]) - 1,
-            )
-    row.update(totals)
-    return row
+    return void_latest_goal(
+        store,
+        "lac",
+        goal_id,
+        "scorer_id",
+        totals_of=_totals,
+        on_void=lambda goal: (
+            bump_register(store, "lac", int(goal["assist_player_id"]), "assists", -1)
+            if goal["assist_player_id"] is not None
+            else None
+        ),
+    )
