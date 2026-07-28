@@ -13,7 +13,7 @@ from __future__ import annotations
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, money, ref, spec, stamp, status, text
-from rinkline.store_spec import creating, recorded_spec, require_computed, specs_of
+from rinkline.store_spec import creating, recorded_spec, require_choice, require_computed, specs_of
 from rinkline.units import basis_points as basis_points
 from rinkline.units import grams_from_kg as grams_from_kg
 
@@ -103,8 +103,7 @@ def fault_priority_bp(severity: str, age_days: int) -> int:
 
 def decoder_address_ok(address: int, power_kind: str) -> bool:
     """DCC addresses run 1-9999; other power carries address zero."""
-    if power_kind not in POWER_KINDS:
-        raise ValidationError(f"power_kind must be one of {', '.join(POWER_KINDS)}")
+    require_choice("power_kind", power_kind, POWER_KINDS)
     if power_kind == "dcc":
         return 1 <= address <= 9_999
     return address == 0
