@@ -9,48 +9,23 @@ league points in the transaction that finishes a match.
 from __future__ import annotations
 
 from rinkline import netball_club_domain as domain
+from rinkline import store_spec
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
-from rinkline.store_aggregates import goal_totals
-from rinkline.store_spec import (
-    cancel_fixture,
-    register_team,
-    schedule_fixture,
-    sign_player,
-    start_fixture,
-)
+from rinkline.store_league import goal_totals, goal_voider, record_goal_row
 
 
 def add_court(store: Store, code: str, name: str, surface: str, indoor: int) -> Record:
     """Register a court by surface and whether it is indoors."""
-    if surface not in domain.COURT_SURFACES:
-        raise ValidationError(f"surface must be one of {', '.join(domain.COURT_SURFACES)}")
+    store_spec.require_choice("surface", surface, domain.COURT_SURFACES)
     if indoor not in (0, 1):
         raise ValidationError("indoor is 1 for an indoor court, 0 otherwise")
     return store.add("net_courts", code=code, name=name, surface=surface, indoor=indoor)
 
 
-def add_team(store: Store, code: str, name: str, captain_name: str) -> Record:
-    """Register a team under its captain."""
-    return register_team(store, "net_teams", code, name, captain_name)
-
-
-def add_player(
-    store: Store, code: str, name: str, email: str, team_id: int, position: str
-) -> Record:
-    """Sign a player to a squad at a stated position."""
-    return sign_player(
-        store,
-        "net_players",
-        "net_teams",
-        domain.POSITIONS,
-        code,
-        name,
-        email,
-        team_id,
-        position,
-    )
+add_team = store_spec.team_registrar("net_teams")
+add_player = store_spec.player_signer("net", domain.POSITIONS)
 
 
 def add_ball(store: Store, code: str, size: int, grip: str) -> Record:
@@ -69,7 +44,7 @@ def schedule_match(
 ) -> Record:
     """Book a fixture on a court, naming the first centre pass."""
     parse_ts(starts_at, "starts_at")
-    return schedule_fixture(
+    return store_spec.schedule_fixture(
         store,
         "net_matches",
         "court_id",
@@ -83,9 +58,7 @@ def schedule_match(
     )
 
 
-def start_match(store: Store, match_id: int) -> Record:
-    """First centre pass: the match goes live."""
-    return start_fixture(store, "net_matches", "net_courts", "court_id", match_id)
+start_match = store_spec.fixture_starter("net_matches", "net_courts", "court_id")
 
 
 def record_goal(
@@ -105,26 +78,20 @@ def record_goal(
     the shooter's register moves in the same write.
     """
     parse_ts(scored_at, "scored_at")
-    with store.transaction():
-        match = store.get("net_matches", match_id)
-        if match["status"] != "playing":
-            raise ConflictError(f"match #{match_id} is {match['status']}")
-        row = store.add(
-            "net_goals",
-            match_id=match_id,
-            team_id=team_id,
-            shooter_id=shooter_id,
-            centre_pass_team_id=centre_pass_team_id,
-            minute=minute,
-            quarter=domain.quarter_of(minute),
-            scored_at=scored_at,
-        )
-        totals = goal_totals(store, "net_goals", match)
-        store.patch("net_matches", match_id, **totals)
-        shooter = store.get("net_players", shooter_id)
-        store.patch("net_players", shooter_id, goals=int(shooter["goals"]) + 1)
-    row.update(totals)
-    return row
+    return record_goal_row(
+        store,
+        "net",
+        match_id,
+        shooter_id,
+        {
+            "team_id": team_id,
+            "shooter_id": shooter_id,
+            "centre_pass_team_id": centre_pass_team_id,
+            "minute": minute,
+            "quarter": domain.quarter_of(minute),
+            "scored_at": scored_at,
+        },
+    )
 
 
 def record_infringement(
@@ -132,8 +99,7 @@ def record_infringement(
 ) -> Record:
     """Record a contact or obstruction call against a player."""
     parse_ts(recorded_at, "recorded_at")
-    if kind not in domain.INFRINGEMENT_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(domain.INFRINGEMENT_KINDS)}")
+    store_spec.require_choice("kind", kind, domain.INFRINGEMENT_KINDS)
     with store.transaction():
         return store.add(
             "net_infringements",
@@ -170,45 +136,5 @@ def finish_match(store: Store, match_id: int) -> Record:
     return row
 
 
-def cancel_match(store: Store, match_id: int, cancelled_at: str) -> Record:
-    """Cancel before the first pass, refunding by notice."""
-    parse_ts(cancelled_at, "cancelled_at")
-    return cancel_fixture(
-        store,
-        "net_matches",
-        match_id,
-        cancelled_at,
-        domain.cancellation_refund_cents,
-    )
-
-
-def void_goal(store: Store, goal_id: int) -> Record:
-    """Void the latest goal; the centre-pass order restates.
-
-    Only the last goal may be taken back, because the centre
-    pass sequence is built on the goals before it: voiding an
-    earlier goal would flip every pass that followed. Totals
-    are re-counted in SQL and the shooter's register drops in
-    the same transaction.
-    """
-    with store.transaction():
-        goal = store.get("net_goals", goal_id)
-        if goal["status"] != "recorded":
-            raise ConflictError(f"goal #{goal_id} is {goal['status']}")
-        match = store.get("net_matches", int(goal["match_id"]))
-        if match["status"] != "playing":
-            raise ConflictError(f"match #{match['id']} is {match['status']}")
-        latest = store.latest(
-            "net_goals",
-            where={"match_id": int(goal["match_id"]), "status": "recorded"},
-            order="id",
-        )
-        if latest is None or int(latest["id"]) != goal_id:
-            raise ConflictError("only the latest goal may be voided")
-        row = store.transition("net_goals", goal_id, "void")
-        totals = goal_totals(store, "net_goals", match)
-        store.patch("net_matches", int(match["id"]), **totals)
-        shooter = store.get("net_players", int(goal["shooter_id"]))
-        store.patch("net_players", int(goal["shooter_id"]), goals=int(shooter["goals"]) - 1)
-    row.update(totals)
-    return row
+cancel_match = store_spec.fixture_canceller("net_matches", domain.cancellation_refund_cents)
+void_goal = goal_voider("net", "shooter_id")

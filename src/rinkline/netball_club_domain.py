@@ -25,7 +25,12 @@ from rinkline.store_spec import (
 from rinkline.store_spec import check_fixture as _check_fixture
 from rinkline.store_spec import creating as _creating
 from rinkline.store_spec import specs_of as _specs_of
-from rinkline.units import notice_refund_cents, rate_bp, share_bp
+from rinkline.units import (
+    catalogue_fee_cents,
+    notice_refund_cents,
+    rate_bp,
+    share_bp,
+)
 
 COURT_SURFACES = ("wood", "acrylic", "asphalt")
 MEMBER_KINDS = ("member", "guest", "junior")
@@ -96,9 +101,7 @@ def expected_centre_pass(
 
 def match_fee_cents(member_kind: str) -> int:
     """Court fee for a match, by member kind."""
-    if member_kind not in NETBALL_FEE_CENTS:
-        raise ValidationError(f"member_kind must be one of {', '.join(MEMBER_KINDS)}")
-    return NETBALL_FEE_CENTS[member_kind]
+    return catalogue_fee_cents("member_kind", member_kind, NETBALL_FEE_CENTS, MEMBER_KINDS)
 
 
 def cancellation_refund_cents(fee: int, starts_at: str, cancelled_at: str) -> int:
