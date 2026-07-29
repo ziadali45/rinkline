@@ -11,9 +11,15 @@ side out. The transactional half lives in
 
 from __future__ import annotations
 
+from rinkline import store_spec
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, money, ref, spec, stamp, status, text
-from rinkline.store_spec import SERVICE_TRANSITIONS, creating, require_computed, specs_of
+from rinkline.store_spec import (
+    SERVICE_TRANSITIONS,
+    creating,
+    require_computed,
+    specs_of,
+)
 from rinkline.units import notice_refund_cents
 
 SIDES = ("us", "them")
@@ -32,8 +38,7 @@ REFUND_TIERS = ((168, 9_000), (72, 5_000), (24, 2_500))
 
 def other_side(side: str) -> str:
     """The side across the net from a stated side."""
-    if side not in SIDES:
-        raise ValidationError(f"side must be one of {', '.join(SIDES)}")
+    store_spec.require_choice("side", side, SIDES)
     return "them" if side == "us" else "us"
 
 
@@ -83,8 +88,7 @@ def next_serve(
     """
     other_side(serving_side)
     other_side(rally_winner)
-    if match_format not in FORMATS:
-        raise ValidationError(f"format must be one of {', '.join(FORMATS)}")
+    store_spec.require_choice("format", match_format, FORMATS)
     if server_number not in (1, 2):
         raise ValidationError("server_number must be 1 or 2")
     if match_format == "singles" and server_number != 1:
