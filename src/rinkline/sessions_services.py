@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from rinkline import commands
 from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError
 from rinkline.sessions_domain import ADMISSION_SPEC as ADMISSION_SPEC
@@ -51,17 +50,18 @@ def roster_staff(
 def staffing_check(store: Store, session_id: int) -> Record:
     """Marshal and first-aid cover against capacity, shortfall named."""
     session = store.get("sessions", session_id)
-    starts = parse_ts(str(session["starts_at"]))
-    ends = parse_ts(str(session["ends_at"]))
-    covering = [
-        row
-        for row in store.list("session_staffing", where={"session_id": session_id})
-        if row["status"] == "confirmed"
-        and parse_ts(str(row["starts_at"])) <= starts
-        and ends <= parse_ts(str(row["ends_at"]))
-    ]
-    marshals = commands.count_where(covering, "role", "marshal")
-    first_aiders = commands.count_where(covering, "role", "first_aid")
+    covering = store.group_counts_compared(
+        "session_staffing",
+        "role",
+        (
+            ("starts_at", "<=", str(session["starts_at"])),
+            ("ends_at", ">=", str(session["ends_at"])),
+        ),
+        where={"session_id": session_id, "status": "confirmed"},
+        choices=STAFF_ROLES,
+    )
+    marshals = covering["marshal"]
+    first_aiders = covering["first_aid"]
     needed = marshals_required(int(session["capacity"]))
     first_aid_needed = 1 if int(session["capacity"]) > FIRST_AID_CAPACITY else 0
     return {
