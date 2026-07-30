@@ -65,12 +65,14 @@ show_request = commands.shower("footage_requests")
 def coverage(ctx: commands.Context, args: commands.Args) -> Record:
     """Online cameras per zone at an explicit instant (viewer)."""
     commands.require_date(args, "at")
+    grouped = ctx.store.group_counts_by(
+        "cameras", ("zone", "status"), exclude={"status": "retired"}
+    )
     by_zone: dict[str, Record] = {}
-    for row in ctx.store.list("cameras"):
-        if row["status"] == "retired":
-            continue
-        bucket = by_zone.setdefault(str(row["zone"]), {"online": 0, "offline": 0})
-        bucket[str(row["status"])] += 1
+    for zone in ZONES:
+        counts = {status: grouped.get((zone, status), 0) for status in ("online", "offline")}
+        if counts["online"] or counts["offline"]:
+            by_zone[zone] = counts
     blind = [zone for zone in CRITICAL_ZONES if by_zone.get(zone, {}).get("online", 0) == 0]
     return {"by_zone": by_zone, "critical_zones_blind": blind}
 
@@ -183,20 +185,18 @@ def restore(ctx: commands.Context, args: commands.Args) -> Record:
 def purge_due(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Cameras whose oldest retained footage passes retention (manager)."""
     at = commands.require_date(args, "at")
-    rows: list[Record] = []
-    for row in ctx.store.list("cameras", order="code", exclude={"status": "retired"}):
-        installed = parse_ts(str(row["installed_at"]))
-        age_days = (at - installed).days
-        if age_days > int(row["retention_days"]):
-            rows.append(
-                {
-                    "code": row["code"],
-                    "zone": row["zone"],
-                    "retention_days": row["retention_days"],
-                    "purge_before_days_ago": age_days - int(row["retention_days"]),
-                }
-            )
-    return rows
+    overdue = ctx.store.list_aged_over(
+        "cameras", "installed_at", "retention_days", at, order="code", exclude={"status": "retired"}
+    )
+    return [
+        {
+            "code": row["code"],
+            "zone": row["zone"],
+            "retention_days": row["retention_days"],
+            "purge_before_days_ago": int(row["age_days"]) - int(row["retention_days"]),
+        }
+        for row in overdue
+    ]
 
 
 @commands.options("from", "to")
