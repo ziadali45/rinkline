@@ -12,7 +12,7 @@ from __future__ import annotations
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store, count, email, flag, money, ref, spec, stamp, status, text
-from rinkline.store_spec import creating, recorded_spec, require_computed, specs_of
+from rinkline.store_spec import creating, recorded_spec, require_choice, require_computed, specs_of
 from rinkline.units import basis_points as basis_points
 from rinkline.units import grams_from_kg as grams_from_kg
 
@@ -40,8 +40,7 @@ SHELF_CLEARANCE_CM2 = 25
 
 def cone_celsius(cone: str) -> int:
     """Peak temperature a cone bends at, whole Celsius."""
-    if cone not in CONE_CELSIUS:
-        raise ValidationError(f"cone must be one of {', '.join(CONE_CELSIUS)}: {cone!r}")
+    require_choice("cone", cone, CONE_CELSIUS, show_value=True)
     return CONE_CELSIUS[cone]
 
 
@@ -82,8 +81,7 @@ def firing_fee_cents(weight_grams: int, cone: str, kind: str) -> int:
     """Firing fee by weight, hotter cones and raku costing more."""
     if weight_grams < 1:
         raise ValidationError("weight_grams must be positive")
-    if kind not in FIRING_KINDS:
-        raise ValidationError(f"kind must be one of {', '.join(FIRING_KINDS)}")
+    require_choice("kind", kind, FIRING_KINDS)
     per_kg = 300 + cone_celsius(cone) // 10
     if kind == "raku":
         per_kg += 250
