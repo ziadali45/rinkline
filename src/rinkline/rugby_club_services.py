@@ -9,36 +9,18 @@ points in the transaction that finishes a match.
 from __future__ import annotations
 
 from rinkline import rugby_club_domain as domain
+from rinkline import store_spec
 from rinkline.dates import parse_ts
-from rinkline.errors import ConflictError, ValidationError
+from rinkline.errors import ConflictError
 from rinkline.store import Record, Store
 
-
-def add_pitch(store: Store, code: str, name: str, surface: str) -> Record:
-    """Register a pitch by its surface."""
-    if surface not in domain.PITCH_SURFACES:
-        raise ValidationError(f"surface must be one of {', '.join(domain.PITCH_SURFACES)}")
-    return store.add("rug_pitches", code=code, name=name, surface=surface)
+add_pitch = store_spec.venue_registrar("rug_pitches", domain.PITCH_SURFACES)
 
 
-def add_team(store: Store, code: str, name: str, captain_name: str) -> Record:
-    """Register a team under its captain."""
-    return store.add("rug_teams", code=code, name=name, captain_name=captain_name)
+add_team = store_spec.team_registrar("rug_teams")
 
 
-def add_player(
-    store: Store, code: str, name: str, email: str, team_id: int, position: str
-) -> Record:
-    """Sign a player to a squad at a stated position."""
-    if position not in domain.POSITIONS:
-        raise ValidationError(f"position must be one of {', '.join(domain.POSITIONS)}")
-    with store.transaction():
-        team = store.get("rug_teams", team_id)
-        if team["status"] != "active":
-            raise ConflictError(f"team {team['code']} is {team['status']}")
-        return store.add(
-            "rug_players", code=code, name=name, email=email, team_id=team_id, position=position
-        )
+add_player = store_spec.player_signer("rug", domain.POSITIONS)
 
 
 def add_ball(store: Store, code: str, size: int, grip: str) -> Record:

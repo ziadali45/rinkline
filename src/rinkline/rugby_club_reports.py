@@ -10,8 +10,10 @@ from __future__ import annotations
 from datetime import datetime
 
 from rinkline import rugby_club_domain as domain
-from rinkline.errors import ValidationError
 from rinkline.store import Record, Store
+from rinkline.store_league import finished_axes
+from rinkline.store_spec import matches_by_surface as _matches_by_surface
+from rinkline.store_spec import require_limit
 
 
 def _team_totals(store: Store, team_id: int) -> dict[str, int]:
@@ -82,21 +84,39 @@ def player_position(store: Store, player_id: int) -> Record:
 def league_table(store: Store, limit: int) -> list[Record]:
     """Standings by league points, then points difference.
 
-    Only active teams are ranked, bounded by ``limit``; each
-    team's totals are SQL sums, and the sort is the table's
+    Only active teams are ranked, bounded by ``limit``; totals
+    come from the grouped finished-fixture axes plus grouped
+    tries, assembled in Python, and the sort is the table's
     own stated order.
     """
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     teams = store.list("rug_teams", where={"status": "active"}, order="code")
-    rows = []
+    choices = tuple(str(int(team["id"])) for team in teams)
+    axes = finished_axes(store, "rug_matches", choices, "home_points", "away_points")
+    tries = {
+        side: store.group_totals(
+            "rug_matches",
+            f"{side}_team_id",
+            f"{side}_tries",
+            choices=choices,
+            where={"status": "finished"},
+        )
+        for side in ("home", "away")
+    }
+    rows: list[Record] = []
     for team in teams:
-        totals = _team_totals(store, int(team["id"]))
+        key = str(int(team["id"]))
+        points_for = axes["for_home"][key] + axes["for_away"][key]
+        points_against = axes["against_home"][key] + axes["against_away"][key]
         rows.append(
             {
                 "code": team["code"],
-                **totals,
-                "points_difference": totals["points_for"] - totals["points_against"],
+                "played": axes["played_home"][key] + axes["played_away"][key],
+                "league_points": axes["league_home"][key] + axes["league_away"][key],
+                "points_for": points_for,
+                "points_against": points_against,
+                "tries": tries["home"][key] + tries["away"][key],
+                "points_difference": points_for - points_against,
             }
         )
     rows.sort(
@@ -134,8 +154,7 @@ def rugby_summary(store: Store, start: datetime, end: datetime) -> Record:
 
 def recent_scores(store: Store, limit: int) -> list[Record]:
     """Latest scoring events, newest first, bounded."""
-    if not 1 <= limit <= 100:
-        raise ValidationError("limit runs 1-100")
+    require_limit(limit, 100)
     rows = store.list(
         "rug_scores",
         where={"status": "recorded"},
@@ -178,10 +197,9 @@ def scores_by_kind(store: Store) -> Record:
 
 
 def matches_by_surface(store: Store) -> Record:
-    """Matches grouped by pitch surface, counted per pitch in SQL."""
-    by_surface: dict[str, int] = {surface: 0 for surface in domain.PITCH_SURFACES}
-    for pitch in store.list("rug_pitches", order="code"):
-        by_surface[str(pitch["surface"])] += store.count(
-            "rug_matches", {"pitch_id": int(pitch["id"])}
+    """Matches grouped by pitch surface, one grouped join in SQL."""
+    return {
+        "by_surface": _matches_by_surface(
+            store, "rug_pitches", "rug_matches", "pitch_id", domain.PITCH_SURFACES
         )
-    return {"by_surface": by_surface}
+    }
