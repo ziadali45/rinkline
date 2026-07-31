@@ -13,15 +13,12 @@ import builtins
 import sqlite3
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from rinkline.dates import format_ts
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import ValidationError
 from rinkline.store_fields import Record, Spec
-
-if TYPE_CHECKING:
-    from rinkline.store import Store
 
 
 def _group_key(value: Any) -> str:
@@ -142,6 +139,38 @@ class AggregateQueries:
         )
         return int(self.conn.execute(sql, params).fetchone()[0])
 
+    def _text_window(
+        self, window: tuple[str, datetime, datetime] | None
+    ) -> tuple[str, str, str] | None:
+        """A datetime window as the bound text ``_window_clauses`` takes."""
+        if window is None:
+            return None
+        return (window[0], format_ts(window[1]), format_ts(window[2]))
+
+    def _grouped(
+        self,
+        table: str,
+        field: str,
+        aggregate: str,
+        clauses: builtins.list[str],
+        params: builtins.list[Any],
+        choices: tuple[str, ...],
+    ) -> dict[str, int]:
+        """One grouped aggregate query, seeded with every choice.
+
+        Counts, totals, and compared counts differ only in the
+        aggregate expression and the clauses; the SQL shape, the
+        seeded zeroes, and the group-key spelling live here once.
+        """
+        sql = f"SELECT {_q(field)} AS grp, {aggregate} AS n FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += f" GROUP BY {_q(field)}"
+        grouped = dict.fromkeys(choices, 0)
+        for row in self.conn.execute(sql, params):
+            grouped[_group_key(row["grp"])] = int(row["n"])
+        return grouped
+
     def group_counts(
         self,
         table: str,
@@ -160,18 +189,8 @@ class AggregateQueries:
         """
         if field not in self.spec(table).columns:
             raise ValidationError(f"cannot group {table} by {field!r}")
-        text_window = None
-        if window is not None:
-            text_window = (window[0], format_ts(window[1]), format_ts(window[2]))
-        clauses, params = self._window_clauses(table, text_window, where)
-        sql = f"SELECT {_q(field)} AS grp, COUNT(*) AS n FROM {_q(table)}"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += f" GROUP BY {_q(field)}"
-        counts = dict.fromkeys(choices, 0)
-        for row in self.conn.execute(sql, params):
-            counts[_group_key(row["grp"])] = int(row["n"])
-        return counts
+        clauses, params = self._window_clauses(table, self._text_window(window), where)
+        return self._grouped(table, field, "COUNT(*)", clauses, params, choices)
 
     def group_totals(
         self,
@@ -192,18 +211,9 @@ class AggregateQueries:
         columns = self.spec(table).columns
         if field not in columns or sum_field not in columns:
             raise ValidationError(f"cannot group {table} by {field!r}")
-        text_window = None
-        if window is not None:
-            text_window = (window[0], format_ts(window[1]), format_ts(window[2]))
-        clauses, params = self._window_clauses(table, text_window, where)
-        sql = f"SELECT {_q(field)} AS grp, COALESCE(SUM({_q(sum_field)}), 0) AS n FROM {_q(table)}"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += f" GROUP BY {_q(field)}"
-        totals = dict.fromkeys(choices, 0)
-        for row in self.conn.execute(sql, params):
-            totals[_group_key(row["grp"])] = int(row["n"])
-        return totals
+        clauses, params = self._window_clauses(table, self._text_window(window), where)
+        aggregate = f"COALESCE(SUM({_q(sum_field)}), 0)"
+        return self._grouped(table, field, aggregate, clauses, params, choices)
 
     def group_counts_by(
         self,
@@ -239,6 +249,98 @@ class AggregateQueries:
             tuple(_group_key(row[field]) for field in fields): int(row["n"])
             for row in self.conn.execute(sql, params)
         }
+
+    def group_counts_compared(
+        self,
+        table: str,
+        field: str,
+        comparisons: tuple[tuple[str, str, Any], ...],
+        where: Mapping[str, Any] | None = None,
+        *,
+        choices: tuple[str, ...] = (),
+    ) -> dict[str, int]:
+        """Counts per ``field`` under several bound comparisons.
+
+        Cover checks need two comparisons at once (a roster row
+        starting at or before the session and ending at or after
+        it); one comparison at a time either loads the rows or
+        counts a superset. Every operator is whitelisted, every
+        identifier spec-checked and quoted, every value bound,
+        and ``choices`` seeds the full catalogue at zero exactly
+        as :meth:`group_counts` does.
+        """
+        columns = self.spec(table).columns
+        if field not in columns:
+            raise ValidationError(f"cannot group {table} by {field!r}")
+        clauses, params = self._window_clauses(table, None, where)
+        for compared, operator, value in comparisons:
+            if compared not in columns or operator not in (">=", "<=", ">", "<", "!="):
+                raise ValidationError(f"cannot compare {table} by {compared!r}")
+            clauses.append(f"{_q(compared)} {operator} ?")
+            params.append(value)
+        return self._grouped(table, field, "COUNT(*)", clauses, params, choices)
+
+    def group_counts_column_compared(
+        self,
+        table: str,
+        field: str,
+        left: str,
+        operator: str,
+        right: str,
+        where: Mapping[str, Any] | None = None,
+        *,
+        choices: tuple[str, ...] = (),
+    ) -> dict[str, int]:
+        """Counts per ``field`` where one column beats another.
+
+        Wins are a column-to-column comparison (home runs over
+        away runs) that no bound value can state; grouping the
+        comparison in SQL counts every team's wins in one query
+        per side instead of loading finished fixtures to compare
+        scores in Python. All three identifiers are spec-checked
+        and quoted, the operator whitelisted, values bound.
+        """
+        columns = self.spec(table).columns
+        if field not in columns or left not in columns or right not in columns:
+            raise ValidationError(f"cannot group {table} by {field!r}")
+        if operator not in (">=", "<=", ">", "<", "!="):
+            raise ValidationError(f"cannot compare {table} with {operator!r}")
+        clauses, params = self._window_clauses(table, None, where)
+        clauses.append(f"{_q(left)} {operator} {_q(right)}")
+        return self._grouped(table, field, "COUNT(*)", clauses, params, choices)
+
+    def group_counts_joined(
+        self,
+        table: str,
+        join_table: str,
+        join_key: str,
+        group_field: str,
+        choices: tuple[str, ...] = (),
+    ) -> dict[str, int]:
+        """Counts of ``table`` rows per ``join_table`` group value.
+
+        Matches by venue surface used to count per venue in a
+        loop; one LEFT JOIN groups by the venue's surface in SQL,
+        so venues with no matches still seed their surface at
+        zero and the query count never grows with the register.
+        Identifiers are spec-checked on both tables and quoted;
+        the join itself carries no values to bind.
+        """
+        if join_key not in self.spec(table).columns:
+            raise ValidationError(f"cannot join {table} by {join_key!r}")
+        join_columns = self.spec(join_table).columns
+        if group_field not in join_columns or "id" not in join_columns:
+            raise ValidationError(f"cannot group {join_table} by {group_field!r}")
+        sql = (
+            f"SELECT j.{_q(group_field)} AS grp, COUNT(t.{_q('id')}) AS n"
+            f" FROM {_q(join_table)} AS j"
+            f" LEFT JOIN {_q(table)} AS t ON t.{_q(join_key)} = j.{_q('id')}"
+            f" GROUP BY j.{_q(group_field)}"
+        )
+        counts = dict.fromkeys(choices, 0)
+        for row in self.conn.execute(sql):
+            counts[_group_key(row["grp"])] += int(row["n"])
+        return counts
 
     def grouped(
         self, specs: tuple[tuple[str, str, str, tuple[str, ...]], ...]
@@ -376,121 +478,3 @@ class Window:
         return self._queries.duration_minutes_between(
             table, starts_field, ends_field, self.start, self.end, where or None
         )
-
-
-def finished_team_totals(
-    store: Store, table: str, team_id: int, home_field: str, away_field: str
-) -> dict[str, int]:
-    """Played, league points, and score for/against, summed in SQL.
-
-    Home-and-away league slices spelled the same eight bound
-    aggregates over finished fixtures; the sums live here once,
-    with the slice naming its score columns (goals or points).
-    """
-    finished = {"status": "finished"}
-    return {
-        "played": store.count(table, {"home_team_id": team_id, **finished})
-        + store.count(table, {"away_team_id": team_id, **finished}),
-        "league_points": store.sum_field(
-            table, "home_league_points", {"home_team_id": team_id, **finished}
-        )
-        + store.sum_field(table, "away_league_points", {"away_team_id": team_id, **finished}),
-        "points_for": store.sum_field(table, home_field, {"home_team_id": team_id, **finished})
-        + store.sum_field(table, away_field, {"away_team_id": team_id, **finished}),
-        "points_against": store.sum_field(table, away_field, {"home_team_id": team_id, **finished})
-        + store.sum_field(table, home_field, {"away_team_id": team_id, **finished}),
-    }
-
-
-def goal_totals(store: Store, table: str, match: Record) -> dict[str, int]:
-    """Goals per side, counted from recorded goals in SQL."""
-    return {
-        "home_goals": store.count(
-            table,
-            {
-                "match_id": int(match["id"]),
-                "team_id": int(match["home_team_id"]),
-                "status": "recorded",
-            },
-        ),
-        "away_goals": store.count(
-            table,
-            {
-                "match_id": int(match["id"]),
-                "team_id": int(match["away_team_id"]),
-                "status": "recorded",
-            },
-        ),
-    }
-
-
-def league_table_rows(
-    store: Store,
-    team_table: str,
-    match_table: str,
-    home_field: str,
-    away_field: str,
-    limit: int,
-    limit_max: int,
-    for_key: str,
-    against_key: str,
-    difference_key: str,
-) -> list[Record]:
-    """Standings by league points, then score difference.
-
-    Only active teams are ranked, bounded by ``limit``; each
-    team's totals are SQL sums over finished fixtures, and the
-    sort is the table's own stated order. The slice names its
-    score keys (goals or points) and its limit ceiling.
-    """
-    if not 1 <= limit <= limit_max:
-        raise ValidationError(f"limit runs 1-{limit_max}")
-    rows: list[Record] = []
-    for team in store.list(team_table, where={"status": "active"}, order="code"):
-        totals = finished_team_totals(store, match_table, int(team["id"]), home_field, away_field)
-        rows.append(
-            {
-                "code": team["code"],
-                "played": totals["played"],
-                "league_points": totals["league_points"],
-                for_key: totals["points_for"],
-                against_key: totals["points_against"],
-                difference_key: totals["points_for"] - totals["points_against"],
-            }
-        )
-    rows.sort(
-        key=lambda row: (
-            -int(row["league_points"]),
-            -int(row[difference_key]),
-            -int(row[for_key]),
-            str(row["code"]),
-        )
-    )
-    return rows[:limit]
-
-
-def goal_team_totals(store: Store, match_table: str, team_id: int) -> dict[str, int]:
-    """League points and goals for one team, summed in SQL."""
-    totals = finished_team_totals(store, match_table, team_id, "home_goals", "away_goals")
-    return {
-        "played": totals["played"],
-        "league_points": totals["league_points"],
-        "goals_for": totals["points_for"],
-        "goals_against": totals["points_against"],
-    }
-
-
-def goal_league_table(store: Store, prefix: str, limit: int, limit_max: int) -> list[Record]:
-    """Goal-difference standings for a club slice, bounded."""
-    return league_table_rows(
-        store,
-        f"{prefix}_teams",
-        f"{prefix}_matches",
-        "home_goals",
-        "away_goals",
-        limit,
-        limit_max,
-        "goals_for",
-        "goals_against",
-        "goal_difference",
-    )
