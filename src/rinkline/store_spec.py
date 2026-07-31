@@ -10,10 +10,11 @@ call live in this module, and ``store`` re-exports these names again.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
+from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store_fields import EMAIL_PATTERN as EMAIL_PATTERN
 from rinkline.store_fields import IDENTIFIER_RE as IDENTIFIER_RE
@@ -208,8 +209,7 @@ def recent_rows(
     fields: tuple[str, ...],
 ) -> list[Record]:
     """Latest recorded rows, newest first, bounded, fields picked."""
-    if not 1 <= limit <= limit_max:
-        raise ValidationError(f"limit runs 1-{limit_max}")
+    require_limit(limit, limit_max)
     rows = store.list(
         table,
         where={"status": "recorded"},
@@ -282,8 +282,96 @@ def finish_fixture(
 def matches_by_surface(
     store: Store, venue_table: str, match_table: str, venue_key: str, surfaces: tuple[str, ...]
 ) -> dict[str, int]:
-    """Matches grouped by venue surface, counted per venue in SQL."""
-    by_surface: dict[str, int] = {surface: 0 for surface in surfaces}
-    for venue in store.list(venue_table, order="code"):
-        by_surface[str(venue["surface"])] += store.count(match_table, {venue_key: int(venue["id"])})
-    return by_surface
+    """Matches grouped by venue surface, one grouped join in SQL.
+
+    Surfaces with venues but no matches, and surfaces with no
+    venue at all, both report zero; the count query is one
+    LEFT JOIN however many venues are registered.
+    """
+    return store.group_counts_joined(match_table, venue_table, venue_key, "surface", surfaces)
+
+
+def require_choice(
+    field: str, value: str, choices: Collection[str], *, show_value: bool = False
+) -> None:
+    """Refuse a value outside its declared catalogue, named once.
+
+    Club services spelled the same membership check and refusal
+    per surface, kind, and outcome; the message is unchanged,
+    including the refused value where a slice named it.
+    """
+    if value not in choices:
+        suffix = f": {value!r}" if show_value else ""
+        raise ValidationError(f"{field} must be one of {', '.join(choices)}{suffix}")
+
+
+def require_limit(limit: int, limit_max: int) -> None:
+    """Refuse a report limit outside ``1..limit_max``, named once."""
+    if not 1 <= limit <= limit_max:
+        raise ValidationError(f"limit runs 1-{limit_max}")
+
+
+def team_registrar(table: str) -> Callable[..., Record]:
+    """An ``add_team`` service for one club's team table."""
+
+    def add_team(store: Store, code: str, name: str, captain_name: str) -> Record:
+        """Register a team under its captain."""
+        return register_team(store, table, code, name, captain_name)
+
+    return add_team
+
+
+def player_signer(prefix: str, positions: tuple[str, ...]) -> Callable[..., Record]:
+    """An ``add_player`` service signing to a club's squads."""
+
+    def add_player(
+        store: Store, code: str, name: str, email: str, team_id: int, position: str
+    ) -> Record:
+        """Sign a player to an active squad at a stated position."""
+        return sign_player(
+            store,
+            f"{prefix}_players",
+            f"{prefix}_teams",
+            positions,
+            code=code,
+            name=name,
+            email=email,
+            team_id=team_id,
+            position=position,
+        )
+
+    return add_player
+
+
+def venue_registrar(table: str, surfaces: tuple[str, ...]) -> Callable[..., Record]:
+    """An ``add_<venue>`` service registering by surface."""
+
+    def add_venue(store: Store, code: str, name: str, surface: str) -> Record:
+        """Register a venue by its surface."""
+        require_choice("surface", surface, surfaces)
+        return store.add(table, code=code, name=name, surface=surface)
+
+    return add_venue
+
+
+def fixture_starter(match_table: str, venue_table: str, venue_key: str) -> Callable[..., Record]:
+    """A ``start_match`` service for one club's fixtures."""
+
+    def start_match(store: Store, match_id: int) -> Record:
+        """Start a scheduled fixture on an in-service venue."""
+        return start_fixture(store, match_table, venue_table, venue_key, match_id)
+
+    return start_match
+
+
+def fixture_canceller(
+    match_table: str, refund_cents: Callable[[int, str, str], int]
+) -> Callable[..., Record]:
+    """A ``cancel_match`` service refunding by notice."""
+
+    def cancel_match(store: Store, match_id: int, cancelled_at: str) -> Record:
+        """Cancel a scheduled fixture, refunding by notice."""
+        parse_ts(cancelled_at, "cancelled_at")
+        return cancel_fixture(store, match_table, match_id, cancelled_at, refund_cents)
+
+    return cancel_match
