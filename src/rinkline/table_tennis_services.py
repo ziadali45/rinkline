@@ -13,6 +13,7 @@ from datetime import datetime
 from rinkline.dates import parse_ts
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store import Record, Store
+from rinkline.store_spec import require_choice
 from rinkline.table_tennis_domain import (
     MATCH_STATUSES,
     MEMBER_KINDS,
@@ -43,8 +44,7 @@ def add_table(store: Store, code: str, name: str, top_thickness_mm: int) -> Reco
 
 def add_player(store: Store, code: str, name: str, email: str, rating: int, style: str) -> Record:
     """Register a player by rating and grip style."""
-    if style not in STYLES:
-        raise ValidationError(f"style must be one of {', '.join(STYLES)}")
+    require_choice("style", style, STYLES)
     return store.add("tt_players", code=code, name=name, email=email, rating=rating, style=style)
 
 
@@ -59,11 +59,9 @@ def add_bat(
     blade_plies: int,
 ) -> Record:
     """Register a bat; covering legality is checked on the row."""
-    if rubber_kind not in RUBBER_KINDS:
-        raise ValidationError(f"rubber_kind must be one of {', '.join(RUBBER_KINDS)}")
+    require_choice("rubber_kind", rubber_kind, RUBBER_KINDS)
     for colour in (forehand_colour, backhand_colour):
-        if colour not in RUBBER_COLOURS:
-            raise ValidationError(f"rubber colour must be one of {', '.join(RUBBER_COLOURS)}")
+        require_choice("rubber colour", colour, RUBBER_COLOURS)
     return store.add(
         "tt_bats",
         code=code,
