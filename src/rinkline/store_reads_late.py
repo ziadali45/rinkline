@@ -13,9 +13,10 @@ from __future__ import annotations
 import builtins
 import sqlite3
 from collections.abc import Callable, Mapping
+from datetime import datetime
 from typing import Any
 
-from rinkline.dates import overlaps, parse_ts
+from rinkline.dates import format_ts, overlaps, parse_ts
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import ConflictError, ValidationError
 from rinkline.store_spec import Record, Spec
@@ -125,6 +126,42 @@ class LateReadQueries:
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         return int(self.conn.execute(sql, params).fetchone()[0])
+
+    def list_aged_over(
+        self,
+        table: str,
+        stamp_field: str,
+        days_field: str,
+        at: datetime,
+        order: str = "id",
+        *,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> builtins.list[Record]:
+        """Rows whose whole-day age at ``at`` exceeds ``days_field``.
+
+        Retention reports compared each row's age against its own
+        stored allowance in Python, loading the whole register;
+        the age is whole days (floor, as ``timedelta.days`` counts,
+        including for stamps after ``at``) computed in SQL from
+        bound epoch seconds, and only overdue rows leave the
+        database, each carrying its ``age_days``. Identifiers are
+        spec-checked and quoted; ``at`` is a bound explicit stamp.
+        """
+        columns = self.spec(table).columns
+        if stamp_field not in columns or days_field not in columns or order not in columns:
+            raise ValidationError(f"cannot age-check {table} by {stamp_field!r}")
+        clauses, params = self._where(table, None, exclude)
+        span = f"unixepoch(?) - unixepoch({_q(stamp_field)})"
+        age = (
+            f"CASE WHEN {span} >= 0 THEN ({span}) / 86400"
+            f" ELSE -((0 - ({span}) + 86399) / 86400) END"
+        )
+        clauses.append(f"{age} > {_q(days_field)}")
+        stamp = format_ts(at)
+        sql = f"SELECT *, {age} AS age_days FROM {_q(table)} WHERE " + " AND ".join(clauses)
+        sql += f" ORDER BY {_q(order)}"
+        bound = [stamp, stamp, stamp, *params, stamp, stamp, stamp]
+        return [dict(row) for row in self.conn.execute(sql, bound)]
 
 
 def clash_in(
