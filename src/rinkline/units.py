@@ -21,9 +21,12 @@ from rinkline.errors import ValidationError
 __all__ = (
     "basis_points",
     "bq_from_decimal",
+    "catalogue_fee_cents",
     "grams_from_kg",
+    "league_points_for",
     "ml_from_litres",
     "notice_refund_cents",
+    "period_of",
     "rate_bp",
     "share_bp",
     "tenths_from_celsius",
@@ -160,3 +163,44 @@ def notice_refund_cents(
         if notice >= timedelta(hours=hours):
             return fee_cents * share // 10_000
     return 0
+
+
+def catalogue_fee_cents(
+    field: str, kind: str, fees: dict[str, int], choices: tuple[str, ...]
+) -> int:
+    """Fee for one catalogue kind, refused outside the catalogue.
+
+    Club domains spelled the same membership check against
+    their fee table; the refusal names the field and the full
+    catalogue exactly as each slice spelled it.
+    """
+    if kind not in fees:
+        raise ValidationError(f"{field} must be one of {', '.join(choices)}")
+    return fees[kind]
+
+
+def league_points_for(
+    score_for: int, score_against: int, win_points: int, draw_points: int, message: str
+) -> int:
+    """League points for one side: win, draw, or nothing.
+
+    The slice states its win and draw values and its wording
+    for a negative score; the comparison lives here once.
+    """
+    if min(score_for, score_against) < 0:
+        raise ValidationError(message)
+    if score_for > score_against:
+        return win_points
+    return draw_points if score_for == score_against else 0
+
+
+def period_of(minute: int, period_minutes: int, match_minutes: int) -> int:
+    """Period a match minute falls in, counted from one.
+
+    Minutes run nought to one before the end: the final minute
+    is the hooter, and play recorded at or past it is refused
+    with the wording every period slice spelled.
+    """
+    if not 0 <= minute < match_minutes:
+        raise ValidationError(f"minute sits between 0 and {match_minutes - 1}")
+    return minute // period_minutes + 1
