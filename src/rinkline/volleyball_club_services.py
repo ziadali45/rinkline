@@ -8,8 +8,8 @@ existing imports keep working.
 
 from __future__ import annotations
 
-from rinkline.errors import ValidationError
 from rinkline.store import Record, Store
+from rinkline.store_spec import require_choice
 from rinkline.volleyball_club_domain import DIVISIONS, NET_HEIGHT_MM, POSITIONS
 from rinkline.volleyball_club_reports import cancel_volleyball_match as cancel_volleyball_match
 from rinkline.volleyball_club_reports import court_position as court_position
@@ -23,8 +23,7 @@ from rinkline.volleyball_club_reports import volleyball_summary as volleyball_su
 
 def add_court(store: Store, code: str, name: str, division: str) -> Record:
     """Register a court; the net stands at the division height."""
-    if division not in DIVISIONS:
-        raise ValidationError(f"division must be one of {', '.join(DIVISIONS)}")
+    require_choice("division", division, DIVISIONS)
     return store.add(
         "vb_courts", code=code, name=name, division=division, net_height_mm=NET_HEIGHT_MM[division]
     )
@@ -32,8 +31,7 @@ def add_court(store: Store, code: str, name: str, division: str) -> Record:
 
 def add_team(store: Store, code: str, name: str, division: str) -> Record:
     """Register a team in its division."""
-    if division not in DIVISIONS:
-        raise ValidationError(f"division must be one of {', '.join(DIVISIONS)}")
+    require_choice("division", division, DIVISIONS)
     return store.add("vb_teams", code=code, name=name, division=division)
 
 
@@ -48,8 +46,7 @@ def add_player(
     is_captain: int,
 ) -> Record:
     """Register a player; the libero flag follows the position."""
-    if position not in POSITIONS:
-        raise ValidationError(f"position must be one of {', '.join(POSITIONS)}")
+    require_choice("position", position, POSITIONS)
     with store.transaction():
         store.get("vb_teams", team_id)
         return store.add(
