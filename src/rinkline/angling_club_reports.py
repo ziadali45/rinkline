@@ -22,8 +22,20 @@ from rinkline.angling_club_domain import (
     permit_fee_cents,
     water_chemistry_ok,
 )
-from rinkline.errors import ValidationError
+from rinkline.errors import NotFoundError, ValidationError
 from rinkline.store import Record, Store
+
+
+def _lookup(rows: dict[int, Record], table: str, record_id: int) -> Record:
+    """One row from a ``get_many`` batch, refusing a dangling id.
+
+    Batched reports must refuse exactly as the per-row ``get``
+    they replaced did, not leak a bare ``KeyError``.
+    """
+    try:
+        return rows[record_id]
+    except KeyError:
+        raise NotFoundError(f"{table} #{record_id} does not exist") from None
 
 
 def inspect_water(
@@ -60,21 +72,31 @@ def matches_due(store: Store, at: datetime, within_days: int) -> list[Record]:
     rows = store.list_due(
         "angling_matches", "starts_at", at, within_days, where={"status": "scheduled"}
     )
+    # Waters load in one id-set query and entry counts group in
+    # SQL; neither grows a query per due match.
+    waters = store.get_many("angling_waters", [int(row["water_id"]) for row in rows])
+    entries = store.group_counts(
+        "angling_entries",
+        "match_id",
+        where={
+            "match_id": tuple(int(row["id"]) for row in rows),
+            "status": ("entered", "checked_in"),
+        },
+    )
     for row in rows:
-        row["water_code"] = store.get("angling_waters", int(row["water_id"]))["code"]
-        row["entries"] = store.count(
-            "angling_entries",
-            {"match_id": int(row["id"]), "status": ("entered", "checked_in")},
-        )
+        row["water_code"] = _lookup(waters, "angling_waters", int(row["water_id"]))["code"]
+        row["entries"] = entries.get(str(row["id"]), 0)
     return rows
 
 
 def permits_expiring(store: Store, at: datetime, within_days: int) -> list[Record]:
     """Active permits ending inside a stated horizon."""
     rows = store.list_due("angling_permits", "ends_at", at, within_days, where={"status": "active"})
+    members = store.get_many("angling_members", [int(row["member_id"]) for row in rows])
+    waters = store.get_many("angling_waters", [int(row["water_id"]) for row in rows])
     for row in rows:
-        row["member_name"] = store.get("angling_members", int(row["member_id"]))["name"]
-        row["water_code"] = store.get("angling_waters", int(row["water_id"]))["code"]
+        row["member_name"] = _lookup(members, "angling_members", int(row["member_id"]))["name"]
+        row["water_code"] = _lookup(waters, "angling_waters", int(row["water_id"]))["code"]
     return rows
 
 
@@ -129,13 +151,13 @@ def member_position(store: Store, member_id: int) -> Record:
     """Permits, matches, catches, and specimens for one member."""
     member = store.get("angling_members", member_id)
     entries = store.list("angling_entries", where={"member_id": member_id})
-    catches = [
-        row
-        for entry in entries
-        for row in store.list(
-            "angling_catches", where={"entry_id": int(entry["id"]), "status": "recorded"}
-        )
-    ]
+    catches = store.list(
+        "angling_catches",
+        where={
+            "entry_id": tuple(int(entry["id"]) for entry in entries),
+            "status": "recorded",
+        },
+    )
     return {
         "member_id": member_id,
         "name": member["name"],
