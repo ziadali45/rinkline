@@ -2,10 +2,12 @@
 
 Rules unique to this slice:
 - Every credential names its holder and the zones it opens; the
-  plant room and box office are restricted zones and a credential
-  covering either needs a manager to issue, while a plain concourse
-  fob is an operator action. Zone strings are validated against
-  the catalogue, never free text.
+  plant room and box office are restricted zones. The ``keys
+  issue`` verb itself is manager-only in the permission map, and
+  the handler re-checks restricted zones against that same map
+  entry as defence in depth, so the two rules cannot drift apart.
+  Zone strings are validated against the catalogue, never free
+  text.
 - Credentials expire. Issue requires an explicit expiry no more
   than a year out, renewal extends from the old expiry (not from
   whenever someone remembers), and the expiring list is a manager
@@ -24,8 +26,9 @@ from __future__ import annotations
 from datetime import timedelta
 
 from rinkline import commands
-from rinkline.dates import parse_ts
+from rinkline.dates import format_ts, parse_ts
 from rinkline.errors import ConflictError, ValidationError
+from rinkline.permissions import PERMISSION_MAP, ROLE_RANK
 from rinkline.store import Record, Spec, Store, email, money, specs_of, stamp, status, text
 
 ZONES = ("concourse", "rink_side", "changing", "plant_room", "box_office", "store_room")
@@ -116,9 +119,17 @@ show_credential = commands.shower("access_credentials")
 
 @commands.options("code", "kind", "holder_name", "holder_email", "zones", "issued_at", "expires_at")
 def issue(ctx: commands.Context, args: commands.Args) -> Record:
-    """Issue a credential; restricted zones were gated by permission."""
+    """Issue a credential; restricted zones re-check the permission map.
+
+    The CLI already gated ``keys issue`` through the permission
+    map; a restricted zone re-derives its floor from that same
+    entry (manager today) instead of spelling roles inline, so a
+    map change moves both gates together and an unknown role
+    fails closed. Non-restricted issue adds no second gate here.
+    """
     zones = parse_zones(commands.require(args, "zones"))
-    if is_restricted(zones) and ctx.actor.role not in ("manager", "admin"):
+    floor = ROLE_RANK[PERMISSION_MAP["keys issue"]]
+    if is_restricted(zones) and ROLE_RANK.get(ctx.actor.role, -1) < floor:
         raise ConflictError("restricted-zone credentials need a manager to issue")
     return ctx.store.create(
         "access_credentials",
@@ -188,8 +199,6 @@ def renew(ctx: commands.Context, args: commands.Args) -> Record:
         raise ValidationError(
             f"renewal would pass {MAX_VALIDITY_DAYS} days from issue; reissue instead"
         )
-    from rinkline.dates import format_ts
-
     return ctx.store.update(
         "access_credentials", int(entry["id"]), {"expires_at": format_ts(new_expiry)}
     )
@@ -199,14 +208,24 @@ def renew(ctx: commands.Context, args: commands.Args) -> Record:
 def expiring(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Active credentials expiring within N days (manager)."""
     at, _days, horizon = commands.horizon(args)
+    # The expiry window bounds the scan in SQL (half-open, widened
+    # one second so the inclusive horizon survives); the exact
+    # comparison below still decides, over candidates only.
+    candidates = ctx.store.list_between(
+        "access_credentials",
+        "expires_at",
+        format_ts(at),
+        format_ts(horizon + timedelta(seconds=1)),
+        where={"status": "active"},
+    )
     rows: list[Record] = []
-    for row in ctx.store.list("access_credentials", where={"status": "active"}):
+    for row in candidates:
         expires = parse_ts(str(row["expires_at"]))
         if at <= expires <= horizon:
             row["days_left"] = (expires - at).days
             row["restricted"] = is_restricted(parse_zones(str(row["zones"])))
             rows.append(row)
-    return sorted(rows, key=lambda row: str(row["expires_at"]))
+    return sorted(rows, key=lambda row: (str(row["expires_at"]), int(row["id"])))
 
 
 @commands.options("zone")
@@ -215,11 +234,11 @@ def holders(ctx: commands.Context, args: commands.Args) -> list[Record]:
     zone = commands.require(args, "zone")
     if zone not in ZONES:
         raise ValidationError(f"unknown zone {zone!r}")
-    return [
-        row
-        for row in ctx.store.list("access_credentials", where={"status": "active"})
-        if zone in parse_zones(str(row["zones"]))
-    ]
+    # Zone membership is an element match on the stored list,
+    # decided in SQL; only holders of this zone leave the store.
+    return ctx.store.list_csv_contains(
+        "access_credentials", "zones", zone, where={"status": "active"}
+    )
 
 
 @commands.options("from", "to")
