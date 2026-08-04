@@ -8,6 +8,17 @@ file copy before upgrading anyway (see `SECURITY.md`).
 
 ## Unreleased
 
+### Fixed
+
+- Whole-table Python filtering in creche, access-key, and
+  lost-property reports now bounds candidates in SQL; angling due
+  reports batch their lookups instead of querying per row.
+- The CLI parser honours `--` as end-of-options, with the token
+  refusal spanning the whole argv.
+- A test now pins every shipped migration's rendered SQL to its
+  checksum, and restricted-zone key issue derives its floor from
+  the permission map instead of an inline role list.
+
 ## 0.6.0 - 2026-12-27
 
 ### Added
