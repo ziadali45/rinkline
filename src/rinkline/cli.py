@@ -1,7 +1,9 @@
 """CLI dispatch: authenticate, authorise, run, audit — in that order.
 
 Usage: ``rinkline <noun> <verb> [--db PATH] [--actor NAME]
-[--option value ...]``. ``--db``/``--actor`` fall back to
+[--option value ...] [--]``. A bare ``--`` ends option parsing:
+every token after it is a positional, never an option or an
+option value. ``--db``/``--actor`` fall back to
 ``RINKLINE_DB``/``RINKLINE_ACTOR``. The authentication token comes
 only from ``RINKLINE_TOKEN`` and a new actor's chosen token only
 from ``RINKLINE_NEW_TOKEN``: a token on the command line is visible
@@ -50,12 +52,31 @@ _GLOBALS = ("db", "actor")
 
 
 def parse_argv(argv: list[str]) -> tuple[str, dict[str, str]]:
-    """Split argv into ``"<noun> <verb>"`` and an options dict."""
+    """Split argv into ``"<noun> <verb>"`` and an options dict.
+
+    A bare ``--`` ends option parsing: tokens after it are
+    positionals even when they look like options, and a second
+    ``--`` is a literal positional. The token refusal is checked
+    over the whole argv first, so ``--`` can never smuggle a
+    ``--token``/``--new-token`` (in either spelling) past it.
+    """
+    if any(
+        token in ("--token", "--new-token") or token.startswith(("--token=", "--new-token="))
+        for token in argv
+    ):
+        raise ValidationError(
+            "tokens on the command line are refused: they leak into process "
+            "listings and shell history; set RINKLINE_TOKEN (and "
+            "RINKLINE_NEW_TOKEN for a chosen new token) in the environment"
+        )
     positionals: list[str] = []
     options: dict[str, str] = {}
     index = 0
     while index < len(argv):
         token = argv[index]
+        if token == "--":
+            positionals.extend(argv[index + 1 :])
+            break
         if token.startswith("--"):
             key = token[2:].replace("-", "_")
             if index + 1 >= len(argv) or argv[index + 1].startswith("--"):
@@ -68,13 +89,7 @@ def parse_argv(argv: list[str]) -> tuple[str, dict[str, str]]:
             positionals.append(token)
             index += 1
     if len(positionals) != 2:
-        raise ValidationError("usage: rinkline <noun> <verb> [--option value ...]")
-    if "token" in options or "new_token" in options:
-        raise ValidationError(
-            "tokens on the command line are refused: they leak into process "
-            "listings and shell history; set RINKLINE_TOKEN (and "
-            "RINKLINE_NEW_TOKEN for a chosen new token) in the environment"
-        )
+        raise ValidationError("usage: rinkline <noun> <verb> [--option value ...] [--]")
     return f"{positionals[0]} {positionals[1]}", options
 
 
