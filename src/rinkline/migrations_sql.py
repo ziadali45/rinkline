@@ -9,8 +9,13 @@ SQL text a migration row carries.
 
 The rendering is byte-for-byte the hand-written SQL it replaced, so
 checksums pinned in ``schema_migrations`` for already-applied
-migrations still match and existing databases open unchanged. A
-test pins that equivalence for every shipped row. Identifiers are
+migrations still match and existing databases open unchanged.
+``test_shipped_migration_sql_matches_pinned_checksums`` pins that
+equivalence for every shipped row: it iterates ``MIGRATIONS``,
+recomputes each checksum from the rendered SQL, compares it with
+the row ``schema_migrations`` stored, and folds every
+version/name/checksum into one pinned digest, so editing any
+shipped SQL fails the suite. Identifiers are
 checked against the same shape the store demands, so a typo in a
 table or index name fails at import instead of at first connect.
 """
