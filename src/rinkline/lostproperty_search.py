@@ -79,8 +79,20 @@ def search(ctx: commands.Context, args: commands.Args) -> list[Record]:
     where: dict[str, object] = {"status": "stored"}
     if "category" in args:
         where["category"] = args["category"]
+    # Candidates are bounded in SQL by the match predicates: a
+    # score above zero needs a query word in the category,
+    # description, or location, so only rows containing one are
+    # loaded and scored. Substring candidates the word scorer
+    # rejects (``glove`` in ``gloves``) keep the output identical.
+    candidates = ctx.store.list_text_contains_any(
+        "lost_items",
+        ("category", "description", "found_location"),
+        tuple(dict.fromkeys(query_tokens)),
+        where=where,
+        order="found_at",
+    )
     scored = []
-    for item in ctx.store.list("lost_items", where=where, order="found_at"):
+    for item in candidates:
         score = match_score(item, query_tokens)
         if score > 0:
             item["match_score"] = score
@@ -135,7 +147,17 @@ def sweep(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Stored items past their claim deadline at an explicit date."""
     at = parse_ts(commands.require(args, "at"), "at")
     rows = []
-    for item in ctx.store.list("lost_items", where={"status": "stored"}, order="found_at"):
+    # Deadline comparison bounds the scan in SQL; the exact check
+    # below still decides for the boundary second.
+    candidates = ctx.store.list_compared(
+        "lost_items",
+        "claim_deadline",
+        "<=",
+        format_ts(at),
+        where={"status": "stored"},
+        order="found_at",
+    )
+    for item in candidates:
         if parse_ts(str(item["claim_deadline"])) < at:
             item["disposal_route"] = DISPOSAL_ROUTE[str(item["category"])]
             rows.append(item)
