@@ -160,8 +160,11 @@ def close_incident(store: Store, incident_id: int, guardian_notified_at: str) ->
 def overdue_pickups(store: Store, at: datetime) -> list[Record]:
     """Checked-in children still here past the grace minutes."""
     rows: list[Record] = []
-    children = {int(row["id"]): row for row in store.list("creche_children")}
-    for booking in store.list("creche_bookings", where={"status": "checked_in"}, order="ends_at"):
+    bookings = store.list("creche_bookings", where={"status": "checked_in"}, order="ends_at")
+    # Only the checked-in bookings' children are loaded, by id set,
+    # never the whole register to name a handful of late pickups.
+    children = store.get_many("creche_children", [int(row["child_id"]) for row in bookings])
+    for booking in bookings:
         due = parse_ts(str(booking["ends_at"])) + timedelta(minutes=LATE_PICKUP_GRACE_MINUTES)
         if at <= due:
             continue
@@ -182,40 +185,47 @@ def room_position(store: Store, room_id: int) -> Record:
     """Children, bookings, ratio failures, and money for one room."""
     room = _room(store, room_id)
     children = store.list("creche_children", where={"room_id": room_id})
-    child_ids = {int(row["id"]) for row in children}
-    bookings = [row for row in store.list("creche_bookings") if int(row["child_id"]) in child_ids]
-    live = [row for row in bookings if row["status"] in ("booked", "checked_in", "completed")]
-    checks = store.list("creche_ratio_checks", where={"room_id": room_id, "status": "recorded"})
-    incidents = [row for row in store.list("creche_incidents") if int(row["child_id"]) in child_ids]
+    # Every figure aggregates in SQL over this room's children
+    # (an empty room binds an empty IN set, matching nothing);
+    # no booking or incident row loads to be counted here.
+    child_ids = tuple(int(row["id"]) for row in children)
+    live = {"child_id": child_ids, "status": ("booked", "checked_in", "completed")}
+    checks = {"room_id": room_id, "status": "recorded"}
     return {
         "room_id": room_id,
         "label": room["label"],
         "capacity": room["capacity"],
         "children_registered": commands.count_where(children, "status", "registered"),
-        "bookings": len(bookings),
-        "fees_cents": commands.total_cents(live, "fee_cents"),
-        "refunded_cents": commands.total_cents(bookings, "refunded_cents"),
-        "ratio_checks": len(checks),
-        "ratio_failures": sum(1 for row in checks if not int(row["passed"])),
-        "incidents_open": commands.count_where(incidents, "status", "open"),
+        "bookings": store.count("creche_bookings", {"child_id": child_ids}),
+        "fees_cents": store.sum_field("creche_bookings", "fee_cents", live),
+        "refunded_cents": store.sum_field(
+            "creche_bookings", "refunded_cents", {"child_id": child_ids}
+        ),
+        "ratio_checks": store.count("creche_ratio_checks", checks),
+        "ratio_failures": store.count("creche_ratio_checks", {**checks, "passed": 0}),
+        "incidents_open": store.count(
+            "creche_incidents", {"child_id": child_ids, "status": "open"}
+        ),
     }
 
 
 def creche_summary(store: Store, start: datetime, end: datetime) -> Record:
     """Bookings, fees, refunds, and incidents over a window."""
-    bookings = store.between("creche_bookings", "starts_at", start, end)
-    live = [row for row in bookings if row["status"] in ("booked", "checked_in", "completed")]
-    incidents = store.between("creche_incidents", "occurred_at", start, end)
-    checks = store.between("creche_ratio_checks", "checked_at", start, end)
+    window = store.window(start, end)
+    live = {"status": ("booked", "checked_in", "completed")}
     return {
-        "bookings": len(bookings),
-        "bookings_by_status": commands.counts_by(bookings, "status", BOOKING_STATUSES),
-        "child_minutes": commands.total_cents(live, "minutes"),
-        "fees_cents": commands.total_cents(live, "fee_cents"),
-        "refunded_cents": commands.total_cents(bookings, "refunded_cents"),
-        "incidents": len(incidents),
-        "incidents_by_kind": commands.counts_by(incidents, "kind", INCIDENT_KINDS),
-        "ratio_failures": sum(1 for row in checks if not int(row["passed"])),
+        "bookings": window.count("creche_bookings", "starts_at"),
+        "bookings_by_status": window.groups(
+            "creche_bookings", "status", BOOKING_STATUSES, "starts_at"
+        ),
+        "child_minutes": window.total("creche_bookings", "minutes", "starts_at", **live),
+        "fees_cents": window.total("creche_bookings", "fee_cents", "starts_at", **live),
+        "refunded_cents": window.total("creche_bookings", "refunded_cents", "starts_at"),
+        "incidents": window.count("creche_incidents", "occurred_at"),
+        "incidents_by_kind": window.groups(
+            "creche_incidents", "kind", INCIDENT_KINDS, "occurred_at"
+        ),
+        "ratio_failures": window.count("creche_ratio_checks", "checked_at", passed=0),
     }
 
 
@@ -231,16 +241,13 @@ def quote_place(hourly_cents: int, minutes: int, children_present: int) -> Recor
 
 def guardian_history(store: Store, guardian_email: str) -> list[Record]:
     """One guardian's children and bookings, oldest booking first."""
-    children = [
-        row
-        for row in store.list("creche_children")
-        if str(row["guardian_email"]).lower() == guardian_email.lower()
-    ]
+    # The guardian match folds case in SQL and the bookings are
+    # bounded to those children; neither register loads whole.
+    children = store.list_lower("creche_children", "guardian_email", guardian_email)
     names = {int(row["id"]): row["child_name"] for row in children}
     rows: list[Record] = []
-    for booking in store.list("creche_bookings", order="starts_at"):
-        if int(booking["child_id"]) not in names:
-            continue
+    bookings = store.list("creche_bookings", where={"child_id": tuple(names)}, order="starts_at")
+    for booking in bookings:
         rows.append(
             {
                 "booking_id": booking["id"],
