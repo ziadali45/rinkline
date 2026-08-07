@@ -380,11 +380,12 @@ class AggregateQueries:
         clauses, params = self._where(table, where)
         clauses.append(f"LOWER({_q(field)}) = LOWER(?)")
         params.append(value)
-        sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses) + f" ORDER BY {_q(order)}"
-        return [dict(row) for row in self.conn.execute(sql, params)]
+        return self._select(table, clauses, params, order)
 
-    # Host-provided windowed read, as with ``_where`` above.
+    # Host-provided windowed read and SELECT assembly, as with
+    # ``_where`` above.
     between: Callable[..., builtins.list[Record]]
+    _select: Callable[..., builtins.list[Record]]
 
     def window(self, start: datetime, end: datetime) -> Window:
         """Bind one explicit half-open window for a summary service."""
