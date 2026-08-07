@@ -101,19 +101,23 @@ class ReadQueries(LateReadQueries):
             params.append(value)
         return clauses, params
 
-    def list(
+    def _select(
         self,
         table: str,
-        where: Mapping[str, Any] | None = None,
-        order: str = "id",
-        limit: int | None = None,
+        clauses: builtins.list[str],
+        params: builtins.list[Any],
+        order: str,
         *,
-        exclude: Mapping[str, Any] | None = None,
+        limit: int | None = None,
         descending: bool = False,
-    ) -> list[Record]:
-        spec = self.spec(table)
-        clauses, params = self._where(table, where, exclude)
-        if order not in spec.columns:
+    ) -> builtins.list[Record]:
+        """The one SELECT assembly every list read shares.
+
+        Callers build only their bound clauses; ordering, limit,
+        and row materialisation live here so a new predicate
+        cannot drift its own copy of the SQL frame.
+        """
+        if order not in self.spec(table).columns:
             raise ValidationError(f"cannot order {table} by {order!r}")
         if limit is not None and limit < 0:
             raise ValidationError(f"limit must be >= 0: {limit}")
@@ -125,6 +129,19 @@ class ReadQueries(LateReadQueries):
             sql += " LIMIT ?"
             params.append(limit)
         return [dict(row) for row in self.conn.execute(sql, params)]
+
+    def list(
+        self,
+        table: str,
+        where: Mapping[str, Any] | None = None,
+        order: str = "id",
+        limit: int | None = None,
+        *,
+        exclude: Mapping[str, Any] | None = None,
+        descending: bool = False,
+    ) -> list[Record]:
+        clauses, params = self._where(table, where, exclude)
+        return self._select(table, clauses, params, order, limit=limit, descending=descending)
 
     def list_compared(
         self,
@@ -152,17 +169,68 @@ class ReadQueries(LateReadQueries):
             raise ValidationError(f"cannot compare {table} with {operator!r}")
         if field not in spec.columns or order not in spec.columns:
             raise ValidationError(f"cannot compare {table} by {field!r} ordered by {order!r}")
-        if limit is not None and limit < 0:
-            raise ValidationError(f"limit must be >= 0: {limit}")
         clauses, params = self._where(table, where, exclude)
         clauses.append(f"{_q(field)} {operator} ?")
         params.append(value)
-        sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses)
-        sql += f" ORDER BY {_q(order)}"
-        if limit is not None:
-            sql += " LIMIT ?"
-            params.append(limit)
-        return [dict(row) for row in self.conn.execute(sql, params)]
+        return self._select(table, clauses, params, order, limit=limit)
+
+    def list_csv_contains(
+        self,
+        table: str,
+        field: str,
+        value: str,
+        *,
+        where: Mapping[str, Any] | None = None,
+        order: str = "id",
+    ) -> builtins.list[Record]:
+        """Rows whose comma-separated ``field`` holds ``value`` as an element.
+
+        Element membership is one bound ``instr`` over the field
+        wrapped in commas, so ``rink_side`` matches
+        ``concourse,rink_side`` but a substring of a longer element
+        never does, and the match stays case-sensitive with no
+        ``LIKE`` wildcards for a value to smuggle in. Holders of a
+        zone used to load every active credential and split its
+        zones in Python; only holders leave the database now.
+        """
+        if field not in self.spec(table).columns or not value or "," in value:
+            raise ValidationError(f"cannot match {table} element {value!r} in {field!r}")
+        clauses, params = self._where(table, where)
+        clauses.append(f"instr(',' || {_q(field)} || ',', ?) > 0")
+        params.append(f",{value},")
+        return self._select(table, clauses, params, order)
+
+    def list_text_contains_any(
+        self,
+        table: str,
+        fields: tuple[str, ...],
+        needles: tuple[str, ...],
+        *,
+        where: Mapping[str, Any] | None = None,
+        order: str = "id",
+    ) -> builtins.list[Record]:
+        """Rows where any of ``fields`` contains any of ``needles``.
+
+        The candidate bound for word search: a row can only score
+        when a query word appears in one of the searched fields,
+        so the ``OR`` of bound case-insensitive substring checks
+        runs in SQL and Python scores only the candidates. It is a
+        superset by design — ``glove`` inside ``gloves`` is a
+        candidate the exact scorer then rejects — never a subset,
+        so scored output is unchanged while non-candidates never
+        leave the database.
+        """
+        columns = self.spec(table).columns
+        if not fields or not needles or any(field not in columns for field in fields):
+            raise ValidationError(f"cannot text-search {table} by {fields!r}")
+        clauses, params = self._where(table, where)
+        checks = []
+        for field in fields:
+            for needle in needles:
+                checks.append(f"instr(lower({_q(field)}), lower(?)) > 0")
+                params.append(needle)
+        clauses.append("(" + " OR ".join(checks) + ")")
+        return self._select(table, clauses, params, order)
 
     def count_compared(
         self,
@@ -216,8 +284,7 @@ class ReadQueries(LateReadQueries):
         params.append(start)
         clauses.append(f"{_q(field)} < ?")
         params.append(end)
-        sql = f"SELECT * FROM {_q(table)} WHERE " + " AND ".join(clauses) + f" ORDER BY {_q(field)}"
-        return [dict(row) for row in self.conn.execute(sql, params)]
+        return self._select(table, clauses, params, field)
 
     def between(
         self,
