@@ -258,3 +258,43 @@ def test_permissions_summary_and_cli(store: Store, ctx_factory: Ctx) -> None:
     assert quote["permit_fee_cents"] == 5_600
     waters = angling.angling_waters(ctx_factory("manager"), {"kind": "lake"})
     assert len(waters) == 1
+
+
+def test_due_reports_batch_lookups_and_empty(store: Store) -> None:
+    assert angling.matches_due(store, JAN, 90) == []
+    assert angling.permits_expiring(store, JAN, 90) == []
+    water = _water(store)
+    ann = _member(store, "Angler Ann", "ann@example.org")
+    bob = _member(store, "Angler Bob", "bob@example.org")
+    cat = _member(store, "Angler Cat", "cat@example.org")
+    first = _match(store, int(water["id"]))
+    second = angling.schedule_match(
+        store,
+        int(water["id"]),
+        "Winter league round 2",
+        "2027-01-17T09:00:00Z",
+        "2027-01-17T15:00:00Z",
+        1_000,
+    )
+    angling.enter_match(store, int(first["id"]), int(ann["id"]), 3)
+    bob_entry = angling.enter_match(store, int(first["id"]), int(bob["id"]), 5)
+    angling.check_in_entry(store, int(bob_entry["id"]))
+    angling.enter_match(store, int(second["id"]), int(cat["id"]), 7)
+    due = angling.matches_due(store, JAN, 90)
+    assert [(row["id"], row["water_code"], row["entries"]) for row in due] == [
+        (first["id"], "LAKE-1", 2),
+        (second["id"], "LAKE-1", 1),
+    ]
+    for member in (ann, bob):
+        angling.issue_permit(
+            store,
+            int(member["id"]),
+            int(water["id"]),
+            "2027-01-01T09:00:00Z",
+            "2027-01-08T09:00:00Z",
+        )
+    expiring = angling.permits_expiring(store, JAN, 90)
+    assert [(row["member_name"], row["water_code"]) for row in expiring] == [
+        ("Angler Ann", "LAKE-1"),
+        ("Angler Bob", "LAKE-1"),
+    ]
