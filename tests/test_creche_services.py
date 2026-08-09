@@ -198,3 +198,38 @@ def test_guardian_history_lists_children_bookings(store: Store) -> None:
     assert [row["child_name"] for row in rows] == ["Kid One", "Kid Two"]
     assert rows[0]["fee_cents"] == 1_200
     assert creche.guardian_history(store, "nobody@example.org") == []
+
+
+def test_room_position_isolation_empty_room_and_guardian_miss(store: Store) -> None:
+    empty = _room(store, label="Empty room", capacity=4)
+    position = creche.room_position(store, int(empty["id"]))
+    assert position == {
+        "room_id": empty["id"],
+        "label": "Empty room",
+        "capacity": 4,
+        "children_registered": 0,
+        "bookings": 0,
+        "fees_cents": 0,
+        "refunded_cents": 0,
+        "ratio_checks": 0,
+        "ratio_failures": 0,
+        "incidents_open": 0,
+    }
+    # Another room's child, booking, and incident must not leak
+    # into the empty room's position or a stranger's history.
+    busy = _room(store, label="Busy room", capacity=4)
+    child = _child(store, int(busy["id"]))
+    _book(store, int(child["id"]))
+    store.create(
+        "creche_incidents",
+        {
+            "child_id": child["id"],
+            "occurred_at": "2027-02-10T10:20:00Z",
+            "kind": "bump",
+            "description": "Tripped over a cushion.",
+        },
+    )
+    assert creche.room_position(store, int(empty["id"]))["bookings"] == 0
+    assert creche.room_position(store, int(busy["id"]))["incidents_open"] == 1
+    assert creche.guardian_history(store, "stranger@example.org") == []
+    assert creche.overdue_pickups(store, datetime(2027, 2, 10, 12, 0, tzinfo=UTC)) == []
