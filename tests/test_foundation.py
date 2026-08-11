@@ -168,6 +168,31 @@ def test_cli_token_on_argv_is_refused() -> None:
         parse_argv(["actors", "add", "--name", "ada", "--new-token", "secret-token-123"])
 
 
+def test_cli_double_dash_ends_option_parsing() -> None:
+    assert parse_argv(["--", "system", "health"]) == ("system health", {})
+    assert parse_argv(["system", "health", "--"]) == ("system health", {})
+    assert parse_argv(["system", "health", "--at", "2027-01-01", "--"]) == (
+        "system health",
+        {"at": "2027-01-01"},
+    )
+    # After --, option-looking tokens are positionals, so an extra
+    # one is a usage error rather than a silently honoured option.
+    with pytest.raises(ValidationError, match="usage"):
+        parse_argv(["system", "health", "--", "--at", "2027-01-01"])
+    with pytest.raises(ValidationError, match="usage"):
+        parse_argv(["--", "system", "health", "--"])
+    # The token refusal spans the whole argv: -- cannot smuggle a
+    # token option past it, in either spelling or position.
+    for argv in (
+        ["system", "health", "--", "--token", "secret-token-123"],
+        ["--token", "secret-token-123", "--", "system", "health"],
+        ["system", "health", "--token=secret-token-123"],
+        ["actors", "add", "--", "--new-token=secret-token-123"],
+    ):
+        with pytest.raises(ValidationError, match="tokens on the command line"):
+            parse_argv(argv)
+
+
 def test_cli_unknown_command_and_bad_usage() -> None:
     with pytest.raises(ValidationError, match="unknown command"):
         run(["sheets", "explode"])
