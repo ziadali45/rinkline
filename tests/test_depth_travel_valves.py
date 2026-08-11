@@ -7,6 +7,8 @@ builders are asserted at the values where they flip or refuse.
 
 from __future__ import annotations
 
+import hashlib
+import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -16,6 +18,7 @@ from rinkline import mixing_valves, team_travel
 from rinkline.auth import require_permission
 from rinkline.commands import Context
 from rinkline.errors import ConflictError, PermissionDeniedError, ValidationError
+from rinkline.migrations import MIGRATIONS
 from rinkline.migrations_sql import migration, table
 from rinkline.store import Store, recorded_spec, specs_of, stamp, text
 
@@ -168,3 +171,32 @@ def test_migration_table_renders_the_shipped_frame() -> None:
         table("Bad Name", "code TEXT NOT NULL")
     with pytest.raises(ValueError, match="not a plain declaration"):
         table("depth_widgets", "code TEXT; DROP TABLE actors")
+
+
+def test_shipped_migration_sql_matches_pinned_checksums(conn: sqlite3.Connection) -> None:
+    """Every shipped row renders to its pinned checksum.
+
+    Checksums are not stored beside the SQL in code; they are
+    computed from it and pinned in ``schema_migrations`` when a
+    database applies them. So this iterates all of ``MIGRATIONS``,
+    recomputes each checksum from the rendered SQL, checks the
+    stored row a fresh database recorded, and folds every
+    version/name/checksum into one pinned digest. Editing any
+    shipped SQL (or renaming/reordering a row) breaks the digest;
+    appending a migration must consciously extend the pin.
+    """
+    stored = {
+        int(row["version"]): (str(row["name"]), str(row["checksum"]))
+        for row in conn.execute("SELECT version, name, checksum FROM schema_migrations")
+    }
+    assert len(MIGRATIONS) == 314
+    assert len(stored) == len(MIGRATIONS)
+    folded = []
+    for position, shipped in enumerate(MIGRATIONS, start=1):
+        assert shipped.version == position
+        rendered = hashlib.sha256(shipped.sql.encode("utf-8")).hexdigest()
+        assert rendered == shipped.checksum
+        assert stored[shipped.version] == (shipped.name, rendered)
+        folded.append(f"{shipped.version}:{shipped.name}:{rendered}")
+    digest = hashlib.sha256("\n".join(folded).encode("utf-8")).hexdigest()
+    assert digest == "b3d702431be71b472bcf84523536be7da4d0052cf8b531932d8f847fd9ce31dc"
