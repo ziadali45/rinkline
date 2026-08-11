@@ -184,3 +184,35 @@ def test_lost_property_transfer_bins_donations_summary(ctx_factory: Ctx, store: 
     assert summary["past_deadline_stored"] == 1
     assert summary["bins_full"] == 0
     assert summary["items_donated_in_batches"] == 25
+
+
+def test_search_scores_only_sql_candidates_identically(ctx_factory: Ctx, store: Store) -> None:
+    ctx = ctx_factory("operator")
+    assert lostproperty.search(ctx, {"query": "glove"}) == []
+    gloves = _lost_item(store, "pair of gloves", "clothing", "2027-01-01T09:00:00Z")
+    glove = _lost_item(store, "black hockey glove", "clothing", "2027-01-02T09:00:00Z")
+    scarf = _lost_item(store, "red wool scarf", "clothing", "2027-01-03T09:00:00Z", "rink office")
+    phone = _lost_item(store, "black smartphone", "electronics", "2027-01-04T09:00:00Z")
+    # Description words score 2: glove 4 (black+glove), phone 2.
+    # "gloves" is only a substring candidate and scores 0.
+    found = lostproperty.search(ctx, {"query": "black glove"})
+    assert [(row["id"], row["match_score"]) for row in found] == [
+        (glove["id"], 4),
+        (phone["id"], 2),
+    ]
+    # A repeated query word scores repeatedly, as before.
+    repeated = lostproperty.search(ctx, {"query": "glove glove"})
+    assert [(row["id"], row["match_score"]) for row in repeated] == [(glove["id"], 4)]
+    # Category word scores 3; ties break by found_at, oldest first.
+    by_category = lostproperty.search(ctx, {"query": "clothing"})
+    assert [row["id"] for row in by_category] == [gloves["id"], glove["id"], scarf["id"]]
+    assert {row["match_score"] for row in by_category} == {3}
+    # Location word scores 1, and the category filter still binds.
+    by_location = lostproperty.search(ctx, {"query": "desk"})
+    assert [row["id"] for row in by_location] == [gloves["id"], glove["id"], phone["id"]]
+    filtered = lostproperty.search(ctx, {"query": "black", "category": "clothing"})
+    assert [row["id"] for row in filtered] == [glove["id"]]
+    assert lostproperty.search(ctx, {"query": "zebra"}) == []
+    # A claimed item leaves the stored candidate set entirely.
+    store.transition("lost_items", int(phone["id"]), "claimed")
+    assert [row["id"] for row in lostproperty.search(ctx, {"query": "black"})] == [glove["id"]]
