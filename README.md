@@ -83,7 +83,7 @@ Layout: `src/rinkline/` holds the foundation modules (`errors`,
 `dates`, `db`, `store` with its `store_reads`, `store_writes`,
 `store_aggregates`, and `store_league` companions, `auth`,
 `observability`, `commands`, `cli`) and the registry that wires
-everything together: `slice_registry` and `slice_registry_late`
+everything together: `slice_registry` and `slice_registry_plant_clubs`
 name every domain slice in order, and `cli_registry` loads them,
 refusing a duplicate slice, a table claimed twice, a command
 registered twice, or a permission map that drifts from the
