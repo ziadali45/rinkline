@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from rinkline.errors import ValidationError
+from rinkline.store import Store
 from rinkline.units import notice_refund_cents
 
 
@@ -58,3 +59,16 @@ def test_identifier_regex_one_home() -> None:
     assert db.quote_identifier("group_bookings") == '"group_bookings"'
     with pytest.raises(Exception, match="unsafe SQL identifier"):
         db.quote_identifier("x; DROP TABLE y")
+
+
+def test_csv_and_text_candidate_predicates_refuse_bad_shapes(store: Store) -> None:
+    with pytest.raises(ValidationError, match="cannot match"):
+        store.list_csv_contains("access_credentials", "zones", "rink,side")
+    with pytest.raises(ValidationError, match="cannot match"):
+        store.list_csv_contains("access_credentials", "nope", "rink_side")
+    with pytest.raises(ValidationError, match="cannot text-search"):
+        store.list_text_contains_any("lost_items", ("nope",), ("glove",))
+    with pytest.raises(ValidationError, match="cannot text-search"):
+        store.list_text_contains_any("lost_items", ("description",), ())
+    assert store.list_csv_contains("access_credentials", "zones", "rink_side") == []
+    assert store.list_text_contains_any("lost_items", ("description",), ("glove",)) == []
