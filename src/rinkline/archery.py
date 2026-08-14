@@ -21,31 +21,15 @@ from __future__ import annotations
 
 from rinkline import commands
 from rinkline.archery_services import ARCHERS_PER_LANE as ARCHERS_PER_LANE
-from rinkline.archery_services import BOOKING_SPEC as BOOKING_SPEC
-from rinkline.archery_services import BOOKING_STATUSES as BOOKING_STATUSES
 from rinkline.archery_services import BOW_INSPECTION_DAYS as BOW_INSPECTION_DAYS
 from rinkline.archery_services import BOW_KINDS as BOW_KINDS
-from rinkline.archery_services import BOW_SPEC as BOW_SPEC
-from rinkline.archery_services import BOW_STATUSES as BOW_STATUSES
-from rinkline.archery_services import (
-    DISTANCE_SURCHARGE_CENTS_PER_M as DISTANCE_SURCHARGE_CENTS_PER_M,
-)
-from rinkline.archery_services import END_SPEC as END_SPEC
-from rinkline.archery_services import HANDICAP_BASIS_POINTS as HANDICAP_BASIS_POINTS
-from rinkline.archery_services import INSPECTION_SPEC as INSPECTION_SPEC
-from rinkline.archery_services import MAX_SESSION_MINUTES as MAX_SESSION_MINUTES
-from rinkline.archery_services import RANGE_SPEC as RANGE_SPEC
-from rinkline.archery_services import SESSION_SPEC as SESSION_SPEC
-from rinkline.archery_services import SESSION_STATUSES as SESSION_STATUSES
 from rinkline.archery_services import SPECS as SPECS
 from rinkline.archery_services import (
     STRING_WEAR_LIMIT_BASIS_POINTS as STRING_WEAR_LIMIT_BASIS_POINTS,
 )
 from rinkline.archery_services import archery_refund_cents as archery_refund_cents
 from rinkline.archery_services import archery_summary as archery_summary
-from rinkline.archery_services import basis_points as basis_points
 from rinkline.archery_services import book_archer as book_archer
-from rinkline.archery_services import bow_inspection_due_at as bow_inspection_due_at
 from rinkline.archery_services import bows_due as bows_due
 from rinkline.archery_services import cancel_archery_booking as cancel_archery_booking
 from rinkline.archery_services import check_in_archer as check_in_archer
