@@ -84,7 +84,10 @@ def _system_audit_prune(ctx: Context, args: Args) -> dict[str, Any]:
 
 def _actors_add(ctx: Context, args: Args) -> dict[str, Any]:
     # A chosen token travels only in RINKLINE_NEW_TOKEN, never argv;
-    # without it create_actor mints one and prints it once.
+    # without it create_actor mints one. Either way this output is
+    # the token's single disclosure (see SECURITY.md): only the
+    # scrypt hash is stored, and the token is never audited, logged,
+    # or shown again by actors list / system audit.
     actor, token = create_actor(
         ctx.conn,
         require(args, "name"),
