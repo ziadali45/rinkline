@@ -16,7 +16,15 @@ the flaw, not an exploit recipe.
   `RINKLINE_TOKEN_SECRET`. A token on the command line is refused,
   because argv leaks into process listings and shell history.
   Without the secret (or with a short one) authentication fails
-  closed; there is no fallback hash.
+  closed; there is no fallback hash. Enrolment is the one
+  exception: `actors add` prints the new actor's token in its
+  output exactly once — that output is the single disclosure, so
+  the operator can hand the token to its owner. The token is
+  never written to the audit log, the structured logs, or any
+  later command output (`actors list` and `system audit` carry
+  no token material), and only its hash is stored; treat the
+  enrolment output itself as a secret and do not capture it into
+  shared logs or tickets.
 - **The database file.** One SQLite file, created and re-chmodded
   `0600`. Whoever can read that file can read every register in
   it, including names; file permissions and disk encryption are
