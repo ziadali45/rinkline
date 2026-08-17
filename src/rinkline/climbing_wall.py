@@ -21,36 +21,14 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
-from rinkline.climbing_wall_services import ASCENT_SPEC as ASCENT_SPEC
-from rinkline.climbing_wall_services import BELAY_FRESH_MINUTES as BELAY_FRESH_MINUTES
 from rinkline.climbing_wall_services import BELAY_KNOTS as BELAY_KNOTS
-from rinkline.climbing_wall_services import BELAY_SPEC as BELAY_SPEC
 from rinkline.climbing_wall_services import BLOCK_MINUTES as BLOCK_MINUTES
-from rinkline.climbing_wall_services import BOOKING_SPEC as BOOKING_SPEC
-from rinkline.climbing_wall_services import BOOKING_STATUSES as BOOKING_STATUSES
-from rinkline.climbing_wall_services import FALL_REVIEW_CM as FALL_REVIEW_CM
-from rinkline.climbing_wall_services import FALL_SPEC as FALL_SPEC
-from rinkline.climbing_wall_services import HARNESS_DEPOSIT_CENTS as HARNESS_DEPOSIT_CENTS
-from rinkline.climbing_wall_services import HARNESS_FEE_CENTS as HARNESS_FEE_CENTS
-from rinkline.climbing_wall_services import HARNESS_INSPECTION_DAYS as HARNESS_INSPECTION_DAYS
 from rinkline.climbing_wall_services import HARNESS_SIZES as HARNESS_SIZES
-from rinkline.climbing_wall_services import HARNESS_SPEC as HARNESS_SPEC
-from rinkline.climbing_wall_services import HARNESS_STATUSES as HARNESS_STATUSES
-from rinkline.climbing_wall_services import HIRE_SPEC as HIRE_SPEC
-from rinkline.climbing_wall_services import HIRE_STATUSES as HIRE_STATUSES
-from rinkline.climbing_wall_services import LANE_CAPACITY as LANE_CAPACITY
-from rinkline.climbing_wall_services import MAX_CLIMB_MINUTES as MAX_CLIMB_MINUTES
-from rinkline.climbing_wall_services import PEAK_UPLIFT_BASIS_POINTS as PEAK_UPLIFT_BASIS_POINTS
 from rinkline.climbing_wall_services import ROUTE_GRADES as ROUTE_GRADES
 from rinkline.climbing_wall_services import ROUTE_LIFE_DAYS as ROUTE_LIFE_DAYS
-from rinkline.climbing_wall_services import ROUTE_SPEC as ROUTE_SPEC
-from rinkline.climbing_wall_services import ROUTE_STATUSES as ROUTE_STATUSES
 from rinkline.climbing_wall_services import SPECS as SPECS
 from rinkline.climbing_wall_services import WALL_KINDS as WALL_KINDS
-from rinkline.climbing_wall_services import WALL_SPEC as WALL_SPEC
 from rinkline.climbing_wall_services import ascent_points as ascent_points
-from rinkline.climbing_wall_services import basis_points as basis_points
-from rinkline.climbing_wall_services import belay_check_fresh as belay_check_fresh
 from rinkline.climbing_wall_services import book_climbing as book_climbing
 from rinkline.climbing_wall_services import cancel_climbing_booking as cancel_climbing_booking
 from rinkline.climbing_wall_services import check_in_climber as check_in_climber
@@ -61,7 +39,6 @@ from rinkline.climbing_wall_services import climbing_summary as climbing_summary
 from rinkline.climbing_wall_services import fall_factor_basis_points as fall_factor_basis_points
 from rinkline.climbing_wall_services import grade_rank as grade_rank
 from rinkline.climbing_wall_services import grams_from_kg as grams_from_kg
-from rinkline.climbing_wall_services import harness_due_at as harness_due_at
 from rinkline.climbing_wall_services import hire_harness as hire_harness
 from rinkline.climbing_wall_services import quote_climbing as quote_climbing
 from rinkline.climbing_wall_services import record_ascent as record_ascent
