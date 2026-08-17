@@ -22,30 +22,13 @@ from __future__ import annotations
 
 from rinkline import commands
 from rinkline.hearing_tests_services import APPOINTMENT_KINDS as APPOINTMENT_KINDS
-from rinkline.hearing_tests_services import APPOINTMENT_SPEC as APPOINTMENT_SPEC
-from rinkline.hearing_tests_services import APPOINTMENT_STATUSES as APPOINTMENT_STATUSES
-from rinkline.hearing_tests_services import ASYMMETRY_LIMIT_DB_TENTHS as ASYMMETRY_LIMIT_DB_TENTHS
-from rinkline.hearing_tests_services import AUDIOMETER_SPEC as AUDIOMETER_SPEC
-from rinkline.hearing_tests_services import BOOTH_SPEC as BOOTH_SPEC
-from rinkline.hearing_tests_services import CALIBRATION_SPEC as CALIBRATION_SPEC
 from rinkline.hearing_tests_services import CALIBRATION_VALID_DAYS as CALIBRATION_VALID_DAYS
-from rinkline.hearing_tests_services import DEVIATION_LIMIT_DB_TENTHS as DEVIATION_LIMIT_DB_TENTHS
-from rinkline.hearing_tests_services import EARS as EARS
 from rinkline.hearing_tests_services import FREQUENCIES_HZ as FREQUENCIES_HZ
-from rinkline.hearing_tests_services import KIND_FEE_CENTS as KIND_FEE_CENTS
-from rinkline.hearing_tests_services import KIND_MINUTES as KIND_MINUTES
 from rinkline.hearing_tests_services import PTA_FREQUENCIES_HZ as PTA_FREQUENCIES_HZ
-from rinkline.hearing_tests_services import REFERRAL_REASONS as REFERRAL_REASONS
-from rinkline.hearing_tests_services import REFERRAL_SPEC as REFERRAL_SPEC
-from rinkline.hearing_tests_services import REFERRAL_STATUSES as REFERRAL_STATUSES
-from rinkline.hearing_tests_services import REFERRAL_URGENCIES as REFERRAL_URGENCIES
-from rinkline.hearing_tests_services import SEVERE_PTA_DB_TENTHS as SEVERE_PTA_DB_TENTHS
 from rinkline.hearing_tests_services import SPECS as SPECS
-from rinkline.hearing_tests_services import THRESHOLD_SPEC as THRESHOLD_SPEC
 from rinkline.hearing_tests_services import appointment_minutes as appointment_minutes
 from rinkline.hearing_tests_services import audiometer_position as audiometer_position
 from rinkline.hearing_tests_services import book_hearing as book_hearing
-from rinkline.hearing_tests_services import calibration_due_at as calibration_due_at
 from rinkline.hearing_tests_services import calibrations_due as calibrations_due
 from rinkline.hearing_tests_services import cancel_hearing as cancel_hearing
 from rinkline.hearing_tests_services import check_in_hearing as check_in_hearing
