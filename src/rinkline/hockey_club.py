@@ -60,9 +60,7 @@ from rinkline.hockey_club_domain import suspension_minutes as suspension_minutes
 from rinkline.hockey_club_reports import goals_by_kind as goals_by_kind
 from rinkline.hockey_club_reports import hockey_summary as hockey_summary
 from rinkline.hockey_club_reports import league_table as _league_table
-from rinkline.hockey_club_reports import (
-    league_table as league_table,
-)
+from rinkline.hockey_club_reports import league_table as league_table
 from rinkline.hockey_club_reports import match_position as match_position
 from rinkline.hockey_club_reports import matches_by_surface as matches_by_surface
 from rinkline.hockey_club_reports import player_position as player_position
