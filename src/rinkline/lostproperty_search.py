@@ -123,22 +123,45 @@ def transfer(ctx: commands.Context, args: commands.Args) -> Record:
 
 @commands.options("at")
 def ageing(ctx: commands.Context, args: commands.Args) -> Record:
-    """Stored items bucketed by days to deadline at an explicit date."""
+    """Stored items bucketed by days to deadline at an explicit date.
+
+    The buckets are counted in SQL, never by loading the register:
+    ``ageing_bucket`` floors whole days, so overdue is a deadline
+    before ``at``, due within 7 days runs to ``at`` + 8 days
+    exclusive, due within 30 to ``at`` + 31 exclusive, and later is
+    the remainder. Cumulative deadline counts give each bucket by
+    subtraction, categories group in SQL, and only the oldest row
+    is fetched.
+    """
     at = commands.require(args, "at")
-    parse_ts(at, "at")
-    buckets = {"overdue": 0, "due_within_7_days": 0, "due_within_30_days": 0, "later": 0}
-    by_category: dict[str, int] = {}
-    stored = ctx.store.list("lost_items", where={"status": "stored"}, order="found_at")
-    for item in stored:
-        buckets[ageing_bucket(str(item["claim_deadline"]), at)] += 1
-        category = str(item["category"])
-        by_category[category] = by_category.get(category, 0) + 1
+    moment = parse_ts(at, "at")
+    stored_where = {"status": "stored"}
+
+    def due_before(days: int) -> int:
+        return ctx.store.count_compared(
+            "lost_items",
+            "claim_deadline",
+            "<",
+            format_ts(moment + timedelta(days=days)),
+            where=stored_where,
+        )
+
+    overdue = due_before(0)
+    within_7 = due_before(8)
+    within_30 = due_before(31)
+    stored = ctx.store.count("lost_items", stored_where)
+    oldest = ctx.store.list("lost_items", where=stored_where, order="found_at", limit=1)
     return {
         "at": at,
-        "stored": len(stored),
-        "buckets": buckets,
-        "by_category": by_category,
-        "oldest_found_at": stored[0]["found_at"] if stored else None,
+        "stored": stored,
+        "buckets": {
+            "overdue": overdue,
+            "due_within_7_days": within_7 - overdue,
+            "due_within_30_days": within_30 - within_7,
+            "later": stored - within_30,
+        },
+        "by_category": ctx.store.group_counts("lost_items", "category", stored_where),
+        "oldest_found_at": oldest[0]["found_at"] if oldest else None,
     }
 
 
