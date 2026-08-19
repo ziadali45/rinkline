@@ -19,24 +19,10 @@ Rules unique to this slice:
 from __future__ import annotations
 
 from rinkline import commands
-from rinkline.repair_cafe_services import CARBON_SAVED_BASIS_POINTS as CARBON_SAVED_BASIS_POINTS
-from rinkline.repair_cafe_services import ITEM_SPEC as ITEM_SPEC
-from rinkline.repair_cafe_services import ITEM_STATUSES as ITEM_STATUSES
 from rinkline.repair_cafe_services import JOB_OUTCOMES as JOB_OUTCOMES
-from rinkline.repair_cafe_services import JOB_SPEC as JOB_SPEC
-from rinkline.repair_cafe_services import JOB_STATUSES as JOB_STATUSES
-from rinkline.repair_cafe_services import MAX_SESSION_MINUTES as MAX_SESSION_MINUTES
-from rinkline.repair_cafe_services import PART_SPEC as PART_SPEC
-from rinkline.repair_cafe_services import PART_STATUSES as PART_STATUSES
-from rinkline.repair_cafe_services import PART_USE_SPEC as PART_USE_SPEC
-from rinkline.repair_cafe_services import REPAIRER_SPEC as REPAIRER_SPEC
-from rinkline.repair_cafe_services import REPAIRER_STATUSES as REPAIRER_STATUSES
-from rinkline.repair_cafe_services import SESSION_SPEC as SESSION_SPEC
-from rinkline.repair_cafe_services import SESSION_STATUSES as SESSION_STATUSES
 from rinkline.repair_cafe_services import SKILLS as SKILLS
 from rinkline.repair_cafe_services import SLOT_MINUTES as SLOT_MINUTES
 from rinkline.repair_cafe_services import SPECS as SPECS
-from rinkline.repair_cafe_services import basis_points as basis_points
 from rinkline.repair_cafe_services import carbon_saved_grams as carbon_saved_grams
 from rinkline.repair_cafe_services import finish_job as finish_job
 from rinkline.repair_cafe_services import grams_from_kg as grams_from_kg
