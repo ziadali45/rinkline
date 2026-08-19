@@ -1,6 +1,6 @@
-"""Venue depth final migrations (243-244), append-only.
+"""Climbing wall and sauna migrations (243-244), append-only.
 
-Climbing wall, sauna, archery, and tool library. Each entry is checksum-pinned
+Climbing wall and sauna rows. Each entry is checksum-pinned
 when applied; never edit a shipped entry, add the next version.
 Column order matches each slice's spec order exactly.
 """
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-VENUE_FINAL_ROWS: tuple[tuple[int, str, str], ...] = (
+CLIMBING_SAUNA_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         243,
         "climbing_wall",

@@ -1,14 +1,13 @@
-"""Rink depth migrations, final part (148-150), append-only.
+"""Archives, mailing, and rigging migrations (148-150), append-only.
 
-Archives, mailing lists, event rigging, floor conversion, boot
-drying, para sleds, and costumes. Each entry is checksum-pinned
+Archives, mailing lists, and event rigging rows. Each entry is checksum-pinned
 when applied; never edit a shipped entry, add the next version.
 Column order matches each slice's spec order.
 """
 
 from __future__ import annotations
 
-RINK_DEPTH_FINAL_ROWS: tuple[tuple[int, str, str], ...] = (
+ARCHIVES_MAILING_RIGGING_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         148,
         "archives_memorabilia",

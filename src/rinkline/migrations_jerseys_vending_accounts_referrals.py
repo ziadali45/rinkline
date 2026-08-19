@@ -1,14 +1,14 @@
-"""Season Late Rows migrations (79-83), append-only.
+"""Jersey, vending, account, and referral migrations (79-83), append-only.
 
-Split from ``migrations_season`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Jerseys, vending, dehumidification, corporate accounts, and
+referrals; the SQL text is byte-for-byte the shipped entries,
+so checksum-pinned entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
 from __future__ import annotations
 
-SEASON_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+JERSEYS_VENDING_ACCOUNTS_REFERRALS_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         79,
         "jerseys",

@@ -1,13 +1,14 @@
-"""Foundation migrations 9-15 (lockers through party bookings).
+"""Locker, concession, and gift card migrations (9-15).
 
-Split from ``migrations_foundation`` by version range so each file
-stays reviewable; SQL text is byte-identical to the shipped entries
+Lockers, concessions, gift cards, maintenance, energy,
+lost items, and party bookings; SQL text is byte-identical
+to the shipped entries
 and remains checksum-pinned. Append-only: never edit an entry.
 """
 
 from __future__ import annotations
 
-LATE_FOUNDATION_ROWS: tuple[tuple[int, str, str], ...] = (
+LOCKERS_CONCESSIONS_GIFT_CARDS_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         9,
         "lockers",

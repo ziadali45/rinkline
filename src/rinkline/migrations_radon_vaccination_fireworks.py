@@ -1,10 +1,7 @@
-"""Venue depth late migrations (240-242), append-only.
+"""Radon, vaccination, and fireworks migrations (240-242), append-only.
 
-Apiary, radon, and vaccination clinic rows split from
-``migrations_venue_next``, plus hearing tests, farmers market,
-and repair cafe rows split from ``migrations_venue_final``, so
-each file stays reviewable. Each
-entry is checksum-pinned when applied; never edit a shipped
+Radon, vaccination clinic, and fireworks rows. Each entry
+is checksum-pinned when applied; never edit a shipped
 entry, add the next version. Column order matches each slice's
 spec order exactly.
 """
@@ -13,7 +10,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-VENUE_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+RADON_VACCINATION_FIREWORKS_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         240,
         "radon",

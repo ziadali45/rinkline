@@ -1,7 +1,6 @@
-"""Workshop depth late migrations (272-273), append-only.
+"""Orchard and sailing club migrations (272-273), append-only.
 
-Orchard club and sailing club rows, split from
-``migrations_workshop`` so each file stays reviewable. Each
+Orchard club and sailing club rows. Each
 entry is checksum-pinned when applied; never edit a shipped
 entry, add the next version.
 """
@@ -10,7 +9,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-WORKSHOP_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+ORCHARD_SAILING_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         272,
         "orchard_club",

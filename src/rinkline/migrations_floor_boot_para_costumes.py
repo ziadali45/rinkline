@@ -1,14 +1,14 @@
-"""Rink Depth Final Late Rows migrations (151-154), append-only.
+"""Floor, boot, para sled, and costume migrations (151-154), append-only.
 
-Split from ``migrations_rink_depth_final`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Floor conversion, boot drying, para sleds, and costumes;
+the SQL text is byte-for-byte the shipped entries, so
+checksum-pinned entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
 from __future__ import annotations
 
-RINK_DEPTH_FINAL_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+FLOOR_BOOT_PARA_COSTUMES_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         151,
         "floor_conversion",

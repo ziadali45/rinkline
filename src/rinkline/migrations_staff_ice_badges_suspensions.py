@@ -1,4 +1,4 @@
-"""Core-slice depth migrations, second half (124-133), append-only.
+"""Staff, ice, badge, and suspension migrations (124-133), append-only.
 
 Staff appraisals and warnings, ice hardness and temperature points,
 badge awards and skill assessments, player suspensions and league
@@ -12,7 +12,7 @@ next version. Column order matches each slice's spec order.
 
 from __future__ import annotations
 
-CORE_DEPTH_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+STAFF_ICE_BADGES_SUSPENSIONS_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         124,
         "staff_appraisals_warnings",

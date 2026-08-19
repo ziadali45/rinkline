@@ -1,8 +1,8 @@
-"""Venue Final Late Rows migrations (245-246), append-only.
+"""Archery and tool library migrations (245-246), append-only.
 
-Split from ``migrations_venue_final`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Archery range and tool library rows; the SQL text is
+byte-for-byte the shipped entries, so checksum-pinned
+entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-VENUE_FINAL_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+ARCHERY_TOOL_LIBRARY_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         245,
         "archery",

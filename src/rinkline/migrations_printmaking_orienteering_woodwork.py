@@ -1,8 +1,7 @@
-"""Community depth final late migrations (266-268), append-only.
+"""Printmaking, orienteering, and woodwork migrations (266-268), append-only.
 
-Printmaking studio, orienteering club, and woodwork shop rows,
-split from ``migrations_community_final`` so each file stays
-reviewable. Each entry is checksum-pinned when applied; never
+Printmaking studio, orienteering club, and woodwork shop
+rows. Each entry is checksum-pinned when applied; never
 edit a shipped entry, add the next version.
 """
 
@@ -10,7 +9,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-COMMUNITY_FINAL_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+PRINTMAKING_ORIENTEERING_WOODWORK_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         266,
         "printmaking_studio",

@@ -1,4 +1,4 @@
-"""Community depth final migrations (263-265), append-only.
+"""Darts, bridge, and angling migrations (263-265), append-only.
 
 Darts league, bridge club, and angling club rows. Each entry is
 checksum-pinned when applied; never edit a shipped entry, add
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-COMMUNITY_FINAL_ROWS: tuple[tuple[int, str, str], ...] = (
+DARTS_BRIDGE_ANGLING_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         263,
         "darts_league",

@@ -8,11 +8,11 @@ arrive as new versions at the end; old entries are history.
 
 from __future__ import annotations
 
-from rinkline.migrations_foundation_late import LATE_FOUNDATION_ROWS
+from rinkline.migrations_lockers_concessions_gift_cards import LOCKERS_CONCESSIONS_GIFT_CARDS_ROWS
 
 # Append only: never edit or reorder an entry once it has shipped.
 # Rows are (version, name, sql); the SQL text itself is checksum-pinned.
-EARLY_FOUNDATION_ROWS: tuple[tuple[int, str, str], ...] = (
+FOUNDATION_CORE_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         1,
         "actors_and_audit",
@@ -216,4 +216,4 @@ EARLY_FOUNDATION_ROWS: tuple[tuple[int, str, str], ...] = (
     ),
 )
 
-FOUNDATION_ROWS = EARLY_FOUNDATION_ROWS + LATE_FOUNDATION_ROWS
+FOUNDATION_ROWS = FOUNDATION_CORE_ROWS + LOCKERS_CONCESSIONS_GIFT_CARDS_ROWS

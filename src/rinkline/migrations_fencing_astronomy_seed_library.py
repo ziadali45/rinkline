@@ -1,7 +1,6 @@
-"""Community depth late migrations (254-256), append-only.
+"""Fencing, astronomy, and seed library migrations (254-256), append-only.
 
-Fencing club, astronomy club, and seed library rows split
-from ``migrations_community`` so each file stays reviewable.
+Fencing club, astronomy club, and seed library rows.
 Each entry is checksum-pinned when applied; never edit a
 shipped entry, add the next version.
 """
@@ -10,7 +9,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-COMMUNITY_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+FENCING_ASTRONOMY_SEED_LIBRARY_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         254,
         "fencing_club",

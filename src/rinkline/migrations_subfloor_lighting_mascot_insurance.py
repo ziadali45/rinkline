@@ -1,4 +1,4 @@
-"""Ice depth migrations, second part (159-162), append-only.
+"""Subfloor, lighting, mascot, and insurance migrations (159-162), append-only.
 
 Subfloor heating loops, rink lighting, mascot appearances, and
 insurance claims. Each entry is checksum-pinned when applied;
@@ -8,7 +8,7 @@ matches each slice's spec order exactly.
 
 from __future__ import annotations
 
-ICE_DEPTH_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+SUBFLOOR_LIGHTING_MASCOT_INSURANCE_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         159,
         "subfloor_heating",

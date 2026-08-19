@@ -1,4 +1,4 @@
-"""Rink depth migrations, second part (141-147), append-only.
+"""School, complaint, uniform, and blade migrations (141-147), append-only.
 
 School visits, complaints, staff uniforms, resurfacer blades,
 the snow pit, spectator netting, and trophies. Each entry is
@@ -8,7 +8,7 @@ the next version. Column order matches each slice's spec order.
 
 from __future__ import annotations
 
-RINK_DEPTH_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+SCHOOL_COMPLAINTS_UNIFORMS_BLADES_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         141,
         "school_visits",

@@ -1,4 +1,4 @@
-"""Matchday migrations, second part (168-172), append-only.
+"""Ringette, skate, synchro, and video migrations (168-172), append-only.
 
 Ringette, skate aids, the skate exchange, synchronised skating,
 and video review. Each entry is checksum-pinned when applied;
@@ -11,7 +11,7 @@ challenges by game).
 
 from __future__ import annotations
 
-MATCHDAY_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+RINGETTE_SKATE_SYNCHRO_VIDEO_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         168,
         "ringette",

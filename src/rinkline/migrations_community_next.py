@@ -1,7 +1,7 @@
 """Community depth next migrations (257-259), append-only.
 
 Model railway, photography club, and book club rows split from
-``migrations_community_late`` so each file stays reviewable.
+``migrations_fencing_astronomy_seed_library`` so each file stays reviewable.
 Each entry is checksum-pinned when applied; never edit a
 shipped entry, add the next version.
 """

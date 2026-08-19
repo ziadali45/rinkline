@@ -1,14 +1,14 @@
-"""Site Late Rows migrations (97-101), append-only.
+"""Gritting, signage, weather, and turnstile migrations (97-101), append-only.
 
-Split from ``migrations_site`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Gritting, signage, weather, turnstiles, and music licensing;
+the SQL text is byte-for-byte the shipped entries, so
+checksum-pinned entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
 from __future__ import annotations
 
-SITE_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+GRITTING_SIGNAGE_WEATHER_TURNSTILES_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         97,
         "gritting",

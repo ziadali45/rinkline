@@ -1,8 +1,8 @@
-"""Expansion Late Rows migrations (219-221), append-only.
+"""Resale, snow clearance, and seeding migrations (219-221), append-only.
 
-Split from ``migrations_expansion`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Ticket resale, snow clearance, and tournament seeding; the
+SQL text is byte-for-byte the shipped entries, so
+checksum-pinned entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-EXPANSION_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+RESALE_SNOW_SEEDING_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         219,
         "ticket_resale",

@@ -1,8 +1,8 @@
-"""Growth Late Rows migrations (212-215), append-only.
+"""Rainwater, photo, asset, and lease migrations (212-215), append-only.
 
-Split from ``migrations_growth`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Rainwater, team photos, the asset register, and equipment
+leases; the SQL text is byte-for-byte the shipped entries,
+so checksum-pinned entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-GROWTH_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+RAINWATER_PHOTOS_ASSETS_LEASES_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         212,
         "rainwater",

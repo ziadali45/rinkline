@@ -1,8 +1,8 @@
-"""Horizon Late Rows migrations (225-228), append-only.
+"""PA, tour, sponsor, and coach migrations (225-228), append-only.
 
-Split from ``migrations_horizon`` so each file stays reviewable; the
-SQL text moved byte-for-byte, so checksum-pinned entries
-are untouched. Never edit a shipped entry, add the next
+Public address, rink tours, sponsor activation, and coach
+contracts; the SQL text is byte-for-byte the shipped
+entries, so checksum-pinned entries are untouched. Never edit a shipped entry, add the next
 version.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-HORIZON_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+PA_TOURS_SPONSORS_COACHES_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         225,
         "public_address",

@@ -1,6 +1,8 @@
-"""Depth slice migrations 66-73: lighting through broadcast.
+"""Lighting, boards, seating, and display migrations (66-73).
 
-Append-only and checksum-pinned like the earlier history. Column
+Light fittings, board panels, seat sections, displays,
+vehicles, AED units, roof zones, and broadcast rights.
+Append-only and checksum-pinned. Column
 order matches each slice's ``Spec`` field order exactly; money is
 integer cents, measurements carry their unit in the column name,
 and operator-facing dates are explicit UTC timestamps.
@@ -8,7 +10,7 @@ and operator-facing dates are explicit UTC timestamps.
 
 from __future__ import annotations
 
-DEPTH_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+LIGHTING_BOARDS_SEATING_DISPLAYS_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         66,
         "light_fittings_and_tests",

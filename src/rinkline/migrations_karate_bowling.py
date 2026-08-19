@@ -1,15 +1,15 @@
-"""Later rows split from ``migrations_hall_ring_track``, append-only.
+"""Karate and bowling club migrations (301-302), append-only.
 
-The entries moved here keep their SQL byte for byte, so
-checksums pinned in ``schema_migrations`` still match;
-``migrations`` concatenates both halves in version order.
+Karate club and bowling club rows keep their SQL byte for
+byte, so checksums pinned in ``schema_migrations`` still
+match; ``migrations`` orders every part by version.
 """
 
 from __future__ import annotations
 
 from rinkline.migrations_sql import migration, table
 
-HALL_RING_TRACK_LATE_ROWS: tuple[tuple[int, str, str], ...] = (
+KARATE_BOWLING_ROWS: tuple[tuple[int, str, str], ...] = (
     (
         301,
         "karate_club",

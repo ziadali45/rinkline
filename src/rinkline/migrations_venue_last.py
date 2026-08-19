@@ -1,7 +1,7 @@
 """Venue depth last migrations (247-249), append-only.
 
 Hearing tests, farmers market, and repair cafe rows split
-from ``migrations_venue_late`` so each file stays reviewable;
+from ``migrations_radon_vaccination_fireworks`` so each file stays reviewable;
 the SQL text moved byte-for-byte, so checksum-pinned entries
 are untouched.
 """
