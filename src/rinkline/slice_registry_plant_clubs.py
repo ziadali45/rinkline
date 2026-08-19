@@ -1,14 +1,14 @@
-"""The slice catalogue, second half: later slices in order.
+"""The slice catalogue: plant, venue, and club slices in order.
 
-Split from ``slice_registry`` so each file stays reviewable;
-``slice_registry`` concatenates both halves into the one
-ordered catalogue the registry loads.
+Guards and plant depth through the ball clubs;
+``slice_registry`` concatenates the core and plant/club
+parts into the one ordered catalogue the registry loads.
 """
 
 from __future__ import annotations
 
-SLICE_NAMES_LATE = (
-    # Depth: guards, tower, oil, travel, and blended water.
+SLICE_NAMES_PLANT_CLUBS = (
+    # Plant depth: guards, tower, oil, travel, and blended water.
     "mouthguards",
     "cooling_tower",
     "compressor_oil",
@@ -52,7 +52,7 @@ SLICE_NAMES_LATE = (
     "rink_tours",
     "sponsor_activation",
     "coach_contracts",
-    # Venue depth: creche, blood drives, sensory room, esports,
+    # Venue rooms: creche, blood drives, sensory room, esports,
     # kit repairs, cryotherapy, and laser shows.
     "creche",
     "blood_donation",
@@ -61,7 +61,7 @@ SLICE_NAMES_LATE = (
     "kit_repairs",
     "cryotherapy",
     "laser_show",
-    # Venue depth next: broomball, jumbotron, cloakroom, apiary,
+    # Venue grounds: broomball, jumbotron, cloakroom, apiary,
     # radon, vaccination clinic, and fireworks.
     "broomball",
     "jumbotron",
@@ -70,7 +70,7 @@ SLICE_NAMES_LATE = (
     "radon",
     "vaccination",
     "fireworks",
-    # Venue depth final: climbing wall and the slices after it.
+    # Climbing, sauna, archery, and the tool library.
     "climbing_wall",
     "sauna",
     "archery",
@@ -78,7 +78,7 @@ SLICE_NAMES_LATE = (
     "hearing_tests",
     "farmers_market",
     "repair_cafe",
-    # Community depth: chess, pottery, allotments, choir, fencing,
+    # Community clubs: chess, pottery, allotments, choir, fencing,
     # astronomy, and the seed library.
     "chess_club",
     "pottery_studio",
@@ -87,7 +87,7 @@ SLICE_NAMES_LATE = (
     "fencing_club",
     "astronomy_club",
     "seed_library",
-    # Community depth next: model railway, photography, book club,
+    # Community studios: model railway, photography, book club,
     # coding club, textile studio, and indoor bowls.
     "model_railway",
     "photography_club",
@@ -95,7 +95,7 @@ SLICE_NAMES_LATE = (
     "coding_club",
     "textile_studio",
     "indoor_bowls",
-    # Community depth final: darts, bridge, angling, printmaking,
+    # Community leagues: darts, bridge, angling, printmaking,
     # orienteering, and the woodwork shop.
     "darts_league",
     "bridge_club",
@@ -103,17 +103,17 @@ SLICE_NAMES_LATE = (
     "printmaking_studio",
     "orienteering_club",
     "woodwork_shop",
-    # Workshop depth: glass, forge, leather, orchard, sailing.
+    # Workshops: glass, forge, leather, orchard, sailing.
     "glassblowing_studio",
     "blacksmith_forge",
     "leathercraft_workshop",
     "orchard_club",
     "sailing_club",
-    # Gallery depth: ice sculpture, canoes, and minerals.
+    # Gallery: ice sculpture, canoes, and minerals.
     "ice_sculpture",
     "canoe_club",
     "mineral_club",
-    # Studio and field depth: calligraphy and metal detecting.
+    # Studio and field: calligraphy and metal detecting.
     "calligraphy_studio",
     "metal_detecting",
     # Field clubs: falconry and mycology.

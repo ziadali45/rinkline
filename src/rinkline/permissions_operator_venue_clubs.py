@@ -1,14 +1,14 @@
-"""Operator commands, second half: the desk surface continued.
+"""Operator commands for venue and club slices: the desk surface.
 
-Split from ``permissions_operator`` so each file stays
-reviewable; ``permissions`` merges both halves into the one
-operator map pinned against the registry. Every verb is
+Laundry through handball groups; ``permissions`` merges
+every part into the one operator map pinned against the
+registry. Every verb is
 named explicitly, no wildcards.
 """
 
 from __future__ import annotations
 
-OPERATOR_GROUPS_LATE: dict[str, str] = {
+OPERATOR_VENUE_CLUB_GROUPS: dict[str, str] = {
     "kitlaundry": "collect cycle load-dry load-ready load-receive",
     "grants": "spend",
     "greasetraps": "reading",

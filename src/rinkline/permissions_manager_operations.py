@@ -1,14 +1,14 @@
-"""Manager commands, second half: the sensitive surface.
+"""Manager commands for operations and venue slices.
 
-Split from ``permissions_manager`` so each file stays
-reviewable; ``permissions_restricted`` merges both halves
-into the one manager map pinned against the registry. Every
+Equipment, plant, venue, and community groups;
+``permissions_restricted`` merges every part into the one
+manager map pinned against the registry. Every
 verb is named explicitly, no wildcards.
 """
 
 from __future__ import annotations
 
-MANAGER_GROUPS_LATE: dict[str, str] = {
+MANAGER_OPERATION_GROUPS: dict[str, str] = {
     "pucks": "buy summary",
     "goalframes": "frame-add frame-retire net-replace nets-due summary",
     # Sample codes and chain of custody: manager-only past the

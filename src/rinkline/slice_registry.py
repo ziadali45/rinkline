@@ -9,7 +9,7 @@ commands to the permission groups.
 
 from __future__ import annotations
 
-from rinkline.slice_registry_late import SLICE_NAMES_LATE
+from rinkline.slice_registry_plant_clubs import SLICE_NAMES_PLANT_CLUBS
 
 # One module per domain slice; each declares SPECS and COMMANDS.
 # Adding a slice means adding its name here and its commands to the
@@ -17,7 +17,7 @@ from rinkline.slice_registry_late import SLICE_NAMES_LATE
 # if either is missed, and _load_slices refuses a module that does
 # not declare both halves of the contract. Names are grouped by
 # area so the registry reads as a map of the rink, not a flat dump.
-_SLICE_NAMES_EARLY = (
+_SLICE_NAMES_CORE = (
     # Ice, plant, and building safety.
     "sheets",
     "sessions",
@@ -187,4 +187,4 @@ _SLICE_NAMES_EARLY = (
     "appeals",
 )
 
-SLICE_NAMES = _SLICE_NAMES_EARLY + SLICE_NAMES_LATE
+SLICE_NAMES = _SLICE_NAMES_CORE + SLICE_NAMES_PLANT_CLUBS

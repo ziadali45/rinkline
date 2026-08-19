@@ -1,14 +1,14 @@
-"""Manager commands, final part: the sensitive surface continued.
+"""Manager commands for the club slices: the sensitive surface.
 
-Split from ``permissions_manager_late`` so each file stays
-reviewable; ``permissions_restricted`` merges every part into
-the one manager map pinned against the registry. Every verb
+Fencing through handball club groups; ``permissions_restricted``
+merges every part into the one manager map pinned against
+the registry. Every verb
 is named explicitly, no wildcards.
 """
 
 from __future__ import annotations
 
-MANAGER_GROUPS_FINAL: dict[str, str] = {
+MANAGER_CLUB_GROUPS: dict[str, str] = {
     "fencing": (
         "bouts competition-add competitions entries enter fencer-add fencers "
         "licences-due piste-add pistes position standings summary"
