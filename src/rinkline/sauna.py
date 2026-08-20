@@ -21,23 +21,10 @@ from __future__ import annotations
 
 from rinkline import commands
 from rinkline.sauna_services import BLOCK_MINUTES as BLOCK_MINUTES
-from rinkline.sauna_services import BOOKING_SPEC as BOOKING_SPEC
-from rinkline.sauna_services import BOOKING_STATUSES as BOOKING_STATUSES
 from rinkline.sauna_services import CABIN_KINDS as CABIN_KINDS
-from rinkline.sauna_services import CABIN_SPEC as CABIN_SPEC
-from rinkline.sauna_services import CLEANING_FRESH_MINUTES as CLEANING_FRESH_MINUTES
-from rinkline.sauna_services import CLEANING_SPEC as CLEANING_SPEC
 from rinkline.sauna_services import FAULT_KINDS as FAULT_KINDS
-from rinkline.sauna_services import FAULT_SIDELINE_SEVERITY as FAULT_SIDELINE_SEVERITY
-from rinkline.sauna_services import FAULT_SPEC as FAULT_SPEC
-from rinkline.sauna_services import FAULT_STATUSES as FAULT_STATUSES
-from rinkline.sauna_services import HEAT_BANDS as HEAT_BANDS
 from rinkline.sauna_services import INCIDENT_KINDS as INCIDENT_KINDS
-from rinkline.sauna_services import INCIDENT_SPEC as INCIDENT_SPEC
 from rinkline.sauna_services import MAX_SESSION_MINUTES as MAX_SESSION_MINUTES
-from rinkline.sauna_services import PRIVATE_UPLIFT_BASIS_POINTS as PRIVATE_UPLIFT_BASIS_POINTS
-from rinkline.sauna_services import READING_FRESH_MINUTES as READING_FRESH_MINUTES
-from rinkline.sauna_services import READING_SPEC as READING_SPEC
 from rinkline.sauna_services import SPECS as SPECS
 from rinkline.sauna_services import book_sauna as book_sauna
 from rinkline.sauna_services import cabin_position as cabin_position
@@ -46,7 +33,6 @@ from rinkline.sauna_services import check_in_sauna as check_in_sauna
 from rinkline.sauna_services import cleaning_ml as cleaning_ml
 from rinkline.sauna_services import cooldown_until as cooldown_until
 from rinkline.sauna_services import faults_overdue as faults_overdue
-from rinkline.sauna_services import heat_band as heat_band
 from rinkline.sauna_services import max_exposure_minutes as max_exposure_minutes
 from rinkline.sauna_services import quote_sauna as quote_sauna
 from rinkline.sauna_services import reading_passes as reading_passes
