@@ -1,7 +1,6 @@
-"""Late read half: latest-per-group, counts, sums, clash scan.
+"""Grouped reads: latest-per-group, counts, sums, clash scan.
 
-Split from ``store_reads`` so each read file stays reviewable:
-the window-function latest pick, the status-guarded fetch, the
+The window-function latest pick, the status-guarded fetch, the
 SQL count and sum, and the in-hand clash scan live here as a
 mixin the main read class inherits. Identifiers are whitelisted
 against the declared spec and double-quoted; values are always
@@ -22,7 +21,7 @@ from rinkline.errors import ConflictError, ValidationError
 from rinkline.store_spec import Record, Spec
 
 
-class LateReadQueries:
+class GroupedReadQueries:
     """Latest/count/sum SELECTs mixed into the record store."""
 
     conn: sqlite3.Connection
