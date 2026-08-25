@@ -20,13 +20,13 @@ from typing import Any
 from rinkline.dates import format_ts, parse_ts
 from rinkline.db import quote_identifier as _q
 from rinkline.errors import NotFoundError, ValidationError
-from rinkline.store_reads_late import LateReadQueries, clash_in
+from rinkline.store_grouped_reads import GroupedReadQueries, clash_in
 from rinkline.store_spec import Record, Spec
 
-__all__ = ["LateReadQueries", "ReadQueries", "clash_in"]
+__all__ = ["GroupedReadQueries", "ReadQueries", "clash_in"]
 
 
-class ReadQueries(LateReadQueries):
+class ReadQueries(GroupedReadQueries):
     """Spec-checked SELECTs mixed into :class:`rinkline.store.Store`."""
 
     conn: sqlite3.Connection
