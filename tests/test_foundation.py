@@ -326,3 +326,36 @@ def test_bootstrap_refuses_without_secret_or_chosen_token(
     monkeypatch.delenv("RINKLINE_TOKEN")
     with pytest.raises(AuthError):
         run(["actors", "add", "--name", "eve", "--role", "admin"])
+
+
+def test_actors_add_token_is_the_single_disclosure(
+    db_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RINKLINE_DB", str(db_path))
+    monkeypatch.setenv("RINKLINE_ALLOW_BOOTSTRAP", "1")
+    monkeypatch.setenv("RINKLINE_NEW_TOKEN", "ada-token-123456")
+    run(["actors", "add", "--name", "ada", "--role", "admin"])
+    monkeypatch.delenv("RINKLINE_NEW_TOKEN")
+    monkeypatch.setenv("RINKLINE_TOKEN", "ada-token-123456")
+    # No chosen token: one is minted and the command output is its
+    # single disclosure, so the operator can hand it over once.
+    created = run(["actors", "add", "--name", "vic", "--role", "viewer", "--actor", "ada"])
+    token = created["token"]
+    assert isinstance(token, str) and len(token) >= 12
+    conn = connect(db_path)
+    try:
+        assert authenticate(conn, "vic", token).role == "viewer"
+        stored = conn.execute("SELECT token_hash FROM actors WHERE name = 'vic'").fetchone()[0]
+        assert stored != token and token not in stored
+        audit_text = " ".join(
+            str(value) for row in conn.execute("SELECT * FROM audit_log") for value in tuple(row)
+        )
+        assert token not in audit_text
+    finally:
+        conn.close()
+    # Nothing later re-discloses it: listing and audit stay clean.
+    listed = run(["actors", "list", "--actor", "ada"])
+    assert token not in str(listed)
+    assert all("token" not in row for row in listed)
+    audited = run(["system", "audit", "--actor", "ada"])
+    assert token not in str(audited)
