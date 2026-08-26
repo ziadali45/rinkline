@@ -216,3 +216,35 @@ def test_search_scores_only_sql_candidates_identically(ctx_factory: Ctx, store: 
     # A claimed item leaves the stored candidate set entirely.
     store.transition("lost_items", int(phone["id"]), "claimed")
     assert [row["id"] for row in lostproperty.search(ctx, {"query": "black"})] == [glove["id"]]
+
+
+def test_ageing_buckets_counted_in_sql_at_boundaries(ctx_factory: Ctx, store: Store) -> None:
+    manager = ctx_factory("manager")
+    assert lostproperty.ageing(manager, {"at": "2027-03-01T09:00:00Z"}) == {
+        "at": "2027-03-01T09:00:00Z",
+        "stored": 0,
+        "buckets": {"overdue": 0, "due_within_7_days": 0, "due_within_30_days": 0, "later": 0},
+        "by_category": {},
+        "oldest_found_at": None,
+    }
+    # Documents keep 30 days, so found dates place deadlines exactly
+    # on each bucket edge relative to 2027-03-01T09:00:00Z.
+    for found_at in (
+        "2027-01-29T09:00:00Z",  # deadline 2027-02-28: overdue
+        "2027-01-30T08:59:59Z",  # deadline one second before: overdue
+        "2027-01-30T09:00:00Z",  # deadline at the moment: due within 7
+        "2027-02-06T09:00:00Z",  # deadline +7 days: due within 7
+        "2027-02-07T09:00:00Z",  # deadline +8 days: due within 30
+        "2027-03-01T09:00:00Z",  # deadline +30 days: due within 30
+        "2027-03-02T09:00:00Z",  # deadline +31 days: later
+    ):
+        _lost_item(store, "passport booklet", "documents", found_at)
+    claimed = _lost_item(store, "wool scarf", "clothing", "2027-01-01T09:00:00Z")
+    store.transition("lost_items", int(claimed["id"]), "claimed")
+    assert lostproperty.ageing(manager, {"at": "2027-03-01T09:00:00Z"}) == {
+        "at": "2027-03-01T09:00:00Z",
+        "stored": 7,
+        "buckets": {"overdue": 2, "due_within_7_days": 2, "due_within_30_days": 2, "later": 1},
+        "by_category": {"documents": 7},
+        "oldest_found_at": "2027-01-29T09:00:00Z",
+    }
