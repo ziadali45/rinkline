@@ -25,7 +25,19 @@ from __future__ import annotations
 from rinkline import commands
 from rinkline.dates import parse_ts, require_order
 from rinkline.errors import ConflictError, ValidationError
-from rinkline.store import Record, Spec, Store, count, money, ref, specs_of, stamp, status, text
+from rinkline.store import (
+    Record,
+    Spec,
+    Store,
+    count,
+    flag,
+    money,
+    ref,
+    specs_of,
+    stamp,
+    status,
+    text,
+)
 
 COMPETITIONS = ("league", "cup", "playoffs", "youth", "friendly")
 TERRITORIES = ("domestic", "europe", "worldwide")
@@ -97,8 +109,8 @@ POSITION_SPEC = Spec(
     fields=(
         text("code", max_length=24),
         text("mount", choices=MOUNTS),
-        count("wireless", maximum=1, default=0),
-        count("sees_penalty_boxes", maximum=1, default=0),
+        flag("wireless"),
+        flag("sees_penalty_boxes"),
         status("available", ("available", "faulty", "retired")),
     ),
     unique=("code",),
