@@ -62,6 +62,19 @@ def enter_derby(store: Store, derby_id: int, angler_name: str, category: str) ->
             "ice_fishing_entries",
             {"derby_id": derby_id, "status": ("entered", "checked_in")},
         )
+        # A duplicate entry consumes no new hole, so it is refused
+        # as a duplicate even when the field is already full; the
+        # spec hook repeats this for direct writes.
+        same = store.count(
+            "ice_fishing_entries",
+            {
+                "derby_id": derby_id,
+                "angler_name": angler_name,
+                "status": ("entered", "checked_in"),
+            },
+        )
+        if same:
+            raise ConflictError(f"{angler_name} already entered {derby['code']}")
         if entered >= holes:
             raise ConflictError(f"derby {derby['code']} has {holes} holes and {entered} anglers")
         verdict = ice_verdict(int(derby["ice_thickness_mm"]), entered + 1)
