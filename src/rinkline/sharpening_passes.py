@@ -102,7 +102,7 @@ REDEMPTION_SPEC = Spec(
     fields=(
         ref("pass_id"),
         stamp("redeemed_at"),
-        count("uses_left_after", maximum=20),
+        count("uses_left_after", maximum=20, default=0),
         status("recorded", ("recorded",)),
     ),
     before_create=_validate_redemption,
