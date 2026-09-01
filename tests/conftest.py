@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -25,9 +26,25 @@ def token_secret(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SENTRY_DSN", raising=False)
 
 
+@pytest.fixture(scope="session")
+def template_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """One fully migrated database, copied per test.
+
+    Applying 314 migrations per test dominated suite time; the
+    copy is a real on-disk database with the identical schema,
+    and ``connect`` still verifies every checksum on open.
+    """
+    path = tmp_path_factory.mktemp("template") / "rinkline.db"
+    connect(path).close()
+    return path
+
+
 @pytest.fixture()
-def db_path(tmp_path: Path) -> Path:
-    return tmp_path / "rinkline.db"
+def db_path(tmp_path: Path, template_db: Path) -> Path:
+    path = tmp_path / "rinkline.db"
+    shutil.copyfile(template_db, path)
+    path.chmod(0o600)
+    return path
 
 
 @pytest.fixture()
