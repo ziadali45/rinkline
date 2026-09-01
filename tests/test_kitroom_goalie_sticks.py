@@ -112,7 +112,8 @@ def test_flex_arithmetic_and_cut_stiffening() -> None:
     assert stick_room.effective_flex(75, 50) == 81
     assert stick_room.effective_flex(75, 24) == 75
     assert stick_room.flex_verdict(150_000, 75, 0) == "matched"
-    assert stick_room.flex_verdict(150_000, 75, 100) == "matched"
+    # Cut 100 mm: effective 75 + 4*3 = 87 vs ideal 75, gap 12 > 10.
+    assert stick_room.flex_verdict(150_000, 75, 100) == "too_stiff"
     assert stick_room.flex_verdict(150_000, 95, 0) == "too_stiff"
     assert stick_room.flex_verdict(150_000, 55, 0) == "too_whippy"
     with pytest.raises(ValidationError, match="weight_grams"):

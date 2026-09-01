@@ -57,6 +57,7 @@ def test_shave_limit_is_three_mm(ctx_factory: Callable[[str], Context], sheet: R
                 "thickness_before_mm": "40",
                 "thickness_after_mm": "36.5",
                 "water_litres": "500",
+                "at": "2027-01-02T06:00:00Z",
             },
         )
 
@@ -99,6 +100,7 @@ def test_closed_sheet_cannot_be_resurfaced(
                 "thickness_before_mm": "35",
                 "thickness_after_mm": "35",
                 "water_litres": "500",
+                "at": "2027-01-02T06:00:00Z",
             },
         )
     reopened = sheets.reopen_sheet(ctx_factory("manager"), {"id": str(sheet["id"])})

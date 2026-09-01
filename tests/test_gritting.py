@@ -67,7 +67,7 @@ def test_run_trigger_and_residual_rate(ctx_factory: Ctx) -> None:
     justified = run(
         ctx_factory,
         int(row["id"]),
-        ran_at="2027-01-09T05:00:00Z",
+        ran_at="2027-01-09T17:00:00Z",  # exactly 12h before the next run: residual window
         forecast_surface_tenths_c="30",
         reason="shaded entrance still frozen",
     )
