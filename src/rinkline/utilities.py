@@ -52,7 +52,10 @@ def _previous_reading(store: Store, meter_id: int, exclude_id: object = None) ->
     """The meter's last reading by explicit read date, fetched in SQL."""
     exclude = {"id": exclude_id} if exclude_id is not None else None
     return store.latest(
-        "meter_readings", where={"meter_id": meter_id}, order="read_at", exclude=exclude
+        "meter_readings",
+        where={"meter_id": meter_id, "status": "recorded"},
+        order="read_at",
+        exclude=exclude,
     )
 
 
@@ -92,7 +95,7 @@ def _is_anomaly(store: Store, meter: Record, values: Record, consumed: int) -> b
         return False
     latest_actual = store.latest(
         "meter_readings",
-        where={"meter_id": meter["id"], "estimated": 0},
+        where={"meter_id": meter["id"], "estimated": 0, "status": "recorded"},
         order="read_at",
     )
     if latest_actual is None:
@@ -232,7 +235,9 @@ def latest(ctx: commands.Context, args: commands.Args) -> list[Record]:
     # The kind filter and the latest-per-meter pick both run in
     # SQL; no meter history is folded down in Python.
     meters = ctx.store.list("utility_meters", where={"kind": kind} if kind else None, order="code")
-    latest_by_meter = ctx.store.latest_by("meter_readings", "meter_id", "read_at")
+    latest_by_meter = ctx.store.latest_by(
+        "meter_readings", "meter_id", "read_at", where={"status": "recorded"}
+    )
     for meter in meters:
         reading = latest_by_meter.get(int(meter["id"]))
         rows.append(
