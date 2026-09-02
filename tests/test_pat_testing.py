@@ -33,7 +33,7 @@ def appliance(ctx: Ctx, cls: str = "class_i", band: str = "high") -> Record:
     )
 
 
-def test_appliance(ctx: Ctx, row: Record, **over: str) -> Record:
+def run_appliance_test(ctx: Ctx, row: Record, **over: str) -> Record:
     values = {
         "appliance_id": str(row["id"]),
         "tested_at": "2027-02-01T10:00:00Z",
@@ -64,12 +64,12 @@ def test_verdict_limits_exact_at_boundaries() -> None:
 
 def test_failure_quarantines_and_pass_releases(ctx_factory: Ctx, store: Store) -> None:
     row = appliance(ctx_factory)
-    failed = test_appliance(ctx_factory, row, earth_milliohms="400")
+    failed = run_appliance_test(ctx_factory, row, earth_milliohms="400")
     assert failed["verdict"] == "fail"
     assert failed["failure_reasons"] == ["earth_continuity"]
     assert failed["earth_limit_milliohms"] == 110
     assert store.get("pat_appliances", int(row["id"]))["status"] == "quarantined"
-    passed = test_appliance(ctx_factory, row, tested_at="2027-02-03T10:00:00Z")
+    passed = run_appliance_test(ctx_factory, row, tested_at="2027-02-03T10:00:00Z")
     assert passed["verdict"] == "pass"
     current = store.get("pat_appliances", int(row["id"]))
     assert current["status"] == "in_service"
@@ -87,7 +87,7 @@ def test_repair_alone_never_releases_quarantine(ctx_factory: Ctx, store: Store) 
                 "fault": "frayed lead",
             },
         )
-    test_appliance(ctx_factory, row, earth_milliohms="400")
+    run_appliance_test(ctx_factory, row, earth_milliohms="400")
     repair = pat.add_repair(
         ctx_factory("manager"),
         {
@@ -103,7 +103,7 @@ def test_repair_alone_never_releases_quarantine(ctx_factory: Ctx, store: Store) 
     assert done["status"] == "done"
     assert done["release_needs_retest"] is True
     assert store.get("pat_appliances", int(row["id"]))["status"] == "quarantined"
-    test_appliance(ctx_factory, row, tested_at="2027-02-03T10:00:00Z")
+    run_appliance_test(ctx_factory, row, tested_at="2027-02-03T10:00:00Z")
     assert store.get("pat_appliances", int(row["id"]))["status"] == "in_service"
 
 
@@ -126,7 +126,7 @@ def test_forged_verdict_is_refused(store: Store, ctx_factory: Ctx) -> None:
 
 def test_overdue_and_summary(ctx_factory: Ctx, store: Store) -> None:
     row = appliance(ctx_factory)
-    test_appliance(ctx_factory, row, tested_at="2027-01-01T10:00:00Z", earth_milliohms="50")
+    run_appliance_test(ctx_factory, row, tested_at="2027-01-01T10:00:00Z", earth_milliohms="50")
     overdue = pat.overdue_appliances(store, datetime(2027, 8, 1, tzinfo=UTC))
     assert [item["asset_tag"] for item in overdue] == ["PAT-001"]
     assert overdue[0]["days_overdue"] == 31
