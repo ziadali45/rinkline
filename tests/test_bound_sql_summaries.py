@@ -309,9 +309,9 @@ def test_utilities_summary_void_readings_stay_out(ctx_factory: Ctx) -> None:
     assert summary["readings"] == 1
     assert summary["by_kind"]["electricity"]["consumed_units"] == 1_000
     rows = utilities.latest(ctx_factory("viewer"), {"kind": "electricity"})
-    # The voided reading is still the latest row on the meter;
-    # latest-by-date does not filter status, as before.
-    assert rows[0]["last_reading"] == 1150
+    # A voided reading stays out of the latest row too: it is
+    # neither the baseline nor the displayed last reading.
+    assert rows[0]["last_reading"] == 1100
 
 
 def test_volunteers_hours_minimal_duty_still_listed(ctx_factory: Ctx) -> None:
