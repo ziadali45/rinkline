@@ -10,7 +10,7 @@ from rinkline import aed
 from rinkline.auth import require_permission
 from rinkline.commands import Context
 from rinkline.errors import ConflictError, PermissionDeniedError, ValidationError
-from rinkline.store import Record
+from rinkline.store import Record, Store
 
 Ctx = Callable[[str], Context]
 
@@ -50,6 +50,47 @@ def test_readiness_needs_all_three_clocks(ctx_factory: Ctx) -> None:
     assert rows[0]["ready"] is True
     rows = aed.readiness(ctx_factory("viewer"), {"at": "2027-03-20T09:00:00Z"})
     assert rows[0]["reasons"] == ["check_overdue"]
+
+
+def test_readiness_latest_non_void_check_per_unit(ctx_factory: Ctx, store: Store) -> None:
+    # Created out of code order; a voided newest check must not
+    # shadow the earlier pass, a failed newest check reports both
+    # reasons, and the retired unit stays out of the report.
+    never = unit(ctx_factory, "AED3")
+    assert never["code"] == "AED3"
+    failed = unit(ctx_factory, "AED2")
+    ready = unit(ctx_factory, "AED1")
+    retired = unit(ctx_factory, "AED4")
+    check(ctx_factory, ready, "2027-01-20T08:00:00Z")
+    voided = check(ctx_factory, ready, "2027-02-01T08:00:00Z")
+    store.transition("aed_checks", int(voided["id"]), "void")
+    check(ctx_factory, failed, "2027-01-20T08:00:00Z")
+    check(ctx_factory, failed, "2027-02-01T08:00:00Z", detail="battery_low")
+    store.transition("aed_units", int(retired["id"]), "retired")
+    rows = aed.readiness(ctx_factory("viewer"), {"at": "2027-02-05T09:00:00Z"})
+    assert rows == [
+        {
+            "code": "AED1",
+            "location": "concourse",
+            "ready": True,
+            "reasons": [],
+            "last_checked_at": "2027-01-20T08:00:00Z",
+        },
+        {
+            "code": "AED2",
+            "location": "concourse",
+            "ready": False,
+            "reasons": ["unit_out_of_service", "last_check_failed"],
+            "last_checked_at": "2027-02-01T08:00:00Z",
+        },
+        {
+            "code": "AED3",
+            "location": "concourse",
+            "ready": False,
+            "reasons": ["never_checked"],
+            "last_checked_at": None,
+        },
+    ]
 
 
 def test_failed_check_takes_unit_out(ctx_factory: Ctx) -> None:

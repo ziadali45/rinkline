@@ -42,6 +42,7 @@ class GroupedReadQueries:
         order_field: str,
         *,
         where: Mapping[str, Any] | None = None,
+        exclude: Mapping[str, Any] | None = None,
     ) -> dict[Any, Record]:
         """Latest row per ``group_field`` value, picked in SQL.
 
@@ -55,7 +56,7 @@ class GroupedReadQueries:
         for field in (group_field, order_field):
             if field not in spec.columns:
                 raise ValidationError(f"cannot rank {table} by {field!r}")
-        clauses, params = self._where(table, where)
+        clauses, params = self._where(table, where, exclude)
         inner = f"SELECT *, ROW_NUMBER() OVER (PARTITION BY {_q(group_field)}"
         inner += f" ORDER BY {_q(order_field)} DESC, {_q('id')} DESC) AS _rank"
         inner += f" FROM {_q(table)}"
@@ -122,6 +123,29 @@ class GroupedReadQueries:
             raise ValidationError(f"cannot sum {table} by {field!r}")
         clauses, params = self._where(table, where, exclude)
         sql = f"SELECT COALESCE(SUM({_q(field)}), 0) FROM {_q(table)}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        return int(self.conn.execute(sql, params).fetchone()[0])
+
+    def max_field(
+        self,
+        table: str,
+        field: str,
+        where: Mapping[str, Any] | None = None,
+        *,
+        exclude: Mapping[str, Any] | None = None,
+    ) -> int:
+        """Largest integer value of one column, aggregated in SQL.
+
+        The ``max`` twin of :meth:`sum_field`: a position that only
+        needs the best score never loads every row to fold it down
+        in Python. No matching row reads as ``0``, like the sum.
+        """
+        spec = self.spec(table)
+        if field not in spec.columns:
+            raise ValidationError(f"cannot max {table} by {field!r}")
+        clauses, params = self._where(table, where, exclude)
+        sql = f"SELECT COALESCE(MAX({_q(field)}), 0) FROM {_q(table)}"
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         return int(self.conn.execute(sql, params).fetchone()[0])

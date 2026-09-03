@@ -7,7 +7,7 @@ names for existing callers.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from rinkline import commands
 from rinkline.aed_domain import CHECK_INTERVAL_DAYS as CHECK_INTERVAL_DAYS
@@ -54,12 +54,7 @@ def _checks(store: Store, unit_id: int) -> list[Record]:
     ]
 
 
-def _readiness(store: Store, unit: Record, at: object) -> Record:
-    from datetime import datetime
-
-    assert isinstance(at, datetime)
-    checks = _checks(store, int(unit["id"]))
-    last = checks[-1] if checks else None
+def _readiness(unit: Record, at: datetime, last: Record | None) -> Record:
     reasons: list[str] = []
     if unit["status"] != "ready":
         reasons.append(f"unit_{unit['status']}")
@@ -86,8 +81,12 @@ def _readiness(store: Store, unit: Record, at: object) -> Record:
 def readiness(ctx: commands.Context, args: commands.Args) -> list[Record]:
     """Which AEDs are actually ready, and why not (viewer)."""
     at = commands.require_date(args, "at")
+    # One grouped query picks the latest non-void check per unit
+    # (id breaks a same-stamp tie); readiness used to run a checks
+    # query per unit.
+    latest = ctx.store.latest_by("aed_checks", "unit_id", "checked_at", exclude={"status": "void"})
     return [
-        _readiness(ctx.store, unit, at)
+        _readiness(unit, at, latest.get(int(unit["id"])))
         for unit in ctx.store.list("aed_units", order="code")
         if unit["status"] != "retired"
     ]
