@@ -156,16 +156,21 @@ def learner_position(store: Store, learner_id: int) -> Record:
     approved_xp = store.sum_field(
         "code_submissions", "xp", {"learner_id": learner_id, "status": "approved"}
     )
-    submissions = store.list("code_submissions", where={"learner_id": learner_id})
-    best = max((int(row["score_bp"]) for row in submissions), default=0)
+    # Counts and the best score are bound SQL aggregates; loading
+    # every submission for the learner just to fold them in Python
+    # grew with the learner's whole history.
+    submissions = store.count("code_submissions", {"learner_id": learner_id})
+    best = store.max_field("code_submissions", "score_bp", {"learner_id": learner_id})
     return {
         "learner_id": learner_id,
         "name": learner["name"],
         "level_declared": learner["level"],
         "status": learner["status"],
         "cohort_code": store.get("code_cohorts", int(learner["cohort_id"]))["code"],
-        "submissions": len(submissions),
-        "approved": sum(1 for row in submissions if row["status"] == "approved"),
+        "submissions": submissions,
+        "approved": store.count(
+            "code_submissions", {"learner_id": learner_id, "status": "approved"}
+        ),
         "xp_approved": approved_xp,
         "level_earned": level_for_xp(approved_xp),
         "best_score_bp": best,

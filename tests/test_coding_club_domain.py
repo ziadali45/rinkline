@@ -131,6 +131,11 @@ def test_submission_review_and_learner_position(store: Store) -> None:
     cohort = _cohort(store, capacity=10)
     mentor = _mentor(store)
     learner = _enrol_lou(store, int(cohort["id"]))
+    empty = code.learner_position(store, int(learner["id"]))
+    assert empty["submissions"] == 0
+    assert empty["approved"] == 0
+    assert empty["best_score_bp"] == 0
+    assert empty["best_band"] == "retry"
     project = _project(store, int(cohort["id"]))
     submission = code.submit_project(
         store, int(project["id"]), int(learner["id"]), "2027-02-03T09:00:00Z", 17, 20
