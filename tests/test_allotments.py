@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import allotments as allot
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -150,101 +151,128 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    plot = allot.allotment_plot_add(
-        manager,
-        {
-            "code": "PLOT-2",
-            "area_m2": "250",
-            "soil": "loam",
-            "water_connected": "true",
-            "shed": "true",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "allotments",
+        [
+            manager(
+                allot.allotment_plot_add,
+                {
+                    "code": "PLOT-2",
+                    "area_m2": "250",
+                    "soil": "loam",
+                    "water_connected": "true",
+                    "shed": "true",
+                },
+                save="plot",
+            ),
+            manager(
+                allot.allotment_tenant_add,
+                {
+                    "name": "Tenant Tess",
+                    "email": "tess@example.org",
+                    "household_size": "4",
+                    "distance_m": "1200",
+                    "joined_at": "2026-01-01T09:00:00Z",
+                },
+                save="tenant",
+            ),
+            manager(
+                allot.allotment_let,
+                {
+                    "plot_id": ref("plot"),
+                    "tenant_id": ref("tenant"),
+                    "starts_at": "2027-01-01T09:00:00Z",
+                    "ends_at": "2028-01-01T09:00:00Z",
+                },
+                save="tenancy",
+                checks=(("rent_cents_year", 13050),),
+            ),
+            operator(
+                allot.allotment_sow,
+                {
+                    "tenancy_id": ref("tenancy"),
+                    "crop": "potatoes",
+                    "area_m2": "10",
+                    "sown_at": "2027-03-15T09:00:00Z",
+                },
+                save="planting",
+            ),
+            operator(
+                allot.allotment_harvest,
+                {
+                    "planting_id": ref("planting"),
+                    "harvested_at": "2027-08-01T09:00:00Z",
+                    "harvested_grams": "24000",
+                },
+                save="harvested",
+                checks=(("yield_basis_points", 8000),),
+            ),
+            operator(
+                allot.allotment_inspect,
+                {
+                    "tenancy_id": ref("tenancy"),
+                    "inspected_at": "2027-06-01T09:00:00Z",
+                    "inspector_name": "inspector-one",
+                    "cultivated_bp": "6500",
+                    "weeds_bp": "1500",
+                },
+                save="inspection",
+                checks=(("result", "pass"),),
+            ),
+            operator(
+                allot.allotment_water_read,
+                {
+                    "plot_id": ref("plot"),
+                    "read_at": "2027-06-01T10:00:00Z",
+                    "opening_litres": "10000",
+                    "closing_litres": "12500",
+                },
+                save="reading",
+                checks=(("used_litres", 2500),),
+            ),
+            manager(allot.allotment_plots, {"soil": "loam"}, checks=(("len", 1),)),
+            manager(allot.allotment_tenants, {}, checks=(("len", 1),)),
+            manager(allot.allotment_tenancies, {"plot_id": ref("plot")}, checks=(("len", 1),)),
+            manager(allot.allotment_plantings, {"crop": "potatoes"}, checks=(("len", 1),)),
+            manager(allot.allotment_inspections, {"result": "pass"}, checks=(("len", 1),)),
+            manager(
+                allot.allotment_position,
+                {"plot_id": ref("plot")},
+                save="position",
+                checks=(("harvested_grams", 24000),),
+            ),
+            manager(
+                allot.allotment_tenancies_due,
+                {"at": "2027-12-01T00:00:00Z", "within_days": "60"},
+                save="due",
+                checks=(("len", 1),),
+            ),
+            manager(
+                allot.allotment_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2028-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("harvested_grams", 24000),),
+            ),
+            manager(
+                allot.allotment_tenancy_end,
+                {"tenancy_id": ref("tenancy"), "ended_at": "2027-12-01T09:00:00Z"},
+                save="ended",
+                checks=(("status", "ended"),),
+            ),
+            viewer(
+                allot.allotment_quote,
+                {
+                    "area_m2": "250",
+                    "water_connected": "true",
+                    "crop": "potatoes",
+                    "bed_length_cm": "600",
+                },
+                save="quote",
+                checks=(("annual_rent_cents", 13050),),
+            ),
+        ],
     )
-    tenant = allot.allotment_tenant_add(
-        manager,
-        {
-            "name": "Tenant Tess",
-            "email": "tess@example.org",
-            "household_size": "4",
-            "distance_m": "1200",
-            "joined_at": "2026-01-01T09:00:00Z",
-        },
-    )
-    tenancy = allot.allotment_let(
-        manager,
-        {
-            "plot_id": str(plot["id"]),
-            "tenant_id": str(tenant["id"]),
-            "starts_at": "2027-01-01T09:00:00Z",
-            "ends_at": "2028-01-01T09:00:00Z",
-        },
-    )
-    assert tenancy["rent_cents_year"] == 13_050
-    planting = allot.allotment_sow(
-        operator,
-        {
-            "tenancy_id": str(tenancy["id"]),
-            "crop": "potatoes",
-            "area_m2": "10",
-            "sown_at": "2027-03-15T09:00:00Z",
-        },
-    )
-    harvested = allot.allotment_harvest(
-        operator,
-        {
-            "planting_id": str(planting["id"]),
-            "harvested_at": "2027-08-01T09:00:00Z",
-            "harvested_grams": "24000",
-        },
-    )
-    assert harvested["yield_basis_points"] == 8_000
-    inspection = allot.allotment_inspect(
-        operator,
-        {
-            "tenancy_id": str(tenancy["id"]),
-            "inspected_at": "2027-06-01T09:00:00Z",
-            "inspector_name": "inspector-one",
-            "cultivated_bp": "6500",
-            "weeds_bp": "1500",
-        },
-    )
-    assert inspection["result"] == "pass"
-    reading = allot.allotment_water_read(
-        operator,
-        {
-            "plot_id": str(plot["id"]),
-            "read_at": "2027-06-01T10:00:00Z",
-            "opening_litres": "10000",
-            "closing_litres": "12500",
-        },
-    )
-    assert reading["used_litres"] == 2_500
-    assert len(allot.allotment_plots(manager, {"soil": "loam"})) == 1
-    assert len(allot.allotment_tenants(manager, {})) == 1
-    assert len(allot.allotment_tenancies(manager, {"plot_id": str(plot["id"])})) == 1
-    assert len(allot.allotment_plantings(manager, {"crop": "potatoes"})) == 1
-    assert len(allot.allotment_inspections(manager, {"result": "pass"})) == 1
-    position = allot.allotment_position(manager, {"plot_id": str(plot["id"])})
-    assert position["harvested_grams"] == 24_000
-    due = allot.allotment_tenancies_due(
-        manager, {"at": "2027-12-01T00:00:00Z", "within_days": "60"}
-    )
-    assert len(due) == 1
-    summary = allot.allotment_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2028-02-01T00:00:00Z"}
-    )
-    assert summary["harvested_grams"] == 24_000
-    ended = allot.allotment_tenancy_end(
-        manager, {"tenancy_id": str(tenancy["id"]), "ended_at": "2027-12-01T09:00:00Z"}
-    )
-    assert ended["status"] == "ended"
-    quote = allot.allotment_quote(
-        ctx_factory("viewer"),
-        {"area_m2": "250", "water_connected": "true", "crop": "potatoes", "bed_length_cm": "600"},
-    )
-    assert quote["annual_rent_cents"] == 13_050
 
 
 def test_rent_and_crop_edges(store: Store) -> None:
