@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import astronomy_club as astro
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -176,89 +177,121 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    telescope = astro.astro_telescope_add(
-        manager,
-        {
-            "code": "SCOPE-2",
-            "kind": "dobsonian",
-            "aperture_mm": "200",
-            "focal_mm": "1200",
-            "serviced_at": "2026-02-01T09:00:00Z",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "astronomy club",
+        [
+            manager(
+                astro.astro_telescope_add,
+                {
+                    "code": "SCOPE-2",
+                    "kind": "dobsonian",
+                    "aperture_mm": "200",
+                    "focal_mm": "1200",
+                    "serviced_at": "2026-02-01T09:00:00Z",
+                },
+                save="telescope",
+            ),
+            manager(
+                astro.astro_eyepiece_add,
+                {"code": "EP-10", "focal_mm": "10", "field_degrees": "68"},
+                save="eyepiece",
+            ),
+            manager(
+                astro.astro_observer_add,
+                {
+                    "name": "Observer Ola",
+                    "email": "ola@example.org",
+                    "joined_at": "2026-01-01T19:00:00Z",
+                },
+                save="observer",
+            ),
+            manager(
+                astro.astro_night_add,
+                {
+                    "title": "Dark sky night",
+                    "site_label": "Hilltop",
+                    "starts_at": "2027-01-15T20:00:00Z",
+                    "ends_at": "2027-01-16T02:00:00Z",
+                    "bortle": "5",
+                    "cloud_bp": "2000",
+                    "moon_bp": "3000",
+                    "wind_kmh": "15",
+                },
+                save="night",
+                checks=(("go", 1),),
+            ),
+            operator(
+                astro.astro_night_held,
+                {"id": ref("night")},
+                save="held",
+                checks=(("status", "held"),),
+            ),
+            operator(
+                astro.astro_observation_record,
+                {
+                    "night_id": ref("night"),
+                    "telescope_id": ref("telescope"),
+                    "eyepiece_id": ref("eyepiece"),
+                    "observer_id": ref("observer"),
+                    "object_name": "M42 Orion Nebula",
+                    "object_kind": "nebula",
+                    "magnitude_tenths": "40",
+                    "seeing_tenths": "20",
+                    "observed_at": "2027-01-15T22:00:00Z",
+                },
+                save="observation",
+                checks=(("magnification", 120),),
+            ),
+            manager(
+                astro.astro_loan,
+                {
+                    "telescope_id": ref("telescope"),
+                    "observer_id": ref("observer"),
+                    "starts_at": "2027-01-20T19:00:00Z",
+                    "due_at": "2027-01-23T19:00:00Z",
+                },
+                save="loan",
+                checks=(("fee_cents", 2700),),
+            ),
+            operator(
+                astro.astro_loan_return,
+                {"loan_id": ref("loan"), "returned_at": "2027-01-23T19:00:00Z"},
+                save="returned",
+                checks=(("days_late", 0),),
+            ),
+            manager(astro.astro_telescopes, {"kind": "dobsonian"}, checks=(("len", 1),)),
+            manager(astro.astro_eyepieces, {}, checks=(("len", 1),)),
+            manager(astro.astro_observers, {}, checks=(("len", 1),)),
+            manager(astro.astro_nights, {"status": "held"}, checks=(("len", 1),)),
+            manager(astro.astro_observations, {"object_kind": "nebula"}, checks=(("len", 1),)),
+            manager(astro.astro_loans, {"status": "returned"}, checks=(("len", 1),)),
+            manager(
+                astro.astro_telescopes_due,
+                {"at": "2027-01-15T00:00:00Z", "within_days": "30"},
+                save="due",
+                checks=(("len", 1),),
+            ),
+            manager(
+                astro.astro_position,
+                {"night_id": ref("night")},
+                save="position",
+                checks=(("observations", 1),),
+            ),
+            manager(
+                astro.astro_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("observations", 1),),
+            ),
+            viewer(
+                astro.astro_quote,
+                {"aperture_mm": "200", "focal_mm": "1200", "eyepiece_mm": "10", "bortle": "5"},
+                save="quote",
+                checks=(("magnification", 120),),
+            ),
+        ],
     )
-    eyepiece = astro.astro_eyepiece_add(
-        manager, {"code": "EP-10", "focal_mm": "10", "field_degrees": "68"}
-    )
-    observer = astro.astro_observer_add(
-        manager,
-        {"name": "Observer Ola", "email": "ola@example.org", "joined_at": "2026-01-01T19:00:00Z"},
-    )
-    night = astro.astro_night_add(
-        manager,
-        {
-            "title": "Dark sky night",
-            "site_label": "Hilltop",
-            "starts_at": "2027-01-15T20:00:00Z",
-            "ends_at": "2027-01-16T02:00:00Z",
-            "bortle": "5",
-            "cloud_bp": "2000",
-            "moon_bp": "3000",
-            "wind_kmh": "15",
-        },
-    )
-    assert night["go"] == 1
-    held = astro.astro_night_held(operator, {"id": str(night["id"])})
-    assert held["status"] == "held"
-    observation = astro.astro_observation_record(
-        operator,
-        {
-            "night_id": str(night["id"]),
-            "telescope_id": str(telescope["id"]),
-            "eyepiece_id": str(eyepiece["id"]),
-            "observer_id": str(observer["id"]),
-            "object_name": "M42 Orion Nebula",
-            "object_kind": "nebula",
-            "magnitude_tenths": "40",
-            "seeing_tenths": "20",
-            "observed_at": "2027-01-15T22:00:00Z",
-        },
-    )
-    assert observation["magnification"] == 120
-    loan = astro.astro_loan(
-        manager,
-        {
-            "telescope_id": str(telescope["id"]),
-            "observer_id": str(observer["id"]),
-            "starts_at": "2027-01-20T19:00:00Z",
-            "due_at": "2027-01-23T19:00:00Z",
-        },
-    )
-    assert loan["fee_cents"] == 2_700
-    returned = astro.astro_loan_return(
-        operator, {"loan_id": str(loan["id"]), "returned_at": "2027-01-23T19:00:00Z"}
-    )
-    assert returned["days_late"] == 0
-    assert len(astro.astro_telescopes(manager, {"kind": "dobsonian"})) == 1
-    assert len(astro.astro_eyepieces(manager, {})) == 1
-    assert len(astro.astro_observers(manager, {})) == 1
-    assert len(astro.astro_nights(manager, {"status": "held"})) == 1
-    assert len(astro.astro_observations(manager, {"object_kind": "nebula"})) == 1
-    assert len(astro.astro_loans(manager, {"status": "returned"})) == 1
-    due = astro.astro_telescopes_due(manager, {"at": "2027-01-15T00:00:00Z", "within_days": "30"})
-    assert len(due) == 1
-    position = astro.astro_position(manager, {"night_id": str(night["id"])})
-    assert position["observations"] == 1
-    summary = astro.astro_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["observations"] == 1
-    quote = astro.astro_quote(
-        ctx_factory("viewer"),
-        {"aperture_mm": "200", "focal_mm": "1200", "eyepiece_mm": "10", "bortle": "5"},
-    )
-    assert quote["magnification"] == 120
 
 
 def test_optics_and_weather_edges(store: Store) -> None:
