@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface
 from rinkline import badminton_club as badminton
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -140,41 +141,62 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    court = badminton.court_add(
-        manager,
-        {"code": "CRT-C", "name": "Cli Court", "surface": "mat", "net_height_mm": "1550"},
+    run_cli_surface(
+        ctx_factory,
+        "badminton club",
+        [
+            manager(
+                badminton.court_add,
+                {"code": "CRT-C", "name": "Cli Court", "surface": "mat", "net_height_mm": "1550"},
+                save="court",
+            ),
+            operator(
+                badminton.book,
+                {"court_id": ref("court"), "booked_by": "Sam", "starts_at": START, "ends_at": END},
+                save="booking",
+            ),
+            operator(badminton.checkin, {"id": ref("booking")}, checks=(("status", "checked_in"),)),
+            operator(
+                badminton.match_start,
+                {
+                    "booking_id": ref("booking"),
+                    "match_format": "singles",
+                    "home_name": "Sam",
+                    "away_name": "Jo",
+                },
+                save="match",
+            ),
+            operator(
+                badminton.game,
+                {
+                    "match_id": ref("match"),
+                    "game_number": "1",
+                    "home_points": "21",
+                    "away_points": "15",
+                },
+                save="game",
+                checks=(("winner", "home"),),
+            ),
+            manager(
+                badminton.quote,
+                {"starts_at": START, "minutes": "60", "temp_tenths_c": "200"},
+                save="quote",
+                checks=(("fee_cents", 1800),),
+            ),
+            manager(
+                badminton.list_courts,
+                {"surface": "mat"},
+                save="courts",
+                checks=(("list:code", ["CRT-C"]),),
+            ),
+            manager(
+                badminton.summary,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("bookings", 1),),
+            ),
+        ],
     )
-    court_id = str(court["id"])
-    booking = badminton.book(
-        operator,
-        {"court_id": court_id, "booked_by": "Sam", "starts_at": START, "ends_at": END},
-    )
-    assert badminton.checkin(operator, {"id": str(booking["id"])})["status"] == "checked_in"
-    match = badminton.match_start(
-        operator,
-        {
-            "booking_id": str(booking["id"]),
-            "match_format": "singles",
-            "home_name": "Sam",
-            "away_name": "Jo",
-        },
-    )
-    match_id = str(match["id"])
-    game = badminton.game(
-        operator,
-        {"match_id": match_id, "game_number": "1", "home_points": "21", "away_points": "15"},
-    )
-    assert game["winner"] == "home"
-    quote = badminton.quote(manager, {"starts_at": START, "minutes": "60", "temp_tenths_c": "200"})
-    assert quote["fee_cents"] == 1_800
-    courts = badminton.list_courts(manager, {"surface": "mat"})
-    assert [row["code"] for row in courts] == ["CRT-C"]
-    summary = badminton.summary(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["bookings"] == 1
 
 
 def test_player_matches_either_side(store: Store) -> None:
