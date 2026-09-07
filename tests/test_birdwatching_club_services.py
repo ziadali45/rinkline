@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface
 from rinkline import birdwatching_club as birding
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -166,65 +167,84 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    site = birding.site_add(
-        manager,
-        {
-            "code": "BIRD-C",
-            "name": "Cli Marsh",
-            "habitat": "wetland",
-            "hide_capacity": "12",
-            "grid_ref": "TQ1234",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "birdwatching club",
+        [
+            manager(
+                birding.site_add,
+                {
+                    "code": "BIRD-C",
+                    "name": "Cli Marsh",
+                    "habitat": "wetland",
+                    "hide_capacity": "12",
+                    "grid_ref": "TQ1234",
+                },
+                save="site",
+            ),
+            operator(
+                birding.walk_plan,
+                {
+                    "site_id": ref("site"),
+                    "leader_name": "Rue",
+                    "walk_kind": "dawn",
+                    "starts_at": START,
+                    "ends_at": END,
+                    "sunrise_at": SUNRISE,
+                    "places": "6",
+                    "leaders": "1",
+                },
+                save="walk",
+            ),
+            operator(
+                birding.book,
+                {
+                    "walk_id": ref("walk"),
+                    "member_name": "Sam",
+                    "member_kind": "member",
+                    "booked_at": "2027-05-01T09:00:00Z",
+                },
+                save="booking",
+            ),
+            operator(birding.checkin, {"id": ref("booking")}, checks=(("status", "checked_in"),)),
+            operator(
+                birding.sighting,
+                {
+                    "walk_id": ref("walk"),
+                    "observer_name": "Sam",
+                    "species": "bittern",
+                    "rarity": "scarce",
+                    "birds_count": "1",
+                    "seen_at": "2027-05-10T06:00:00Z",
+                },
+                save="sighting",
+            ),
+            operator(birding.verify, {"id": ref("sighting")}, checks=(("status", "verified"),)),
+            manager(
+                birding.quote,
+                {
+                    "walk_kind": "dawn",
+                    "member_kind": "member",
+                    "magnification": "8",
+                    "objective_mm": "42",
+                },
+                save="quote",
+                checks=(("fee_cents", 1200),),
+            ),
+            manager(
+                birding.list_sites,
+                {"habitat": "wetland"},
+                save="sites",
+                checks=(("list:code", ["BIRD-C"]),),
+            ),
+            manager(
+                birding.summary,
+                {"from": "2027-05-01T00:00:00Z", "to": "2027-06-01T00:00:00Z"},
+                save="summary",
+                checks=(("walks", 1),),
+            ),
+        ],
     )
-    walk = birding.walk_plan(
-        operator,
-        {
-            "site_id": str(site["id"]),
-            "leader_name": "Rue",
-            "walk_kind": "dawn",
-            "starts_at": START,
-            "ends_at": END,
-            "sunrise_at": SUNRISE,
-            "places": "6",
-            "leaders": "1",
-        },
-    )
-    walk_id = str(walk["id"])
-    booking = birding.book(
-        operator,
-        {
-            "walk_id": walk_id,
-            "member_name": "Sam",
-            "member_kind": "member",
-            "booked_at": "2027-05-01T09:00:00Z",
-        },
-    )
-    assert birding.checkin(operator, {"id": str(booking["id"])})["status"] == "checked_in"
-    sighting = birding.sighting(
-        operator,
-        {
-            "walk_id": walk_id,
-            "observer_name": "Sam",
-            "species": "bittern",
-            "rarity": "scarce",
-            "birds_count": "1",
-            "seen_at": "2027-05-10T06:00:00Z",
-        },
-    )
-    assert birding.verify(operator, {"id": str(sighting["id"])})["status"] == "verified"
-    quote = birding.quote(
-        manager,
-        {"walk_kind": "dawn", "member_kind": "member", "magnification": "8", "objective_mm": "42"},
-    )
-    assert quote["fee_cents"] == 1_200
-    sites = birding.list_sites(manager, {"habitat": "wetland"})
-    assert [row["code"] for row in sites] == ["BIRD-C"]
-    summary = birding.summary(
-        manager, {"from": "2027-05-01T00:00:00Z", "to": "2027-06-01T00:00:00Z"}
-    )
-    assert summary["walks"] == 1
 
 
 def test_species_sightings_verified_totals(store: Store) -> None:
