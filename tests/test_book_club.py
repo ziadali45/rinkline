@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import book_club as book
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -202,120 +203,164 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    catalogue = book.book_catalogue(ctx_factory("viewer"), {})
-    assert "fiction" in catalogue["genres"]
-    title = book.book_title_add(
-        manager,
-        {
-            "code": "BK-9",
-            "title": "The Left Hand of Darkness",
-            "author": "Ursula Le Guin",
-            "genre": "science_fiction",
-            "pages": "320",
-            "published_year": "1969",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "book club",
+        [
+            viewer(
+                book.book_catalogue, {}, save="catalogue", checks=(("contains:genres", "fiction"),)
+            ),
+            manager(
+                book.book_title_add,
+                {
+                    "code": "BK-9",
+                    "title": "The Left Hand of Darkness",
+                    "author": "Ursula Le Guin",
+                    "genre": "science_fiction",
+                    "pages": "320",
+                    "published_year": "1969",
+                },
+                save="title",
+            ),
+            manager(
+                book.book_copy_add,
+                {"title_id": ref("title"), "code": "CP-9", "condition": "good", "shelf": "A3"},
+                save="copy",
+            ),
+            manager(
+                book.book_copy_add,
+                {"title_id": ref("title"), "code": "CP-10", "condition": "new", "shelf": "A3"},
+                save="spare",
+            ),
+            operator(
+                book.book_copy_reserve, {"copy_id": ref("spare")}, checks=(("status", "reserved"),)
+            ),
+            manager(
+                book.book_member_add,
+                {
+                    "name": "Member Mia",
+                    "email": "mia@example.org",
+                    "tier": "reader",
+                    "joined_at": "2026-09-01T09:00:00Z",
+                },
+                save="member",
+            ),
+            manager(
+                book.book_meeting_add,
+                {
+                    "title_id": ref("title"),
+                    "starts_at": "2027-02-10T19:00:00Z",
+                    "ends_at": "2027-02-10T20:30:00Z",
+                    "location": "Reading Room",
+                    "capacity": "12",
+                },
+                save="meeting",
+            ),
+            operator(
+                book.book_meeting_attend,
+                {
+                    "meeting_id": ref("meeting"),
+                    "member_id": ref("member"),
+                    "checked_at": "2027-01-05T09:00:00Z",
+                },
+                save="seat",
+                checks=(("seats_left", 11),),
+            ),
+            operator(
+                book.book_meeting_hold, {"meeting_id": ref("meeting")}, checks=(("status", "held"),)
+            ),
+            operator(
+                book.book_borrow,
+                {
+                    "copy_id": ref("copy"),
+                    "member_id": ref("member"),
+                    "borrowed_at": "2027-01-01T09:00:00Z",
+                },
+                save="loan",
+                checks=(("due_at", "2027-01-29T09:00:00Z"),),
+            ),
+            operator(
+                book.book_return,
+                {
+                    "loan_id": ref("loan"),
+                    "returned_at": "2027-02-05T09:00:00Z",
+                    "condition": "worn",
+                },
+                save="returned",
+                checks=(("fee_cents", 140),),
+            ),
+            operator(
+                book.book_rate,
+                {
+                    "title_id": ref("title"),
+                    "member_id": ref("member"),
+                    "rated_at": "2027-01-15T09:00:00Z",
+                    "stars": "5",
+                },
+                save="rated",
+                checks=(("rating_bp", 10000),),
+            ),
+            manager(book.book_titles, {"genre": "science_fiction"}, checks=(("len", 1),)),
+            manager(book.book_copies, {"title_id": ref("title")}, checks=(("len", 2),)),
+            manager(book.book_members, {"tier": "reader"}, checks=(("len", 1),)),
+            manager(book.book_meetings, {"title_id": ref("title")}, checks=(("len", 1),)),
+            manager(book.book_loans, {"status": "returned"}, checks=(("len", 1),)),
+            manager(book.book_ratings, {"title_id": ref("title")}, checks=(("len", 1),)),
+            manager(
+                book.book_loans_due,
+                {"at": "2027-01-01T09:00:00Z", "within_days": "90"},
+                checks=(("", []),),
+            ),
+            manager(book.book_overdue, {"at": "2027-02-05T09:00:00Z"}, checks=(("", []),)),
+            manager(
+                book.book_title_position,
+                {"title_id": ref("title")},
+                save="title_pos",
+                checks=(("rating_bp", 10000),),
+            ),
+            manager(
+                book.book_member_position,
+                {"member_id": ref("member")},
+                save="member_pos",
+                checks=(("overdue_fees_cents", 140),),
+            ),
+            manager(
+                book.book_meeting_position,
+                {"meeting_id": ref("meeting")},
+                save="meeting_pos",
+                checks=(("seated", 1),),
+            ),
+            manager(
+                book.book_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-03-01T00:00:00Z"},
+                save="summary",
+                checks=(("returns", 1),),
+            ),
+            viewer(
+                book.book_quote,
+                {
+                    "pages": "320",
+                    "pages_per_day": "30",
+                    "starts_at": "2027-01-01T09:00:00Z",
+                    "tier": "reader",
+                },
+                save="quote",
+                checks=(("reading_days", 11),),
+            ),
+            operator(
+                book.book_borrow,
+                {
+                    "copy_id": ref("copy"),
+                    "member_id": ref("member"),
+                    "borrowed_at": "2027-02-06T09:00:00Z",
+                },
+                save="second_loan",
+            ),
+            manager(
+                book.book_lost,
+                {"loan_id": ref("second_loan"), "reported_at": "2027-02-20T09:00:00Z"},
+                save="lost",
+                checks=(("replacement_fee_cents", 2500),),
+            ),
+        ],
     )
-    copy = book.book_copy_add(
-        manager,
-        {"title_id": str(title["id"]), "code": "CP-9", "condition": "good", "shelf": "A3"},
-    )
-    spare = book.book_copy_add(
-        manager,
-        {"title_id": str(title["id"]), "code": "CP-10", "condition": "new", "shelf": "A3"},
-    )
-    assert book.book_copy_reserve(operator, {"copy_id": str(spare["id"])})["status"] == "reserved"
-    member = book.book_member_add(
-        manager,
-        {
-            "name": "Member Mia",
-            "email": "mia@example.org",
-            "tier": "reader",
-            "joined_at": "2026-09-01T09:00:00Z",
-        },
-    )
-    meeting = book.book_meeting_add(
-        manager,
-        {
-            "title_id": str(title["id"]),
-            "starts_at": "2027-02-10T19:00:00Z",
-            "ends_at": "2027-02-10T20:30:00Z",
-            "location": "Reading Room",
-            "capacity": "12",
-        },
-    )
-    seat = book.book_meeting_attend(
-        operator,
-        {
-            "meeting_id": str(meeting["id"]),
-            "member_id": str(member["id"]),
-            "checked_at": "2027-01-05T09:00:00Z",
-        },
-    )
-    assert seat["seats_left"] == 11
-    assert book.book_meeting_hold(operator, {"meeting_id": str(meeting["id"])})["status"] == "held"
-    loan = book.book_borrow(
-        operator,
-        {
-            "copy_id": str(copy["id"]),
-            "member_id": str(member["id"]),
-            "borrowed_at": "2027-01-01T09:00:00Z",
-        },
-    )
-    assert loan["due_at"] == "2027-01-29T09:00:00Z"
-    returned = book.book_return(
-        operator,
-        {"loan_id": str(loan["id"]), "returned_at": "2027-02-05T09:00:00Z", "condition": "worn"},
-    )
-    assert returned["fee_cents"] == 140
-    rated = book.book_rate(
-        operator,
-        {
-            "title_id": str(title["id"]),
-            "member_id": str(member["id"]),
-            "rated_at": "2027-01-15T09:00:00Z",
-            "stars": "5",
-        },
-    )
-    assert rated["rating_bp"] == 10_000
-    assert len(book.book_titles(manager, {"genre": "science_fiction"})) == 1
-    assert len(book.book_copies(manager, {"title_id": str(title["id"])})) == 2
-    assert len(book.book_members(manager, {"tier": "reader"})) == 1
-    assert len(book.book_meetings(manager, {"title_id": str(title["id"])})) == 1
-    assert len(book.book_loans(manager, {"status": "returned"})) == 1
-    assert len(book.book_ratings(manager, {"title_id": str(title["id"])})) == 1
-    assert book.book_loans_due(manager, {"at": "2027-01-01T09:00:00Z", "within_days": "90"}) == []
-    assert book.book_overdue(manager, {"at": "2027-02-05T09:00:00Z"}) == []
-    title_pos = book.book_title_position(manager, {"title_id": str(title["id"])})
-    assert title_pos["rating_bp"] == 10_000
-    member_pos = book.book_member_position(manager, {"member_id": str(member["id"])})
-    assert member_pos["overdue_fees_cents"] == 140
-    meeting_pos = book.book_meeting_position(manager, {"meeting_id": str(meeting["id"])})
-    assert meeting_pos["seated"] == 1
-    summary = book.book_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-03-01T00:00:00Z"}
-    )
-    assert summary["returns"] == 1
-    quote = book.book_quote(
-        ctx_factory("viewer"),
-        {
-            "pages": "320",
-            "pages_per_day": "30",
-            "starts_at": "2027-01-01T09:00:00Z",
-            "tier": "reader",
-        },
-    )
-    assert quote["reading_days"] == 11
-    second_loan = book.book_borrow(
-        operator,
-        {
-            "copy_id": str(copy["id"]),
-            "member_id": str(member["id"]),
-            "borrowed_at": "2027-02-06T09:00:00Z",
-        },
-    )
-    lost = book.book_lost(
-        manager, {"loan_id": str(second_loan["id"]), "reported_at": "2027-02-20T09:00:00Z"}
-    )
-    assert lost["replacement_fee_cents"] == 2_500
