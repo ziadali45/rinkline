@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import chess_club as chess
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -199,97 +200,128 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    white = chess.chess_player_add(
-        manager,
-        {
-            "name": "White Wren",
-            "email": "wren@example.org",
-            "rating": "1600",
-            "puzzle_rating": "1200",
-            "member_until": "2027-12-31T00:00:00Z",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "chess club",
+        [
+            manager(
+                chess.chess_player_add,
+                {
+                    "name": "White Wren",
+                    "email": "wren@example.org",
+                    "rating": "1600",
+                    "puzzle_rating": "1200",
+                    "member_until": "2027-12-31T00:00:00Z",
+                },
+                save="white",
+            ),
+            manager(
+                chess.chess_player_add,
+                {
+                    "name": "Black Bram",
+                    "email": "bram@example.org",
+                    "rating": "1500",
+                    "puzzle_rating": "1200",
+                    "member_until": "2027-12-31T00:00:00Z",
+                },
+                save="black",
+            ),
+            manager(
+                chess.chess_night_add,
+                {
+                    "title": "Club night",
+                    "starts_at": "2027-01-15T19:00:00Z",
+                    "ends_at": "2027-01-15T22:00:00Z",
+                    "boards": "4",
+                    "fee_cents": "300",
+                },
+                save="night",
+            ),
+            operator(
+                chess.chess_game_record,
+                {
+                    "night_id": ref("night"),
+                    "white_id": ref("white"),
+                    "black_id": ref("black"),
+                    "board": "1",
+                    "opening": "sicilian",
+                    "result": "white_win",
+                    "moves": "42",
+                    "played_at": "2027-01-15T20:00:00Z",
+                },
+                save="game",
+                checks=(("white_delta", 14),),
+            ),
+            manager(
+                chess.chess_puzzle_add,
+                {"code": "PZ-9", "theme": "mate", "rating": "1400", "solution_moves": "2"},
+                save="puzzle",
+            ),
+            operator(
+                chess.chess_puzzle_attempt,
+                {
+                    "puzzle_id": ref("puzzle"),
+                    "player_id": ref("white"),
+                    "attempted_at": "2027-01-15T19:30:00Z",
+                    "solved": "true",
+                    "seconds": "60",
+                },
+                save="attempt",
+                checks=(("delta", 18),),
+            ),
+            manager(
+                chess.chess_pay,
+                {
+                    "player_id": ref("white"),
+                    "night_id": ref("night"),
+                    "amount_cents": "300",
+                    "paid_at": "2027-01-15T19:05:00Z",
+                },
+                save="paid",
+                checks=(("amount_cents", 300),),
+            ),
+            manager(chess.chess_players, {"status": "active"}, checks=(("len", 2),)),
+            manager(chess.chess_nights, {}, checks=(("len", 1),)),
+            manager(chess.chess_games, {"opening": "sicilian"}, checks=(("len", 1),)),
+            manager(chess.chess_puzzles, {"theme": "mate"}, checks=(("len", 1),)),
+            manager(chess.chess_payments, {"night_id": ref("night")}, checks=(("len", 1),)),
+            manager(
+                chess.chess_standings,
+                {"night_id": ref("night")},
+                save="standings",
+                checks=(("0.points_bp", 10000),),
+            ),
+            manager(
+                chess.chess_position,
+                {"night_id": ref("night")},
+                save="position",
+                checks=(("games", 1),),
+            ),
+            manager(
+                chess.chess_members_due,
+                {"at": "2027-12-01T00:00:00Z", "within_days": "60"},
+                save="due",
+                checks=(("len", 2),),
+            ),
+            manager(
+                chess.chess_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("games", 1),),
+            ),
+            viewer(
+                chess.chess_quote,
+                {
+                    "rating": "1600",
+                    "opponent_rating": "1500",
+                    "score_bp": "10000",
+                    "games_played": "0",
+                },
+                save="quote",
+                checks=(("delta", 14),),
+            ),
+        ],
     )
-    black = chess.chess_player_add(
-        manager,
-        {
-            "name": "Black Bram",
-            "email": "bram@example.org",
-            "rating": "1500",
-            "puzzle_rating": "1200",
-            "member_until": "2027-12-31T00:00:00Z",
-        },
-    )
-    night = chess.chess_night_add(
-        manager,
-        {
-            "title": "Club night",
-            "starts_at": "2027-01-15T19:00:00Z",
-            "ends_at": "2027-01-15T22:00:00Z",
-            "boards": "4",
-            "fee_cents": "300",
-        },
-    )
-    game = chess.chess_game_record(
-        operator,
-        {
-            "night_id": str(night["id"]),
-            "white_id": str(white["id"]),
-            "black_id": str(black["id"]),
-            "board": "1",
-            "opening": "sicilian",
-            "result": "white_win",
-            "moves": "42",
-            "played_at": "2027-01-15T20:00:00Z",
-        },
-    )
-    assert game["white_delta"] == 14
-    puzzle = chess.chess_puzzle_add(
-        manager,
-        {"code": "PZ-9", "theme": "mate", "rating": "1400", "solution_moves": "2"},
-    )
-    attempt = chess.chess_puzzle_attempt(
-        operator,
-        {
-            "puzzle_id": str(puzzle["id"]),
-            "player_id": str(white["id"]),
-            "attempted_at": "2027-01-15T19:30:00Z",
-            "solved": "true",
-            "seconds": "60",
-        },
-    )
-    assert attempt["delta"] == 18
-    paid = chess.chess_pay(
-        manager,
-        {
-            "player_id": str(white["id"]),
-            "night_id": str(night["id"]),
-            "amount_cents": "300",
-            "paid_at": "2027-01-15T19:05:00Z",
-        },
-    )
-    assert paid["amount_cents"] == 300
-    assert len(chess.chess_players(manager, {"status": "active"})) == 2
-    assert len(chess.chess_nights(manager, {})) == 1
-    assert len(chess.chess_games(manager, {"opening": "sicilian"})) == 1
-    assert len(chess.chess_puzzles(manager, {"theme": "mate"})) == 1
-    assert len(chess.chess_payments(manager, {"night_id": str(night["id"])})) == 1
-    standings = chess.chess_standings(manager, {"night_id": str(night["id"])})
-    assert standings[0]["points_bp"] == 10_000
-    position = chess.chess_position(manager, {"night_id": str(night["id"])})
-    assert position["games"] == 1
-    due = chess.chess_members_due(manager, {"at": "2027-12-01T00:00:00Z", "within_days": "60"})
-    assert len(due) == 2
-    summary = chess.chess_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["games"] == 1
-    quote = chess.chess_quote(
-        ctx_factory("viewer"),
-        {"rating": "1600", "opponent_rating": "1500", "score_bp": "10000", "games_played": "0"},
-    )
-    assert quote["delta"] == 14
 
 
 def test_rating_edges_and_refusals(store: Store) -> None:
