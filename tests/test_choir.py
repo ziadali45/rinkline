@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import choir
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -178,92 +179,121 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    singer = choir.choir_singer_add(
-        manager,
-        {
-            "name": "Singer Sue",
-            "email": "sue@example.org",
-            "part": "soprano",
-            "range_semitones": "20",
-            "sight_reading_bp": "6000",
-            "joined_at": "2026-09-01T19:00:00Z",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "choir",
+        [
+            manager(
+                choir.choir_singer_add,
+                {
+                    "name": "Singer Sue",
+                    "email": "sue@example.org",
+                    "part": "soprano",
+                    "range_semitones": "20",
+                    "sight_reading_bp": "6000",
+                    "joined_at": "2026-09-01T19:00:00Z",
+                },
+                save="singer",
+            ),
+            manager(
+                choir.choir_rehearsal_add,
+                {
+                    "title": "Weekly rehearsal",
+                    "starts_at": "2027-01-05T19:00:00Z",
+                    "ends_at": "2027-01-05T21:00:00Z",
+                    "venue_label": "Hall",
+                    "conductor_name": "Conductor Cleo",
+                },
+                save="rehearsal",
+            ),
+            operator(
+                choir.choir_rehearsal_held,
+                {"id": ref("rehearsal")},
+                save="held",
+                checks=(("status", "held"),),
+            ),
+            operator(
+                choir.choir_attendance_mark,
+                {"rehearsal_id": ref("rehearsal"), "singer_id": ref("singer"), "present": "true"},
+                save="marked",
+                checks=(("present", 1),),
+            ),
+            manager(
+                choir.choir_eligibility,
+                {"singer_id": ref("singer")},
+                save="eligibility",
+                checks=(("is:eligible", True),),
+            ),
+            manager(
+                choir.choir_piece_add,
+                {
+                    "title": "Ave Verum",
+                    "composer": "Mozart",
+                    "language": "latin",
+                    "duration_seconds": "300",
+                    "difficulty": "3",
+                    "copies": "2",
+                },
+                save="piece",
+            ),
+            manager(
+                choir.choir_performance_add,
+                {
+                    "title": "Spring concert",
+                    "starts_at": "2027-01-30T19:30:00Z",
+                    "venue_label": "Hall",
+                    "base_ticket_cents": "1000",
+                    "interval": "true",
+                },
+                save="performance",
+            ),
+            manager(
+                choir.choir_programme_add,
+                {"performance_id": ref("performance"), "piece_id": ref("piece"), "position": "1"},
+                save="added",
+                checks=(("title", "Ave Verum"),),
+            ),
+            operator(
+                choir.choir_copy_issue,
+                {
+                    "piece_id": ref("piece"),
+                    "singer_id": ref("singer"),
+                    "issued_at": "2027-01-10T19:00:00Z",
+                },
+                save="issued",
+                checks=(("copies_left", 1),),
+            ),
+            operator(
+                choir.choir_copy_return,
+                {"issue_id": ref("issued")},
+                save="returned",
+                checks=(("returned", 1),),
+            ),
+            manager(choir.choir_singers, {"part": "soprano"}, checks=(("len", 1),)),
+            manager(choir.choir_rehearsals, {"status": "held"}, checks=(("len", 1),)),
+            manager(choir.choir_pieces, {"language": "latin"}, checks=(("len", 1),)),
+            manager(choir.choir_performances, {}, checks=(("len", 1),)),
+            manager(choir.choir_balance_cmd, {}, save="balance", checks=(("active_singers", 1),)),
+            manager(
+                choir.choir_position,
+                {"performance_id": ref("performance")},
+                save="position",
+                checks=(("pieces", 1),),
+            ),
+            manager(
+                choir.choir_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("rehearsals", 1),),
+            ),
+            viewer(
+                choir.choir_quote,
+                {"base_cents": "1000", "pieces": "2", "interval": "true", "piece_seconds": "300"},
+                save="quote",
+                checks=(("ticket_cents", 1320),),
+            ),
+        ],
     )
-    rehearsal = choir.choir_rehearsal_add(
-        manager,
-        {
-            "title": "Weekly rehearsal",
-            "starts_at": "2027-01-05T19:00:00Z",
-            "ends_at": "2027-01-05T21:00:00Z",
-            "venue_label": "Hall",
-            "conductor_name": "Conductor Cleo",
-        },
-    )
-    held = choir.choir_rehearsal_held(operator, {"id": str(rehearsal["id"])})
-    assert held["status"] == "held"
-    marked = choir.choir_attendance_mark(
-        operator,
-        {"rehearsal_id": str(rehearsal["id"]), "singer_id": str(singer["id"]), "present": "true"},
-    )
-    assert marked["present"] == 1
-    eligibility = choir.choir_eligibility(manager, {"singer_id": str(singer["id"])})
-    assert eligibility["eligible"] is True
-    piece = choir.choir_piece_add(
-        manager,
-        {
-            "title": "Ave Verum",
-            "composer": "Mozart",
-            "language": "latin",
-            "duration_seconds": "300",
-            "difficulty": "3",
-            "copies": "2",
-        },
-    )
-    performance = choir.choir_performance_add(
-        manager,
-        {
-            "title": "Spring concert",
-            "starts_at": "2027-01-30T19:30:00Z",
-            "venue_label": "Hall",
-            "base_ticket_cents": "1000",
-            "interval": "true",
-        },
-    )
-    added = choir.choir_programme_add(
-        manager,
-        {"performance_id": str(performance["id"]), "piece_id": str(piece["id"]), "position": "1"},
-    )
-    assert added["title"] == "Ave Verum"
-    issued = choir.choir_copy_issue(
-        operator,
-        {
-            "piece_id": str(piece["id"]),
-            "singer_id": str(singer["id"]),
-            "issued_at": "2027-01-10T19:00:00Z",
-        },
-    )
-    assert issued["copies_left"] == 1
-    returned = choir.choir_copy_return(operator, {"issue_id": str(issued["id"])})
-    assert returned["returned"] == 1
-    assert len(choir.choir_singers(manager, {"part": "soprano"})) == 1
-    assert len(choir.choir_rehearsals(manager, {"status": "held"})) == 1
-    assert len(choir.choir_pieces(manager, {"language": "latin"})) == 1
-    assert len(choir.choir_performances(manager, {})) == 1
-    balance = choir.choir_balance_cmd(manager, {})
-    assert balance["active_singers"] == 1
-    position = choir.choir_position(manager, {"performance_id": str(performance["id"])})
-    assert position["pieces"] == 1
-    summary = choir.choir_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["rehearsals"] == 1
-    quote = choir.choir_quote(
-        ctx_factory("viewer"),
-        {"base_cents": "1000", "pieces": "2", "interval": "true", "piece_seconds": "300"},
-    )
-    assert quote["ticket_cents"] == 1_320
 
 
 def test_balance_and_programme_edges(store: Store) -> None:
