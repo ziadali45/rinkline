@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface
 from rinkline import disc_golf as golf
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -136,64 +137,92 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    course = golf.course_add(
-        manager,
-        {"code": "DG-C", "name": "Cli Meadow", "holes_count": "9", "tee_kind": "turf"},
+    run_cli_surface(
+        ctx_factory,
+        "disc golf",
+        [
+            manager(
+                golf.course_add,
+                {"code": "DG-C", "name": "Cli Meadow", "holes_count": "9", "tee_kind": "turf"},
+                save="course",
+            ),
+            *(
+                operator(
+                    golf.hole_add,
+                    {
+                        "course_id": ref("course"),
+                        "hole_number": str(number),
+                        "distance_m": str(distance),
+                    },
+                    save=f"hole{number}",
+                )
+                for number, distance in enumerate(DISTANCES, start=1)
+            ),
+            operator(
+                golf.round_start,
+                {
+                    "course_id": ref("course"),
+                    "player_name": "Sam",
+                    "member_kind": "member",
+                    "started_at": START,
+                },
+                save="round_row",
+            ),
+            *(
+                operator(
+                    golf.score,
+                    {
+                        "round_id": ref("round_row"),
+                        "hole_id": ref(f"hole{number}"),
+                        "throws": str(golf.par_for_distance(distance)),
+                        "recorded_at": START,
+                    },
+                )
+                for number, distance in enumerate(DISTANCES, start=1)
+            ),
+            operator(
+                golf.round_complete,
+                {"id": ref("round_row")},
+                save="completed",
+                checks=(("relative", 0),),
+            ),
+            operator(
+                golf.disc_add,
+                {
+                    "code": "DISC-C",
+                    "owner_name": "Sam",
+                    "disc_kind": "fairway",
+                    "speed": "7",
+                    "glide": "5",
+                    "turn": "-1",
+                    "fade": "2",
+                    "weight_grams": "172",
+                },
+                save="disc",
+                checks=(("stability", "stable"),),
+            ),
+            operator(golf.disc_lost, {"id": ref("disc")}, checks=(("status", "lost"),)),
+            operator(golf.disc_found, {"id": ref("disc")}, checks=(("status", "in_bag"),)),
+            manager(
+                golf.quote,
+                {"holes_count": "18", "member_kind": "member", "distance_m": "120"},
+                save="quote",
+                checks=(("fee_cents", 1000),),
+            ),
+            manager(
+                golf.list_courses,
+                {"tee_kind": "turf"},
+                save="courses",
+                checks=(("list:code", ["DG-C"]),),
+            ),
+            manager(
+                golf.summary,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("rounds", 1),),
+            ),
+        ],
     )
-    course_id = str(course["id"])
-    hole_ids = []
-    for number, distance in enumerate(DISTANCES, start=1):
-        hole = golf.hole_add(
-            operator,
-            {"course_id": course_id, "hole_number": str(number), "distance_m": str(distance)},
-        )
-        hole_ids.append(str(hole["id"]))
-    round_row = golf.round_start(
-        operator,
-        {
-            "course_id": course_id,
-            "player_name": "Sam",
-            "member_kind": "member",
-            "started_at": START,
-        },
-    )
-    round_id = str(round_row["id"])
-    for hole_id, distance in zip(hole_ids, DISTANCES, strict=True):
-        golf.score(
-            operator,
-            {
-                "round_id": round_id,
-                "hole_id": hole_id,
-                "throws": str(golf.par_for_distance(distance)),
-                "recorded_at": START,
-            },
-        )
-    completed = golf.round_complete(operator, {"id": round_id})
-    assert completed["relative"] == 0
-    disc = golf.disc_add(
-        operator,
-        {
-            "code": "DISC-C",
-            "owner_name": "Sam",
-            "disc_kind": "fairway",
-            "speed": "7",
-            "glide": "5",
-            "turn": "-1",
-            "fade": "2",
-            "weight_grams": "172",
-        },
-    )
-    assert disc["stability"] == "stable"
-    assert golf.disc_lost(operator, {"id": str(disc["id"])})["status"] == "lost"
-    assert golf.disc_found(operator, {"id": str(disc["id"])})["status"] == "in_bag"
-    quote = golf.quote(manager, {"holes_count": "18", "member_kind": "member", "distance_m": "120"})
-    assert quote["fee_cents"] == 1_000
-    courses = golf.list_courses(manager, {"tee_kind": "turf"})
-    assert [row["code"] for row in courses] == ["DG-C"]
-    summary = golf.summary(manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"})
-    assert summary["rounds"] == 1
 
 
 def test_player_rounds_best_card(store: Store) -> None:
