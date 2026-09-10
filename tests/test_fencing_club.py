@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import fencing_club as fencing
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -182,101 +183,144 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    ana = fencing.fencing_fencer_add(
-        manager,
-        {
-            "name": "Ana",
-            "email": "ana@example.org",
-            "weapon": "foil",
-            "licence_until": "2027-12-31T00:00:00Z",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "fencing club",
+        [
+            manager(
+                fencing.fencing_fencer_add,
+                {
+                    "name": "Ana",
+                    "email": "ana@example.org",
+                    "weapon": "foil",
+                    "licence_until": "2027-12-31T00:00:00Z",
+                },
+                save="ana",
+            ),
+            manager(
+                fencing.fencing_fencer_add,
+                {
+                    "name": "Bea",
+                    "email": "bea@example.org",
+                    "weapon": "foil",
+                    "licence_until": "2027-12-31T00:00:00Z",
+                },
+                save="bea",
+            ),
+            manager(
+                fencing.fencing_piste_add,
+                {"code": "PISTE-1", "length_m": "14", "conductive": "true"},
+                save="piste",
+            ),
+            manager(
+                fencing.fencing_competition_add,
+                {
+                    "title": "Winter foil",
+                    "weapon": "foil",
+                    "starts_at": "2027-01-20T09:00:00Z",
+                    "ends_at": "2027-01-20T17:00:00Z",
+                    "capacity": "8",
+                    "base_fee_cents": "2000",
+                },
+                save="competition",
+            ),
+            *(
+                step
+                for fencer in ("ana", "bea")
+                for step in (
+                    manager(
+                        fencing.fencing_enter,
+                        {
+                            "competition_id": ref("competition"),
+                            "fencer_id": ref(fencer),
+                            "weapons_entered": "1",
+                        },
+                        save=f"entry_{fencer}",
+                    ),
+                    operator(
+                        fencing.fencing_entry_check_in,
+                        {"id": ref(f"entry_{fencer}")},
+                        checks=(("status", "checked_in"),),
+                    ),
+                )
+            ),
+            operator(
+                fencing.fencing_competition_start,
+                {"id": ref("competition")},
+                save="started",
+                checks=(("status", "running"),),
+            ),
+            operator(
+                fencing.fencing_bout_record,
+                {
+                    "competition_id": ref("competition"),
+                    "piste_id": ref("piste"),
+                    "left_id": ref("ana"),
+                    "right_id": ref("bea"),
+                    "kind": "pool",
+                    "left_hits": "5",
+                    "right_hits": "2",
+                    "yellow_cards": "0",
+                    "red_cards": "0",
+                    "fenced_at": "2027-01-20T10:00:00Z",
+                },
+                save="bout",
+                checks=(("winner", "left"),),
+            ),
+            operator(
+                fencing.fencing_kit_check,
+                {
+                    "fencer_id": ref("ana"),
+                    "checked_at": "2027-01-10T09:00:00Z",
+                    "checker_name": "armourer-one",
+                    "weight_grams": "480",
+                    "blade_cm": "90",
+                    "mask_punch_grams": "13000",
+                },
+                save="kit",
+                checks=(("passed", 1),),
+            ),
+            manager(fencing.fencing_fencers, {"weapon": "foil"}, checks=(("len", 2),)),
+            manager(fencing.fencing_pistes, {}, checks=(("len", 1),)),
+            manager(fencing.fencing_competitions, {"weapon": "foil"}, checks=(("len", 1),)),
+            manager(
+                fencing.fencing_entries,
+                {"competition_id": ref("competition")},
+                checks=(("len", 2),),
+            ),
+            manager(fencing.fencing_bouts, {"kind": "pool"}, checks=(("len", 1),)),
+            manager(
+                fencing.fencing_standings,
+                {"competition_id": ref("competition")},
+                save="standings",
+                checks=(("0.name", "Ana"),),
+            ),
+            manager(
+                fencing.fencing_licences_due,
+                {"at": "2027-12-01T00:00:00Z", "within_days": "60"},
+                save="due",
+                checks=(("len", 2),),
+            ),
+            manager(
+                fencing.fencing_position,
+                {"competition_id": ref("competition")},
+                save="position",
+                checks=(("bouts", 1),),
+            ),
+            manager(
+                fencing.fencing_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("bouts", 1),),
+            ),
+            viewer(
+                fencing.fencing_quote,
+                {"base_cents": "2000", "weapons_entered": "2", "victories": "3", "bouts": "4"},
+                save="quote",
+                checks=(("fee_cents", 3000),),
+            ),
+        ],
     )
-    bea = fencing.fencing_fencer_add(
-        manager,
-        {
-            "name": "Bea",
-            "email": "bea@example.org",
-            "weapon": "foil",
-            "licence_until": "2027-12-31T00:00:00Z",
-        },
-    )
-    piste = fencing.fencing_piste_add(
-        manager, {"code": "PISTE-1", "length_m": "14", "conductive": "true"}
-    )
-    competition = fencing.fencing_competition_add(
-        manager,
-        {
-            "title": "Winter foil",
-            "weapon": "foil",
-            "starts_at": "2027-01-20T09:00:00Z",
-            "ends_at": "2027-01-20T17:00:00Z",
-            "capacity": "8",
-            "base_fee_cents": "2000",
-        },
-    )
-    for fencer in (ana, bea):
-        entry = fencing.fencing_enter(
-            manager,
-            {
-                "competition_id": str(competition["id"]),
-                "fencer_id": str(fencer["id"]),
-                "weapons_entered": "1",
-            },
-        )
-        checked = fencing.fencing_entry_check_in(operator, {"id": str(entry["id"])})
-        assert checked["status"] == "checked_in"
-    started = fencing.fencing_competition_start(operator, {"id": str(competition["id"])})
-    assert started["status"] == "running"
-    bout = fencing.fencing_bout_record(
-        operator,
-        {
-            "competition_id": str(competition["id"]),
-            "piste_id": str(piste["id"]),
-            "left_id": str(ana["id"]),
-            "right_id": str(bea["id"]),
-            "kind": "pool",
-            "left_hits": "5",
-            "right_hits": "2",
-            "yellow_cards": "0",
-            "red_cards": "0",
-            "fenced_at": "2027-01-20T10:00:00Z",
-        },
-    )
-    assert bout["winner"] == "left"
-    kit = fencing.fencing_kit_check(
-        operator,
-        {
-            "fencer_id": str(ana["id"]),
-            "checked_at": "2027-01-10T09:00:00Z",
-            "checker_name": "armourer-one",
-            "weight_grams": "480",
-            "blade_cm": "90",
-            "mask_punch_grams": "13000",
-        },
-    )
-    assert kit["passed"] == 1
-    assert len(fencing.fencing_fencers(manager, {"weapon": "foil"})) == 2
-    assert len(fencing.fencing_pistes(manager, {})) == 1
-    assert len(fencing.fencing_competitions(manager, {"weapon": "foil"})) == 1
-    assert len(fencing.fencing_entries(manager, {"competition_id": str(competition["id"])})) == 2
-    assert len(fencing.fencing_bouts(manager, {"kind": "pool"})) == 1
-    standings = fencing.fencing_standings(manager, {"competition_id": str(competition["id"])})
-    assert standings[0]["name"] == "Ana"
-    due = fencing.fencing_licences_due(manager, {"at": "2027-12-01T00:00:00Z", "within_days": "60"})
-    assert len(due) == 2
-    position = fencing.fencing_position(manager, {"competition_id": str(competition["id"])})
-    assert position["bouts"] == 1
-    summary = fencing.fencing_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["bouts"] == 1
-    quote = fencing.fencing_quote(
-        ctx_factory("viewer"),
-        {"base_cents": "2000", "weapons_entered": "2", "victories": "3", "bouts": "4"},
-    )
-    assert quote["fee_cents"] == 3_000
 
 
 def test_bout_and_kit_edges(store: Store) -> None:
