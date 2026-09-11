@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface
 from rinkline import ham_radio_club as radio
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -139,54 +140,73 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    station = radio.station_add(
-        manager,
-        {
-            "callsign": "M0CLI",
-            "operator_name": "Sam",
-            "licence_class": "full",
-            "grid_square": "IO91wm",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "ham radio club",
+        [
+            manager(
+                radio.station_add,
+                {
+                    "callsign": "M0CLI",
+                    "operator_name": "Sam",
+                    "licence_class": "full",
+                    "grid_square": "IO91wm",
+                },
+                save="station",
+            ),
+            operator(
+                radio.antenna_add,
+                {
+                    "station_id": ref("station"),
+                    "antenna_kind": "dipole",
+                    "band": "20m",
+                    "gain_dbi_tenths": "21",
+                    "height_m": "10",
+                },
+                save="antenna",
+            ),
+            operator(
+                radio.swr,
+                {"id": ref("antenna"), "forward_watts": "100", "reflected_watts": "4"},
+                save="measured",
+                checks=(("swr_verdict", "good"),),
+            ),
+            operator(
+                radio.contact,
+                {
+                    "station_id": ref("station"),
+                    "worked_callsign": "G4XYZ",
+                    "mode": "cw",
+                    "frequency_khz": "14020",
+                    "power_watts": "100",
+                    "rst_sent": "599",
+                    "rst_received": "589",
+                    "logged_at": LOGGED,
+                },
+                save="contact",
+                checks=(("band", "20m"),),
+            ),
+            operator(radio.qsl_send, {"id": ref("contact")}, checks=(("status", "qsl_sent"),)),
+            manager(
+                radio.quote,
+                {"licence_class": "full", "frequency_khz": "14200", "mode": "ssb"},
+                save="quote",
+                checks=(("max_power_watts", 400),),
+            ),
+            manager(
+                radio.list_stations,
+                {"licence_class": "full"},
+                save="stations",
+                checks=(("list:callsign", ["M0CLI"]),),
+            ),
+            manager(
+                radio.summary,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("contacts", 1),),
+            ),
+        ],
     )
-    station_id = str(station["id"])
-    antenna = radio.antenna_add(
-        operator,
-        {
-            "station_id": station_id,
-            "antenna_kind": "dipole",
-            "band": "20m",
-            "gain_dbi_tenths": "21",
-            "height_m": "10",
-        },
-    )
-    measured = radio.swr(
-        operator,
-        {"id": str(antenna["id"]), "forward_watts": "100", "reflected_watts": "4"},
-    )
-    assert measured["swr_verdict"] == "good"
-    contact = radio.contact(
-        operator,
-        {
-            "station_id": station_id,
-            "worked_callsign": "G4XYZ",
-            "mode": "cw",
-            "frequency_khz": "14020",
-            "power_watts": "100",
-            "rst_sent": "599",
-            "rst_received": "589",
-            "logged_at": LOGGED,
-        },
-    )
-    assert contact["band"] == "20m"
-    assert radio.qsl_send(operator, {"id": str(contact["id"])})["status"] == "qsl_sent"
-    quote = radio.quote(manager, {"licence_class": "full", "frequency_khz": "14200", "mode": "ssb"})
-    assert quote["max_power_watts"] == 400
-    stations = radio.list_stations(manager, {"licence_class": "full"})
-    assert [row["callsign"] for row in stations] == ["M0CLI"]
-    summary = radio.summary(manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"})
-    assert summary["contacts"] == 1
 
 
 def test_band_activity_groups_points(store: Store) -> None:
