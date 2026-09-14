@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import model_railway as rail
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -89,110 +90,148 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    catalogue = rail.rail_catalogue(ctx_factory("viewer"), {})
-    assert "oo" in catalogue["scales"]
-    layout = rail.rail_layout_add(
-        manager,
-        {
-            "code": "LAY-9",
-            "name": "Harbour Branch",
-            "scale": "oo",
-            "gauge_mm": "16",
-            "frontage_m": "6",
-            "length_m": "8",
-            "owner_name": "Owner Olive",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "model railway",
+        [
+            viewer(rail.rail_catalogue, {}, save="catalogue", checks=(("contains:scales", "oo"),)),
+            manager(
+                rail.rail_layout_add,
+                {
+                    "code": "LAY-9",
+                    "name": "Harbour Branch",
+                    "scale": "oo",
+                    "gauge_mm": "16",
+                    "frontage_m": "6",
+                    "length_m": "8",
+                    "owner_name": "Owner Olive",
+                },
+                save="layout",
+            ),
+            manager(
+                rail.rail_loco_add,
+                {
+                    "code": "LOCO-9",
+                    "name": "Harbour Pilot",
+                    "layout_id": ref("layout"),
+                    "scale": "oo",
+                    "power_kind": "dcc",
+                    "decoder_address": "9",
+                    "weight_grams": "380",
+                },
+                save="loco",
+            ),
+            manager(
+                rail.rail_exhibition_add,
+                {
+                    "title": "Spring Show",
+                    "starts_at": "2027-03-06T09:00:00Z",
+                    "ends_at": "2027-03-07T17:00:00Z",
+                    "venue": "Sports Hall",
+                    "capacity": "10",
+                    "base_fee_cents": "2000",
+                },
+                save="show",
+            ),
+            operator(
+                rail.rail_enter,
+                {
+                    "exhibition_id": ref("show"),
+                    "layout_id": ref("layout"),
+                    "operator_name": "Operator Ola",
+                    "operator_email": "ola@example.org",
+                },
+                save="entry",
+                checks=(("fee_cents", 5900),),
+            ),
+            manager(
+                rail.rail_entry_confirm,
+                {"entry_id": ref("entry")},
+                checks=(("status", "confirmed"),),
+            ),
+            operator(
+                rail.rail_session_record,
+                {
+                    "layout_id": ref("layout"),
+                    "starts_at": "2027-01-10T10:00:00Z",
+                    "ends_at": "2027-01-10T16:00:00Z",
+                    "operator_name": "Operator Ola",
+                    "trains_run": "40",
+                    "derailments": "1",
+                },
+                save="session",
+                checks=(("derailment_bp", 250),),
+            ),
+            operator(
+                rail.rail_fault_report,
+                {
+                    "locomotive_id": ref("loco"),
+                    "reported_at": "2027-01-12T09:00:00Z",
+                    "reporter_name": "Reporter Rae",
+                    "kind": "pickup",
+                    "severity": "major",
+                },
+                save="fault",
+            ),
+            operator(
+                rail.rail_fault_repair,
+                {"fault_id": ref("fault")},
+                checks=(("status", "in_workshop"),),
+            ),
+            manager(
+                rail.rail_fault_resolve,
+                {"fault_id": ref("fault"), "cost_cents": "750"},
+                save="resolved",
+                checks=(("status", "resolved"),),
+            ),
+            manager(rail.rail_layouts, {"scale": "oo"}, checks=(("len", 1),)),
+            manager(rail.rail_locos, {"layout_id": ref("layout")}, checks=(("len", 1),)),
+            manager(rail.rail_exhibitions, {"status": "scheduled"}, checks=(("len", 1),)),
+            manager(rail.rail_entries, {"exhibition_id": ref("show")}, checks=(("len", 1),)),
+            manager(rail.rail_sessions, {"layout_id": ref("layout")}, checks=(("len", 1),)),
+            manager(rail.rail_faults, {"kind": "pickup"}, checks=(("len", 1),)),
+            manager(rail.rail_faults_open, {"at": "2027-01-20T09:00:00Z"}, checks=(("", []),)),
+            manager(
+                rail.rail_exhibitions_due,
+                {"at": "2027-01-01T09:00:00Z", "within_days": "90"},
+                save="due",
+                checks=(("len", 1),),
+            ),
+            manager(
+                rail.rail_layout_position,
+                {"layout_id": ref("layout")},
+                save="position",
+                checks=(("trains_run", 40),),
+            ),
+            manager(
+                rail.rail_exhibition_position,
+                {"exhibition_id": ref("show")},
+                save="show_position",
+                checks=(("entered", 1),),
+            ),
+            manager(
+                rail.rail_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"},
+                save="summary",
+                checks=(("exhibitions", 1),),
+            ),
+            viewer(
+                rail.rail_quote,
+                {
+                    "scale": "oo",
+                    "model_mm_per_second": "300",
+                    "rise_mm": "25",
+                    "run_mm": "1000",
+                    "frontage_m": "6",
+                },
+                save="quote",
+                checks=(("speed_tenths_kmh", 820),),
+            ),
+            operator(
+                rail.rail_entry_withdraw,
+                {"entry_id": ref("entry")},
+                save="withdrawn",
+                checks=(("status", "withdrawn"),),
+            ),
+        ],
     )
-    loco = rail.rail_loco_add(
-        manager,
-        {
-            "code": "LOCO-9",
-            "name": "Harbour Pilot",
-            "layout_id": str(layout["id"]),
-            "scale": "oo",
-            "power_kind": "dcc",
-            "decoder_address": "9",
-            "weight_grams": "380",
-        },
-    )
-    show = rail.rail_exhibition_add(
-        manager,
-        {
-            "title": "Spring Show",
-            "starts_at": "2027-03-06T09:00:00Z",
-            "ends_at": "2027-03-07T17:00:00Z",
-            "venue": "Sports Hall",
-            "capacity": "10",
-            "base_fee_cents": "2000",
-        },
-    )
-    entry = rail.rail_enter(
-        operator,
-        {
-            "exhibition_id": str(show["id"]),
-            "layout_id": str(layout["id"]),
-            "operator_name": "Operator Ola",
-            "operator_email": "ola@example.org",
-        },
-    )
-    assert entry["fee_cents"] == 5_900
-    assert rail.rail_entry_confirm(manager, {"entry_id": str(entry["id"])})["status"] == "confirmed"
-    session = rail.rail_session_record(
-        operator,
-        {
-            "layout_id": str(layout["id"]),
-            "starts_at": "2027-01-10T10:00:00Z",
-            "ends_at": "2027-01-10T16:00:00Z",
-            "operator_name": "Operator Ola",
-            "trains_run": "40",
-            "derailments": "1",
-        },
-    )
-    assert session["derailment_bp"] == 250
-    fault = rail.rail_fault_report(
-        operator,
-        {
-            "locomotive_id": str(loco["id"]),
-            "reported_at": "2027-01-12T09:00:00Z",
-            "reporter_name": "Reporter Rae",
-            "kind": "pickup",
-            "severity": "major",
-        },
-    )
-    assert (
-        rail.rail_fault_repair(operator, {"fault_id": str(fault["id"])})["status"] == "in_workshop"
-    )
-    resolved = rail.rail_fault_resolve(manager, {"fault_id": str(fault["id"]), "cost_cents": "750"})
-    assert resolved["status"] == "resolved"
-    assert len(rail.rail_layouts(manager, {"scale": "oo"})) == 1
-    assert len(rail.rail_locos(manager, {"layout_id": str(layout["id"])})) == 1
-    assert len(rail.rail_exhibitions(manager, {"status": "scheduled"})) == 1
-    assert len(rail.rail_entries(manager, {"exhibition_id": str(show["id"])})) == 1
-    assert len(rail.rail_sessions(manager, {"layout_id": str(layout["id"])})) == 1
-    assert len(rail.rail_faults(manager, {"kind": "pickup"})) == 1
-    assert rail.rail_faults_open(manager, {"at": "2027-01-20T09:00:00Z"}) == []
-    due = rail.rail_exhibitions_due(manager, {"at": "2027-01-01T09:00:00Z", "within_days": "90"})
-    assert len(due) == 1
-    position = rail.rail_layout_position(manager, {"layout_id": str(layout["id"])})
-    assert position["trains_run"] == 40
-    show_position = rail.rail_exhibition_position(manager, {"exhibition_id": str(show["id"])})
-    assert show_position["entered"] == 1
-    summary = rail.rail_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-04-01T00:00:00Z"}
-    )
-    assert summary["exhibitions"] == 1
-    quote = rail.rail_quote(
-        ctx_factory("viewer"),
-        {
-            "scale": "oo",
-            "model_mm_per_second": "300",
-            "rise_mm": "25",
-            "run_mm": "1000",
-            "frontage_m": "6",
-        },
-    )
-    assert quote["speed_tenths_kmh"] == 820
-    withdrawn = rail.rail_entry_withdraw(operator, {"entry_id": str(entry["id"])})
-    assert withdrawn["status"] == "withdrawn"
