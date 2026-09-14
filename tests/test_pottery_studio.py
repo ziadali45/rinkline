@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import pottery_studio as pottery
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -183,102 +184,136 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    kiln = pottery.pottery_kiln_add(
-        manager,
-        {
-            "code": "KILN-2",
-            "name": "Studio kiln",
-            "shelf_cm2": "2000",
-            "max_celsius": "1300",
-            "serviced_at": "2026-08-01T09:00:00Z",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "pottery studio",
+        [
+            manager(
+                pottery.pottery_kiln_add,
+                {
+                    "code": "KILN-2",
+                    "name": "Studio kiln",
+                    "shelf_cm2": "2000",
+                    "max_celsius": "1300",
+                    "serviced_at": "2026-08-01T09:00:00Z",
+                },
+                save="kiln",
+            ),
+            manager(
+                pottery.pottery_firing_add,
+                {
+                    "kiln_id": ref("kiln"),
+                    "kind": "bisque",
+                    "cone": "06",
+                    "starts_at": "2027-01-10T08:00:00Z",
+                    "ends_at": "2027-01-11T08:00:00Z",
+                    "operator_name": "operator-one",
+                },
+                save="firing",
+            ),
+            manager(
+                pottery.pottery_piece_add,
+                {
+                    "maker_name": "Maker Mia",
+                    "maker_email": "mia@example.org",
+                    "clay": "stoneware",
+                    "description": "Soup bowl",
+                    "weight_grams": "2000",
+                    "diameter_cm": "20",
+                    "height_mm": "90",
+                    "made_at": "2027-01-05T10:00:00Z",
+                },
+                save="piece",
+            ),
+            operator(
+                pottery.pottery_load,
+                {"firing_id": ref("firing"), "piece_id": ref("piece")},
+                save="loaded",
+                checks=(("footprint_cm2", 425),),
+            ),
+            operator(
+                pottery.pottery_firing_start,
+                {"id": ref("firing")},
+                save="started",
+                checks=(("status", "firing"),),
+            ),
+            operator(
+                pottery.pottery_firing_cool,
+                {"id": ref("firing")},
+                save="cooling",
+                checks=(("status", "cooling"),),
+            ),
+            operator(
+                pottery.pottery_firing_complete,
+                {"firing_id": ref("firing"), "cracked_piece_ids": ""},
+                save="done",
+                checks=(("pieces_unloaded", 1),),
+            ),
+            manager(
+                pottery.pottery_glaze_add,
+                {
+                    "code": "GLZ-2",
+                    "name": "Tenmoku",
+                    "colour": "brown",
+                    "stock_grams": "500",
+                    "food_safe": "true",
+                },
+                save="glaze",
+            ),
+            operator(
+                pottery.pottery_glaze_use,
+                {
+                    "piece_id": ref("piece"),
+                    "glaze_id": ref("glaze"),
+                    "area_cm2": "100",
+                    "coats": "2",
+                },
+                save="used",
+                checks=(("grams", 40),),
+            ),
+            manager(
+                pottery.pottery_glaze_restock,
+                {"glaze_id": ref("glaze"), "grams": "100"},
+                save="restocked",
+                checks=(("stock_grams", 600),),
+            ),
+            manager(pottery.pottery_kilns, {"status": "in_service"}, checks=(("len", 1),)),
+            manager(pottery.pottery_firings, {"kind": "bisque"}, checks=(("len", 1),)),
+            manager(pottery.pottery_pieces, {"clay": "stoneware"}, checks=(("len", 1),)),
+            manager(pottery.pottery_loads, {"firing_id": ref("firing")}, checks=(("len", 1),)),
+            manager(pottery.pottery_glazes, {}, checks=(("len", 1),)),
+            manager(
+                pottery.pottery_position,
+                {"firing_id": ref("firing")},
+                save="position",
+                checks=(("pieces_loaded", 1),),
+            ),
+            manager(
+                pottery.pottery_kilns_due,
+                {"at": "2027-01-15T00:00:00Z", "within_days": "30"},
+                save="due",
+                checks=(("len", 1),),
+            ),
+            manager(
+                pottery.pottery_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("firings", 1),),
+            ),
+            viewer(
+                pottery.pottery_quote,
+                {
+                    "clay": "stoneware",
+                    "wet_mm": "200",
+                    "weight_grams": "2000",
+                    "cone": "6",
+                    "kind": "glaze",
+                },
+                save="quote",
+                checks=(("fee_cents", 844),),
+            ),
+        ],
     )
-    firing = pottery.pottery_firing_add(
-        manager,
-        {
-            "kiln_id": str(kiln["id"]),
-            "kind": "bisque",
-            "cone": "06",
-            "starts_at": "2027-01-10T08:00:00Z",
-            "ends_at": "2027-01-11T08:00:00Z",
-            "operator_name": "operator-one",
-        },
-    )
-    piece = pottery.pottery_piece_add(
-        manager,
-        {
-            "maker_name": "Maker Mia",
-            "maker_email": "mia@example.org",
-            "clay": "stoneware",
-            "description": "Soup bowl",
-            "weight_grams": "2000",
-            "diameter_cm": "20",
-            "height_mm": "90",
-            "made_at": "2027-01-05T10:00:00Z",
-        },
-    )
-    loaded = pottery.pottery_load(
-        operator, {"firing_id": str(firing["id"]), "piece_id": str(piece["id"])}
-    )
-    assert loaded["footprint_cm2"] == 425
-    started = pottery.pottery_firing_start(operator, {"id": str(firing["id"])})
-    assert started["status"] == "firing"
-    cooling = pottery.pottery_firing_cool(operator, {"id": str(firing["id"])})
-    assert cooling["status"] == "cooling"
-    done = pottery.pottery_firing_complete(
-        operator, {"firing_id": str(firing["id"]), "cracked_piece_ids": ""}
-    )
-    assert done["pieces_unloaded"] == 1
-    glaze = pottery.pottery_glaze_add(
-        manager,
-        {
-            "code": "GLZ-2",
-            "name": "Tenmoku",
-            "colour": "brown",
-            "stock_grams": "500",
-            "food_safe": "true",
-        },
-    )
-    used = pottery.pottery_glaze_use(
-        operator,
-        {
-            "piece_id": str(piece["id"]),
-            "glaze_id": str(glaze["id"]),
-            "area_cm2": "100",
-            "coats": "2",
-        },
-    )
-    assert used["grams"] == 40
-    restocked = pottery.pottery_glaze_restock(
-        manager, {"glaze_id": str(glaze["id"]), "grams": "100"}
-    )
-    assert restocked["stock_grams"] == 600
-    assert len(pottery.pottery_kilns(manager, {"status": "in_service"})) == 1
-    assert len(pottery.pottery_firings(manager, {"kind": "bisque"})) == 1
-    assert len(pottery.pottery_pieces(manager, {"clay": "stoneware"})) == 1
-    assert len(pottery.pottery_loads(manager, {"firing_id": str(firing["id"])})) == 1
-    assert len(pottery.pottery_glazes(manager, {})) == 1
-    position = pottery.pottery_position(manager, {"firing_id": str(firing["id"])})
-    assert position["pieces_loaded"] == 1
-    due = pottery.pottery_kilns_due(manager, {"at": "2027-01-15T00:00:00Z", "within_days": "30"})
-    assert len(due) == 1
-    summary = pottery.pottery_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["firings"] == 1
-    quote = pottery.pottery_quote(
-        ctx_factory("viewer"),
-        {
-            "clay": "stoneware",
-            "wet_mm": "200",
-            "weight_grams": "2000",
-            "cone": "6",
-            "kind": "glaze",
-        },
-    )
-    assert quote["fee_cents"] == 844
 
 
 def test_shrinkage_and_fee_edges(store: Store) -> None:
