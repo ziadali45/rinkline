@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import photography_club as photo
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -74,144 +75,195 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    catalogue = photo.photo_catalogue(ctx_factory("viewer"), {})
-    assert "landscape" in catalogue["categories"]
-    camera = photo.photo_camera_add(
-        manager,
-        {
-            "code": "CAM-9",
-            "make": "Canon",
-            "model": "EOS R6",
-            "sensor": "full_frame",
-            "mount": "rf",
-            "crop_tenths": "10",
-            "megapixels": "24",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "photography club",
+        [
+            viewer(
+                photo.photo_catalogue,
+                {},
+                save="catalogue",
+                checks=(("contains:categories", "landscape"),),
+            ),
+            manager(
+                photo.photo_camera_add,
+                {
+                    "code": "CAM-9",
+                    "make": "Canon",
+                    "model": "EOS R6",
+                    "sensor": "full_frame",
+                    "mount": "rf",
+                    "crop_tenths": "10",
+                    "megapixels": "24",
+                },
+                save="camera",
+            ),
+            manager(
+                photo.photo_lens_add,
+                {
+                    "code": "LENS-9",
+                    "camera_id": ref("camera"),
+                    "mount": "rf",
+                    "focal_mm": "50",
+                    "aperture_tenths": "18",
+                    "weight_grams": "300",
+                },
+                save="lens",
+                checks=(("focal_mm", 50),),
+            ),
+            operator(
+                photo.photo_camera_loan,
+                {"camera_id": ref("camera")},
+                checks=(("status", "on_loan"),),
+            ),
+            operator(
+                photo.photo_camera_return,
+                {"camera_id": ref("camera")},
+                checks=(("status", "available"),),
+            ),
+            manager(
+                photo.photo_member_add,
+                {
+                    "name": "Member Mia",
+                    "email": "mia@example.org",
+                    "tier": "student",
+                    "joined_at": "2026-09-01T09:00:00Z",
+                },
+                save="member",
+            ),
+            manager(
+                photo.photo_outing_add,
+                {
+                    "title": "Dawn Harbour",
+                    "starts_at": "2027-02-06T06:00:00Z",
+                    "ends_at": "2027-02-06T10:00:00Z",
+                    "location": "North Pier",
+                    "capacity": "10",
+                    "fee_cents": "1200",
+                },
+                save="outing",
+            ),
+            operator(
+                photo.photo_book,
+                {"outing_id": ref("outing"), "member_id": ref("member")},
+                save="booking",
+                checks=(("fee_cents", 600),),
+            ),
+            operator(
+                photo.photo_booking_checkin,
+                {"booking_id": ref("booking")},
+                save="checked",
+                checks=(("status", "checked_in"),),
+            ),
+            operator(
+                photo.photo_entry_submit,
+                {
+                    "member_id": ref("member"),
+                    "title": "Harbour Light",
+                    "category": "landscape",
+                    "submitted_at": "2027-01-10T09:00:00Z",
+                },
+                save="entry",
+            ),
+            operator(
+                photo.photo_entry_judge,
+                {
+                    "entry_id": ref("entry"),
+                    "judge_name": "Judge Jo",
+                    "judged_at": "2027-01-15T09:00:00Z",
+                    "composition": "9",
+                    "technical": "8",
+                    "impact": "10",
+                },
+                save="judged",
+                checks=(("score_bp", 9000),),
+            ),
+            operator(
+                photo.photo_print_order,
+                {
+                    "entry_id": ref("entry"),
+                    "ordered_at": "2027-01-20T09:00:00Z",
+                    "width_mm": "300",
+                    "height_mm": "200",
+                    "paper": "lustre",
+                },
+                save="ordered",
+                checks=(("cost_cents", 108),),
+            ),
+            operator(
+                photo.photo_print_collect,
+                {"print_id": ref("ordered")},
+                checks=(("status", "collected"),),
+            ),
+            manager(photo.photo_cameras, {"sensor": "full_frame"}, checks=(("len", 1),)),
+            manager(photo.photo_lenses, {"camera_id": ref("camera")}, checks=(("len", 1),)),
+            manager(photo.photo_members, {"tier": "student"}, checks=(("len", 1),)),
+            manager(photo.photo_outings, {"status": "scheduled"}, checks=(("len", 1),)),
+            manager(photo.photo_bookings, {"outing_id": ref("outing")}, checks=(("len", 1),)),
+            manager(photo.photo_entries, {"category": "landscape"}, checks=(("len", 1),)),
+            manager(photo.photo_prints, {"paper": "lustre"}, checks=(("len", 1),)),
+            manager(
+                photo.photo_outings_due,
+                {"at": "2027-01-01T09:00:00Z", "within_days": "90"},
+                save="due",
+                checks=(("len", 1),),
+            ),
+            manager(
+                photo.photo_member_position,
+                {"member_id": ref("member")},
+                save="member_pos",
+                checks=(("best_score_bp", 9000),),
+            ),
+            manager(
+                photo.photo_outing_position,
+                {"outing_id": ref("outing")},
+                save="outing_pos",
+                checks=(("checked_in", 1),),
+            ),
+            manager(
+                photo.photo_leaderboard,
+                {"category": "landscape", "limit": "5"},
+                save="board",
+                checks=(("0.score_bp", 9000),),
+            ),
+            manager(
+                photo.photo_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-03-01T00:00:00Z"},
+                save="summary",
+                checks=(("entries", 1),),
+            ),
+            viewer(
+                photo.photo_quote,
+                {
+                    "focal_mm": "50",
+                    "sensor": "aps_c",
+                    "aperture_tenths": "80",
+                    "width_mm": "300",
+                    "height_mm": "200",
+                },
+                save="quote",
+                checks=(("effective_focal_mm", 75),),
+            ),
+            manager(
+                photo.photo_member_add,
+                {
+                    "name": "Second Sue",
+                    "email": "sue@example.org",
+                    "tier": "member",
+                    "joined_at": "2026-09-01T09:00:00Z",
+                },
+                save="second",
+            ),
+            operator(
+                photo.photo_book,
+                {"outing_id": ref("outing"), "member_id": ref("second")},
+                save="spare",
+            ),
+            operator(
+                photo.photo_booking_cancel,
+                {"booking_id": ref("spare")},
+                save="cancelled",
+                checks=(("status", "cancelled"),),
+            ),
+        ],
     )
-    lens = photo.photo_lens_add(
-        manager,
-        {
-            "code": "LENS-9",
-            "camera_id": str(camera["id"]),
-            "mount": "rf",
-            "focal_mm": "50",
-            "aperture_tenths": "18",
-            "weight_grams": "300",
-        },
-    )
-    assert lens["focal_mm"] == 50
-    assert (
-        photo.photo_camera_loan(operator, {"camera_id": str(camera["id"])})["status"] == "on_loan"
-    )
-    assert (
-        photo.photo_camera_return(operator, {"camera_id": str(camera["id"])})["status"]
-        == "available"
-    )
-    member = photo.photo_member_add(
-        manager,
-        {
-            "name": "Member Mia",
-            "email": "mia@example.org",
-            "tier": "student",
-            "joined_at": "2026-09-01T09:00:00Z",
-        },
-    )
-    outing = photo.photo_outing_add(
-        manager,
-        {
-            "title": "Dawn Harbour",
-            "starts_at": "2027-02-06T06:00:00Z",
-            "ends_at": "2027-02-06T10:00:00Z",
-            "location": "North Pier",
-            "capacity": "10",
-            "fee_cents": "1200",
-        },
-    )
-    booking = photo.photo_book(
-        operator, {"outing_id": str(outing["id"]), "member_id": str(member["id"])}
-    )
-    assert booking["fee_cents"] == 600
-    checked = photo.photo_booking_checkin(operator, {"booking_id": str(booking["id"])})
-    assert checked["status"] == "checked_in"
-    entry = photo.photo_entry_submit(
-        operator,
-        {
-            "member_id": str(member["id"]),
-            "title": "Harbour Light",
-            "category": "landscape",
-            "submitted_at": "2027-01-10T09:00:00Z",
-        },
-    )
-    judged = photo.photo_entry_judge(
-        operator,
-        {
-            "entry_id": str(entry["id"]),
-            "judge_name": "Judge Jo",
-            "judged_at": "2027-01-15T09:00:00Z",
-            "composition": "9",
-            "technical": "8",
-            "impact": "10",
-        },
-    )
-    assert judged["score_bp"] == 9_000
-    ordered = photo.photo_print_order(
-        operator,
-        {
-            "entry_id": str(entry["id"]),
-            "ordered_at": "2027-01-20T09:00:00Z",
-            "width_mm": "300",
-            "height_mm": "200",
-            "paper": "lustre",
-        },
-    )
-    assert ordered["cost_cents"] == 108
-    assert (
-        photo.photo_print_collect(operator, {"print_id": str(ordered["id"])})["status"]
-        == "collected"
-    )
-    assert len(photo.photo_cameras(manager, {"sensor": "full_frame"})) == 1
-    assert len(photo.photo_lenses(manager, {"camera_id": str(camera["id"])})) == 1
-    assert len(photo.photo_members(manager, {"tier": "student"})) == 1
-    assert len(photo.photo_outings(manager, {"status": "scheduled"})) == 1
-    assert len(photo.photo_bookings(manager, {"outing_id": str(outing["id"])})) == 1
-    assert len(photo.photo_entries(manager, {"category": "landscape"})) == 1
-    assert len(photo.photo_prints(manager, {"paper": "lustre"})) == 1
-    due = photo.photo_outings_due(manager, {"at": "2027-01-01T09:00:00Z", "within_days": "90"})
-    assert len(due) == 1
-    member_pos = photo.photo_member_position(manager, {"member_id": str(member["id"])})
-    assert member_pos["best_score_bp"] == 9_000
-    outing_pos = photo.photo_outing_position(manager, {"outing_id": str(outing["id"])})
-    assert outing_pos["checked_in"] == 1
-    board = photo.photo_leaderboard(manager, {"category": "landscape", "limit": "5"})
-    assert board[0]["score_bp"] == 9_000
-    summary = photo.photo_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-03-01T00:00:00Z"}
-    )
-    assert summary["entries"] == 1
-    quote = photo.photo_quote(
-        ctx_factory("viewer"),
-        {
-            "focal_mm": "50",
-            "sensor": "aps_c",
-            "aperture_tenths": "80",
-            "width_mm": "300",
-            "height_mm": "200",
-        },
-    )
-    assert quote["effective_focal_mm"] == 75
-    second = photo.photo_member_add(
-        manager,
-        {
-            "name": "Second Sue",
-            "email": "sue@example.org",
-            "tier": "member",
-            "joined_at": "2026-09-01T09:00:00Z",
-        },
-    )
-    spare = photo.photo_book(
-        operator, {"outing_id": str(outing["id"]), "member_id": str(second["id"])}
-    )
-    cancelled = photo.photo_booking_cancel(operator, {"booking_id": str(spare["id"])})
-    assert cancelled["status"] == "cancelled"
