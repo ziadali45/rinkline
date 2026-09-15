@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import textile_studio as textile
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -72,139 +73,187 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    catalogue = textile.textile_catalogue(ctx_factory("viewer"), {})
-    assert "floor" in catalogue["loom_kinds"]
-    loom = textile.textile_loom_add(
-        manager,
-        {
-            "code": "LOOM-9",
-            "name": "Big Floor Loom",
-            "kind": "floor",
-            "width_cm": "80",
-            "shafts": "8",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "textile studio",
+        [
+            viewer(
+                textile.textile_catalogue,
+                {},
+                save="catalogue",
+                checks=(("contains:loom_kinds", "floor"),),
+            ),
+            manager(
+                textile.textile_loom_add,
+                {
+                    "code": "LOOM-9",
+                    "name": "Big Floor Loom",
+                    "kind": "floor",
+                    "width_cm": "80",
+                    "shafts": "8",
+                },
+                save="loom",
+            ),
+            manager(
+                textile.textile_yarn_add,
+                {
+                    "code": "YARN-9",
+                    "fibre": "wool",
+                    "colour": "madder red",
+                    "grams_total": "1000",
+                    "grams_left": "1000",
+                    "price_cents_per_100g": "800",
+                },
+                save="yarn",
+            ),
+            manager(
+                textile.textile_member_add,
+                {
+                    "name": "Member Mia",
+                    "email": "mia@example.org",
+                    "tier": "member",
+                    "joined_at": "2026-09-01T09:00:00Z",
+                },
+                save="member",
+            ),
+            manager(
+                textile.textile_project_add,
+                {
+                    "member_id": ref("member"),
+                    "loom_id": ref("loom"),
+                    "title": "Winter Scarf",
+                    "width_cm": "40",
+                    "warp_cm": "200",
+                    "sett_per_cm": "6",
+                },
+                save="project",
+            ),
+            operator(
+                textile.textile_project_advance,
+                {"project_id": ref("project"), "target": "weaving"},
+                save="advanced",
+                checks=(("status", "weaving"),),
+            ),
+            operator(
+                textile.textile_book,
+                {
+                    "loom_id": ref("loom"),
+                    "member_id": ref("member"),
+                    "starts_at": "2027-01-10T10:00:00Z",
+                    "ends_at": "2027-01-10T12:00:00Z",
+                },
+                save="booking",
+                checks=(("fee_cents", 1200),),
+            ),
+            operator(
+                textile.textile_booking_checkin,
+                {"booking_id": ref("booking")},
+                save="checked",
+                checks=(("status", "checked_in"),),
+            ),
+            operator(
+                textile.textile_booking_complete,
+                {"booking_id": ref("booking")},
+                save="completed",
+                checks=(("status", "completed"),),
+            ),
+            operator(
+                textile.textile_yarn_use,
+                {
+                    "yarn_lot_id": ref("yarn"),
+                    "project_id": ref("project"),
+                    "used_at": "2027-01-12T09:00:00Z",
+                    "grams": "250",
+                },
+                save="used",
+                checks=(("grams_left", 750),),
+            ),
+            operator(
+                textile.textile_dye,
+                {
+                    "yarn_lot_id": ref("yarn"),
+                    "dyed_at": "2027-01-14T09:00:00Z",
+                    "dyer_name": "Dyer Dee",
+                    "grams": "500",
+                    "dye_grams": "20",
+                    "shade": "deep madder",
+                },
+                save="dyed",
+                checks=(("dye_bp", 400),),
+            ),
+            operator(
+                textile.textile_inspect,
+                {
+                    "loom_id": ref("loom"),
+                    "checked_at": "2027-01-15T09:00:00Z",
+                    "checker_name": "Checker Cal",
+                    "tension_bp": "8500",
+                },
+                save="inspected",
+                checks=(("passed", 1),),
+            ),
+            manager(
+                textile.textile_yarn_restock,
+                {"yarn_lot_id": ref("yarn"), "grams": "250"},
+                save="restocked",
+                checks=(("grams_left", 500),),
+            ),
+            manager(textile.textile_looms, {"kind": "floor"}, checks=(("len", 1),)),
+            manager(textile.textile_yarn, {"fibre": "wool"}, checks=(("len", 1),)),
+            manager(textile.textile_members, {"tier": "member"}, checks=(("len", 1),)),
+            manager(textile.textile_projects, {"loom_id": ref("loom")}, checks=(("len", 1),)),
+            manager(textile.textile_bookings, {"loom_id": ref("loom")}, checks=(("len", 1),)),
+            operator(
+                textile.textile_book,
+                {
+                    "loom_id": ref("loom"),
+                    "member_id": ref("member"),
+                    "starts_at": "2027-01-20T10:00:00Z",
+                    "ends_at": "2027-01-20T12:00:00Z",
+                },
+                save="spare",
+            ),
+            manager(
+                textile.textile_bookings_due,
+                {"at": "2027-01-01T09:00:00Z", "within_days": "90"},
+                save="due",
+                checks=(("len", 1),),
+            ),
+            operator(
+                textile.textile_booking_cancel,
+                {"booking_id": ref("spare")},
+                save="cancelled",
+                checks=(("status", "cancelled"),),
+            ),
+            manager(
+                textile.textile_loom_position,
+                {"loom_id": ref("loom")},
+                save="loom_pos",
+                checks=(("inspections_passed", 1),),
+            ),
+            manager(
+                textile.textile_project_position,
+                {"project_id": ref("project")},
+                save="project_pos",
+                checks=(("yarn_used_grams", 250),),
+            ),
+            manager(
+                textile.textile_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-03-01T00:00:00Z"},
+                save="summary",
+                checks=(("dye_batches", 1),),
+            ),
+            viewer(
+                textile.textile_quote,
+                {
+                    "width_cm": "40",
+                    "warp_cm": "200",
+                    "sett_per_cm": "6",
+                    "grams_per_metre": "2",
+                    "minutes": "120",
+                },
+                save="quote",
+                checks=(("warp_ends", 240),),
+            ),
+        ],
     )
-    yarn = textile.textile_yarn_add(
-        manager,
-        {
-            "code": "YARN-9",
-            "fibre": "wool",
-            "colour": "madder red",
-            "grams_total": "1000",
-            "grams_left": "1000",
-            "price_cents_per_100g": "800",
-        },
-    )
-    member = textile.textile_member_add(
-        manager,
-        {
-            "name": "Member Mia",
-            "email": "mia@example.org",
-            "tier": "member",
-            "joined_at": "2026-09-01T09:00:00Z",
-        },
-    )
-    project = textile.textile_project_add(
-        manager,
-        {
-            "member_id": str(member["id"]),
-            "loom_id": str(loom["id"]),
-            "title": "Winter Scarf",
-            "width_cm": "40",
-            "warp_cm": "200",
-            "sett_per_cm": "6",
-        },
-    )
-    advanced = textile.textile_project_advance(
-        operator, {"project_id": str(project["id"]), "target": "weaving"}
-    )
-    assert advanced["status"] == "weaving"
-    booking = textile.textile_book(
-        operator,
-        {
-            "loom_id": str(loom["id"]),
-            "member_id": str(member["id"]),
-            "starts_at": "2027-01-10T10:00:00Z",
-            "ends_at": "2027-01-10T12:00:00Z",
-        },
-    )
-    assert booking["fee_cents"] == 1_200
-    checked = textile.textile_booking_checkin(operator, {"booking_id": str(booking["id"])})
-    assert checked["status"] == "checked_in"
-    completed = textile.textile_booking_complete(operator, {"booking_id": str(booking["id"])})
-    assert completed["status"] == "completed"
-    used = textile.textile_yarn_use(
-        operator,
-        {
-            "yarn_lot_id": str(yarn["id"]),
-            "project_id": str(project["id"]),
-            "used_at": "2027-01-12T09:00:00Z",
-            "grams": "250",
-        },
-    )
-    assert used["grams_left"] == 750
-    dyed = textile.textile_dye(
-        operator,
-        {
-            "yarn_lot_id": str(yarn["id"]),
-            "dyed_at": "2027-01-14T09:00:00Z",
-            "dyer_name": "Dyer Dee",
-            "grams": "500",
-            "dye_grams": "20",
-            "shade": "deep madder",
-        },
-    )
-    assert dyed["dye_bp"] == 400
-    inspected = textile.textile_inspect(
-        operator,
-        {
-            "loom_id": str(loom["id"]),
-            "checked_at": "2027-01-15T09:00:00Z",
-            "checker_name": "Checker Cal",
-            "tension_bp": "8500",
-        },
-    )
-    assert inspected["passed"] == 1
-    restocked = textile.textile_yarn_restock(
-        manager, {"yarn_lot_id": str(yarn["id"]), "grams": "250"}
-    )
-    assert restocked["grams_left"] == 500
-    assert len(textile.textile_looms(manager, {"kind": "floor"})) == 1
-    assert len(textile.textile_yarn(manager, {"fibre": "wool"})) == 1
-    assert len(textile.textile_members(manager, {"tier": "member"})) == 1
-    assert len(textile.textile_projects(manager, {"loom_id": str(loom["id"])})) == 1
-    assert len(textile.textile_bookings(manager, {"loom_id": str(loom["id"])})) == 1
-    spare = textile.textile_book(
-        operator,
-        {
-            "loom_id": str(loom["id"]),
-            "member_id": str(member["id"]),
-            "starts_at": "2027-01-20T10:00:00Z",
-            "ends_at": "2027-01-20T12:00:00Z",
-        },
-    )
-    due = textile.textile_bookings_due(manager, {"at": "2027-01-01T09:00:00Z", "within_days": "90"})
-    assert len(due) == 1
-    cancelled = textile.textile_booking_cancel(operator, {"booking_id": str(spare["id"])})
-    assert cancelled["status"] == "cancelled"
-    loom_pos = textile.textile_loom_position(manager, {"loom_id": str(loom["id"])})
-    assert loom_pos["inspections_passed"] == 1
-    project_pos = textile.textile_project_position(manager, {"project_id": str(project["id"])})
-    assert project_pos["yarn_used_grams"] == 250
-    summary = textile.textile_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-03-01T00:00:00Z"}
-    )
-    assert summary["dye_batches"] == 1
-    quote = textile.textile_quote(
-        ctx_factory("viewer"),
-        {
-            "width_cm": "40",
-            "warp_cm": "200",
-            "sett_per_cm": "6",
-            "grams_per_metre": "2",
-            "minutes": "120",
-        },
-    )
-    assert quote["warp_ends"] == 240
