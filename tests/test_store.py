@@ -75,6 +75,46 @@ def test_unique_column_conflict(store: Store) -> None:
         make_sheet(store)
 
 
+def test_missing_foreign_key_is_typed_without_raw_sqlite_text(store: Store) -> None:
+    # wristband_purchases has no validator loading its stock row, so
+    # the reference reaches SQLite: the FK failure must surface as
+    # a typed validation error, never raw constraint text.
+    with pytest.raises(ValidationError) as caught:
+        store.add(
+            "wristband_purchases",
+            stock_id=999_999,
+            bought_at="2027-01-01T10:00:00Z",
+            bands=10,
+            cost_cents=100,
+            supplier="Bands Ltd",
+        )
+    message = str(caught.value)
+    assert "referenced record does not exist" in message
+    assert "FOREIGN KEY" not in message
+    assert "constraint" not in message.lower()
+    assert store.count("wristband_purchases") == 0
+
+
+def test_unique_race_is_typed_without_raw_sqlite_text(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Simulate the check-then-act race: the pre-check passes (as it
+    # would for a concurrent writer) and the database unique index
+    # is the arbiter on both create and update.
+    store.add("wristband_stock", colour="red", kind="paper", reorder_point=10)
+    blue = store.add("wristband_stock", colour="blue", kind="vinyl", reorder_point=10)
+    monkeypatch.setattr(store, "_check_unique", lambda *args, **kwargs: None)
+    with pytest.raises(ConflictError) as created:
+        store.add("wristband_stock", colour="red", kind="fabric", reorder_point=10)
+    assert "colour='red' already exists" in str(created.value)
+    assert "UNIQUE" not in str(created.value)
+    with pytest.raises(ConflictError) as updated:
+        store.update("wristband_stock", int(blue["id"]), {"kind": "paper"})
+    assert "kind='paper' already exists" in str(updated.value)
+    assert "UNIQUE" not in str(updated.value)
+    assert store.get("wristband_stock", int(blue["id"]))["kind"] == "vinyl"
+
+
 def test_immutable_field_cannot_change(store: Store, sheet: Record) -> None:
     session = store.create(
         "sessions",

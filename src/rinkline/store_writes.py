@@ -68,6 +68,35 @@ class WriteQueries:
             if clash is not None and clash["id"] != exclude_id:
                 raise ConflictError(f"{spec.table} {column}={values[column]!r} already exists")
 
+    def _integrity_error(
+        self, spec: Spec, values: Record, exclude_id: int | None, exc: sqlite3.IntegrityError
+    ) -> ConflictError | ValidationError:
+        """Map a database integrity failure to a typed, raw-free error.
+
+        The pre-checks above are check-then-act: a concurrent writer
+        can land the same unique value (or the referenced row can be
+        absent in a slice whose validator never loads it) between
+        check and INSERT/UPDATE, and then SQLite is the arbiter.
+        Its message names tables and constraint internals, so it is
+        classified here and never surfaced: a foreign-key failure is
+        the operator's bad reference (validation), a unique failure
+        is a clash with current state (conflict, naming the column
+        the same way :meth:`_check_unique` does when it can be
+        found), and any other constraint is a refused value.
+        """
+        text = str(exc)
+        if "FOREIGN KEY" in text:
+            return ValidationError(f"{spec.table}: a referenced record does not exist")
+        if "UNIQUE" in text:
+            for column in spec.unique:
+                if values.get(column) is None:
+                    continue
+                clash = self.find(spec.table, **{column: values[column]})
+                if clash is not None and clash["id"] != exclude_id:
+                    return ConflictError(f"{spec.table} {column}={values[column]!r} already exists")
+            return ConflictError(f"{spec.table}: a unique value already exists")
+        return ValidationError(f"{spec.table}: a value violates a database constraint")
+
     def create(self, table: str, values: Mapping[str, Any]) -> Record:
         with self.transaction():
             return self._create(table, values)
@@ -97,11 +126,14 @@ class WriteQueries:
         columns = [item.name for item in spec.fields]
         placeholders = ", ".join("?" for _ in columns)
         quoted = ", ".join(_q(name) for name in columns)
-        cursor = self.conn.execute(
-            f"INSERT INTO {_q(table)} ({quoted}, created_at, updated_at)"
-            f" VALUES ({placeholders}, ?, ?)",
-            [prepared[name] for name in columns] + [stamp, stamp],
-        )
+        try:
+            cursor = self.conn.execute(
+                f"INSERT INTO {_q(table)} ({quoted}, created_at, updated_at)"
+                f" VALUES ({placeholders}, ?, ?)",
+                [prepared[name] for name in columns] + [stamp, stamp],
+            )
+        except sqlite3.IntegrityError as exc:
+            raise self._integrity_error(spec, prepared, None, exc) from None
         return self.get(table, int(cursor.lastrowid or 0))
 
     def update(self, table: str, record_id: int, values: Mapping[str, Any]) -> Record:
@@ -125,10 +157,13 @@ class WriteQueries:
             merged = self._prepare(spec, merged, partial=False)
         self._check_unique(spec, merged, exclude_id=record_id)
         assignments = ", ".join(f"{_q(name)} = ?" for name in merged)
-        self.conn.execute(
-            f"UPDATE {_q(table)} SET {assignments}, updated_at = ? WHERE id = ?",
-            [*merged.values(), now_text(), record_id],
-        )
+        try:
+            self.conn.execute(
+                f"UPDATE {_q(table)} SET {assignments}, updated_at = ? WHERE id = ?",
+                [*merged.values(), now_text(), record_id],
+            )
+        except sqlite3.IntegrityError as exc:
+            raise self._integrity_error(spec, merged, record_id, exc) from None
         return self.get(table, record_id)
 
     def _assert_transition(self, spec: Spec, current: str, target: str) -> None:

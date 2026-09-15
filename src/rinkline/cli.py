@@ -170,9 +170,14 @@ def run(argv: list[str]) -> Any:
             raise
         except sqlite3.Error as exc:
             # A storage failure is still an audited, typed failure:
-            # it must not escape as a bare traceback with no audit row.
+            # it must not escape as a bare traceback with no audit
+            # row, and the raw SQLite text (table and constraint
+            # internals) stays in the chained cause for logs, never
+            # in the rendered message. Integrity failures on store
+            # writes are already mapped to typed errors there; this
+            # is the backstop for every other database failure.
             record_audit(conn, actor.name, command_name, "error", "storage")
-            raise StorageError(f"database error during {command_name}: {exc}") from exc
+            raise StorageError(f"database error during {command_name}") from exc
         except Exception as exc:
             # Anything else is a bug, not an operator error: audit
             # it, log the type for Sentry, and render a typed
