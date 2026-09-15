@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface, viewer
 from rinkline import seed_library as seed
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -177,91 +178,120 @@ def test_cli_handlers_wire_through_registry(store: Store, ctx_factory: Ctx) -> N
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    variety = seed.seed_variety_add(
-        manager,
-        {
-            "code": "TOM-2",
-            "name": "Gardener's Delight",
-            "family": "solanum",
-            "sow_from_month": "2",
-            "sow_to_month": "4",
-            "packet_grams": "5",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "seed library",
+        [
+            manager(
+                seed.seed_variety_add,
+                {
+                    "code": "TOM-2",
+                    "name": "Gardener's Delight",
+                    "family": "solanum",
+                    "sow_from_month": "2",
+                    "sow_to_month": "4",
+                    "packet_grams": "5",
+                },
+                save="variety",
+            ),
+            manager(
+                seed.seed_packet_add,
+                {
+                    "variety_id": ref("variety"),
+                    "packed_year": "2025",
+                    "packets": "10",
+                    "fresh_viability_bp": "9000",
+                    "donor_name": "Donor Dee",
+                },
+                save="packet",
+            ),
+            manager(
+                seed.seed_member_add,
+                {
+                    "name": "Member Mia",
+                    "email": "mia@example.org",
+                    "tier": "borrower",
+                    "joined_at": "2026-01-01T09:00:00Z",
+                },
+                save="member",
+            ),
+            operator(
+                seed.seed_borrow,
+                {
+                    "packet_id": ref("packet"),
+                    "member_id": ref("member"),
+                    "packets": "5",
+                    "borrowed_at": "2027-01-10T09:00:00Z",
+                    "due_at": "2027-10-01T09:00:00Z",
+                },
+                save="loan",
+                checks=(("packets_left", 5),),
+            ),
+            operator(
+                seed.seed_return,
+                {
+                    "loan_id": ref("loan"),
+                    "returned_at": "2027-09-01T09:00:00Z",
+                    "returned_grams": "500",
+                    "at_year": "2027",
+                },
+                save="returned",
+                checks=(("credit_grams", 370),),
+            ),
+            operator(
+                seed.seed_germination_test,
+                {
+                    "packet_id": ref("packet"),
+                    "tested_at": "2027-01-12T09:00:00Z",
+                    "tester_name": "tester-one",
+                    "sown": "20",
+                    "sprouted": "17",
+                },
+                save="test",
+                checks=(("germination_bp", 8500),),
+            ),
+            manager(
+                seed.seed_packet_restock,
+                {"packet_id": ref("packet"), "packets": "5"},
+                save="restocked",
+                checks=(("packets", 15),),
+            ),
+            manager(seed.seed_varieties, {"family": "solanum"}, checks=(("len", 1),)),
+            manager(seed.seed_packets, {"variety_id": ref("variety")}, checks=(("len", 1),)),
+            manager(seed.seed_members, {"tier": "borrower"}, checks=(("len", 1),)),
+            manager(seed.seed_loans, {"status": "returned"}, checks=(("len", 1),)),
+            manager(
+                seed.seed_viability,
+                {"packet_id": ref("packet"), "at_year": "2027"},
+                save="viability",
+                checks=(("viability_bp", 7400),),
+            ),
+            viewer(seed.seed_sowable, {"month": "3"}, save="sowable", checks=(("len", 1),)),
+            manager(
+                seed.seed_position,
+                {"variety_id": ref("variety"), "at_year": "2027"},
+                save="position",
+                checks=(("packets_total", 15),),
+            ),
+            manager(
+                seed.seed_summary_cmd,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("loans", 1),),
+            ),
+            viewer(
+                seed.seed_quote,
+                {
+                    "family": "brassica",
+                    "fresh_bp": "9000",
+                    "years_stored": "2",
+                    "harvest_grams": "47",
+                },
+                save="quote",
+                checks=(("viability_bp", 8200),),
+            ),
+        ],
     )
-    packet = seed.seed_packet_add(
-        manager,
-        {
-            "variety_id": str(variety["id"]),
-            "packed_year": "2025",
-            "packets": "10",
-            "fresh_viability_bp": "9000",
-            "donor_name": "Donor Dee",
-        },
-    )
-    member = seed.seed_member_add(
-        manager,
-        {
-            "name": "Member Mia",
-            "email": "mia@example.org",
-            "tier": "borrower",
-            "joined_at": "2026-01-01T09:00:00Z",
-        },
-    )
-    loan = seed.seed_borrow(
-        operator,
-        {
-            "packet_id": str(packet["id"]),
-            "member_id": str(member["id"]),
-            "packets": "5",
-            "borrowed_at": "2027-01-10T09:00:00Z",
-            "due_at": "2027-10-01T09:00:00Z",
-        },
-    )
-    assert loan["packets_left"] == 5
-    returned = seed.seed_return(
-        operator,
-        {
-            "loan_id": str(loan["id"]),
-            "returned_at": "2027-09-01T09:00:00Z",
-            "returned_grams": "500",
-            "at_year": "2027",
-        },
-    )
-    assert returned["credit_grams"] == 370
-    test = seed.seed_germination_test(
-        operator,
-        {
-            "packet_id": str(packet["id"]),
-            "tested_at": "2027-01-12T09:00:00Z",
-            "tester_name": "tester-one",
-            "sown": "20",
-            "sprouted": "17",
-        },
-    )
-    assert test["germination_bp"] == 8_500
-    restocked = seed.seed_packet_restock(manager, {"packet_id": str(packet["id"]), "packets": "5"})
-    assert restocked["packets"] == 15
-    assert len(seed.seed_varieties(manager, {"family": "solanum"})) == 1
-    assert len(seed.seed_packets(manager, {"variety_id": str(variety["id"])})) == 1
-    assert len(seed.seed_members(manager, {"tier": "borrower"})) == 1
-    assert len(seed.seed_loans(manager, {"status": "returned"})) == 1
-    viability = seed.seed_viability(manager, {"packet_id": str(packet["id"]), "at_year": "2027"})
-    assert viability["viability_bp"] == 7_400
-    sowable = seed.seed_sowable(ctx_factory("viewer"), {"month": "3"})
-    assert len(sowable) == 1
-    position = seed.seed_position(manager, {"variety_id": str(variety["id"]), "at_year": "2027"})
-    assert position["packets_total"] == 15
-    summary = seed.seed_summary_cmd(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["loans"] == 1
-    quote = seed.seed_quote(
-        ctx_factory("viewer"),
-        {"family": "brassica", "fresh_bp": "9000", "years_stored": "2", "harvest_grams": "47"},
-    )
-    assert quote["viability_bp"] == 8_200
 
 
 def test_viability_and_sowing_edges(store: Store) -> None:
