@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cli_surface import manager, operator, ref, run_cli_surface
 from rinkline import rowing_club as rowing
 from rinkline.auth import require_permission
 from rinkline.commands import Context
@@ -177,77 +178,89 @@ def test_permissions_sensitive_manager(ctx_factory: Ctx) -> None:
 
 
 def test_cli_full_surface(store: Store, ctx_factory: Ctx) -> None:
-    manager = ctx_factory("manager")
-    operator = ctx_factory("operator")
-    boat = rowing.boat_add(
-        manager,
-        {
-            "code": "ROW-C",
-            "name": "Cli Four",
-            "boat_class": "four",
-            "weight_grams": "50000",
-            "span_mm": "1640",
-        },
+    run_cli_surface(
+        ctx_factory,
+        "rowing club",
+        [
+            manager(
+                rowing.boat_add,
+                {
+                    "code": "ROW-C",
+                    "name": "Cli Four",
+                    "boat_class": "four",
+                    "weight_grams": "50000",
+                    "span_mm": "1640",
+                },
+                save="boat",
+            ),
+            operator(
+                rowing.outing_plan,
+                {
+                    "boat_id": ref("boat"),
+                    "starts_at": START,
+                    "ends_at": END,
+                    "crew_kind": "experienced",
+                    "member_kind": "member",
+                    "flow_cm_s": "80",
+                    "wind_kmh": "15",
+                },
+                save="outing",
+            ),
+            *(
+                operator(
+                    rowing.seat_assign,
+                    {
+                        "outing_id": ref("outing"),
+                        "seat_number": str(seat),
+                        "rower_name": f"Rower {seat}",
+                        "role": "rower",
+                        "weight_grams": "80000",
+                    },
+                )
+                for seat in range(1, 5)
+            ),
+            operator(
+                rowing.seat_assign,
+                {
+                    "outing_id": ref("outing"),
+                    "seat_number": "0",
+                    "rower_name": "Cox Kim",
+                    "role": "cox",
+                    "weight_grams": "55000",
+                },
+            ),
+            operator(rowing.launch, {"id": ref("outing")}, checks=(("status", "launched"),)),
+            operator(rowing.complete, {"id": ref("outing")}, checks=(("status", "completed"),)),
+            operator(
+                rowing.erg,
+                {
+                    "rower_name": "Sam",
+                    "distance_m": "2000",
+                    "seconds": "420",
+                    "tested_at": "2027-01-05T08:00:00Z",
+                },
+                save="erg",
+                checks=(("split_seconds", 105),),
+            ),
+            manager(
+                rowing.quote,
+                {"boat_class": "four", "member_kind": "member", "minutes": "60"},
+                checks=(("fee_cents", 1800),),
+            ),
+            manager(
+                rowing.list_boats,
+                {"boat_class": "four"},
+                save="boats",
+                checks=(("list:code", ["ROW-C"]),),
+            ),
+            manager(
+                rowing.summary,
+                {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"},
+                save="summary",
+                checks=(("outings", 1),),
+            ),
+        ],
     )
-    boat_id = str(boat["id"])
-    outing = rowing.outing_plan(
-        operator,
-        {
-            "boat_id": boat_id,
-            "starts_at": START,
-            "ends_at": END,
-            "crew_kind": "experienced",
-            "member_kind": "member",
-            "flow_cm_s": "80",
-            "wind_kmh": "15",
-        },
-    )
-    outing_id = str(outing["id"])
-    for seat in range(1, 5):
-        rowing.seat_assign(
-            operator,
-            {
-                "outing_id": outing_id,
-                "seat_number": str(seat),
-                "rower_name": f"Rower {seat}",
-                "role": "rower",
-                "weight_grams": "80000",
-            },
-        )
-    rowing.seat_assign(
-        operator,
-        {
-            "outing_id": outing_id,
-            "seat_number": "0",
-            "rower_name": "Cox Kim",
-            "role": "cox",
-            "weight_grams": "55000",
-        },
-    )
-    assert rowing.launch(operator, {"id": outing_id})["status"] == "launched"
-    assert rowing.complete(operator, {"id": outing_id})["status"] == "completed"
-    erg = rowing.erg(
-        operator,
-        {
-            "rower_name": "Sam",
-            "distance_m": "2000",
-            "seconds": "420",
-            "tested_at": "2027-01-05T08:00:00Z",
-        },
-    )
-    assert erg["split_seconds"] == 105
-    assert (
-        rowing.quote(manager, {"boat_class": "four", "member_kind": "member", "minutes": "60"})[
-            "fee_cents"
-        ]
-        == 1_800
-    )
-    boats = rowing.list_boats(manager, {"boat_class": "four"})
-    assert [row["code"] for row in boats] == ["ROW-C"]
-    summary = rowing.summary(
-        manager, {"from": "2027-01-01T00:00:00Z", "to": "2027-02-01T00:00:00Z"}
-    )
-    assert summary["outings"] == 1
 
 
 def test_erg_personal_best_and_missing(store: Store) -> None:
