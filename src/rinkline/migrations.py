@@ -85,6 +85,7 @@ from rinkline.migrations_studio_field import STUDIO_FIELD_ROWS
 from rinkline.migrations_subfloor_lighting_mascot_insurance import (
     SUBFLOOR_LIGHTING_MASCOT_INSURANCE_ROWS,
 )
+from rinkline.migrations_unique_indexes import UNIQUE_INDEX_ROWS
 from rinkline.migrations_venue import VENUE_ROWS
 from rinkline.migrations_venue_last import VENUE_LAST_ROWS
 from rinkline.migrations_venue_next import VENUE_NEXT_ROWS
@@ -174,6 +175,7 @@ _ROWS = (
     + CUE_GREEN_PITCH_COURT_ROWS
     + STONE_CUBE_TRY_DIAMOND_ROWS
     + PASS_CORNER_ARC_THROW_ROWS
+    + UNIQUE_INDEX_ROWS
 )
 
 MIGRATIONS: tuple[Migration, ...] = tuple(Migration(*row) for row in _ROWS)

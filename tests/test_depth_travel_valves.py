@@ -189,7 +189,7 @@ def test_shipped_migration_sql_matches_pinned_checksums(conn: sqlite3.Connection
         int(row["version"]): (str(row["name"]), str(row["checksum"]))
         for row in conn.execute("SELECT version, name, checksum FROM schema_migrations")
     }
-    assert len(MIGRATIONS) == 314
+    assert len(MIGRATIONS) == 315
     assert len(stored) == len(MIGRATIONS)
     folded = []
     for position, shipped in enumerate(MIGRATIONS, start=1):
@@ -199,4 +199,4 @@ def test_shipped_migration_sql_matches_pinned_checksums(conn: sqlite3.Connection
         assert stored[shipped.version] == (shipped.name, rendered)
         folded.append(f"{shipped.version}:{shipped.name}:{rendered}")
     digest = hashlib.sha256("\n".join(folded).encode("utf-8")).hexdigest()
-    assert digest == "b3d702431be71b472bcf84523536be7da4d0052cf8b531932d8f847fd9ce31dc"
+    assert digest == "8ebf83121b44c8b1f59e6f1db8d062b5f4834df9cf902ad08839c5fc7189ec6c"
