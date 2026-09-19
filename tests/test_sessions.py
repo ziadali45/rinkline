@@ -138,3 +138,22 @@ def test_refund_only_before_start(
             ctx_factory("manager"), {"id": str(live_admission["id"]), "at": "2027-01-03T18:00:00Z"}
         )
     assert store.get("admissions", int(live_admission["id"]))["status"] == "admitted"
+
+
+def test_waitlist_position_counts_rows_ahead_in_sql(
+    ctx_factory: Callable[[str], Context], sheet: Record, store: Store
+) -> None:
+    session = add(ctx_factory, sheet, capacity="1")
+    sessions.admit(
+        ctx_factory("operator"),
+        {"session_id": str(session["id"]), "skater_name": "Sam", "category": "adult"},
+    )
+    session_id = int(session["id"])
+    first = sessions.join_waitlist(store, session_id, "Jo", "adult", "2026-12-26T10:00:00Z")
+    assert first["position"] == 1
+    # Same joined_at as Jo: the later row queues behind her.
+    tied = sessions.join_waitlist(store, session_id, "Kim", "adult", "2026-12-26T10:00:00Z")
+    assert tied["position"] == 2
+    # An earlier joined_at jumps ahead of both waiting rows.
+    early = sessions.join_waitlist(store, session_id, "Ash", "adult", "2026-12-26T09:00:00Z")
+    assert early["position"] == 1

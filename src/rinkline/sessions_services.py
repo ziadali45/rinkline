@@ -90,10 +90,17 @@ def join_waitlist(
             "joined_at": joined_at,
         },
     )
-    waiting = store.list(
-        "session_waitlist", where={"session_id": session_id, "status": "waiting"}, order="joined_at"
-    )
-    entry["position"] = [row["id"] for row in waiting].index(entry["id"]) + 1
+    # Position is one bound aggregate, not the whole waiting list
+    # loaded to find this row in Python: rows ahead are those that
+    # joined earlier, ties broken by id (the FIFO order the list
+    # read returned), plus this row itself.
+    ahead = store.conn.execute(
+        "SELECT COUNT(*) FROM session_waitlist"
+        " WHERE session_id = ? AND status = 'waiting'"
+        " AND (joined_at < ? OR (joined_at = ? AND id < ?))",
+        (session_id, entry["joined_at"], entry["joined_at"], entry["id"]),
+    ).fetchone()[0]
+    entry["position"] = int(ahead) + 1
     return entry
 
 
@@ -103,7 +110,10 @@ def promote_waitlist(store: Store, session_id: int, at: datetime) -> Record:
     if places_left(store, session) < 1:
         raise ConflictError(f"session #{session_id} is still full")
     waiting = store.list(
-        "session_waitlist", where={"session_id": session_id, "status": "waiting"}, order="joined_at"
+        "session_waitlist",
+        where={"session_id": session_id, "status": "waiting"},
+        order="joined_at",
+        limit=1,
     )
     if not waiting:
         raise ConflictError(f"session #{session_id} waitlist is empty")
