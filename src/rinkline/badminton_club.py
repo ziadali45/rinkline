@@ -19,13 +19,15 @@ from rinkline import commands
 from rinkline.badminton_club_domain import (
     BOOKING_SPEC,
     COURT_SPEC,
-    COURT_SURFACES,
     GAME_SPEC,
-    MATCH_FORMATS,
     MATCH_SPEC,
-    PLAYER_GRADES,
     RACKET_SPEC,
     SPECS,
+)
+from rinkline.badminton_club_scoring import (
+    COURT_SURFACES,
+    MATCH_FORMATS,
+    PLAYER_GRADES,
     cancellation_refund_cents,
     court_fee_cents,
     game_score_legal,

@@ -4,42 +4,24 @@ Constants and rules: rally scoring to twenty-one with the
 two-point margin and thirty cap, shuttle speed ratings from
 hall temperature, string tension bands by player grade,
 court fees by peak band, ladder points, validators, and
-specs. The transactional half lives in
-``badminton_club_services``.
+specs. Scoring constants and functions are defined in
+``badminton_club_scoring`` and imported from there by callers;
+this module only declares the specs. The transactional half
+lives in ``badminton_club_services``.
 """
 
 from __future__ import annotations
 
-from rinkline.badminton_club_scoring import COURT_SURFACES as COURT_SURFACES
-from rinkline.badminton_club_scoring import GAME_CAP as GAME_CAP
-from rinkline.badminton_club_scoring import GAME_TARGET as GAME_TARGET
-from rinkline.badminton_club_scoring import GAMES_TO_WIN as GAMES_TO_WIN
-from rinkline.badminton_club_scoring import HALF_HOUR_CENTS as HALF_HOUR_CENTS
-from rinkline.badminton_club_scoring import MATCH_FORMATS as MATCH_FORMATS
-from rinkline.badminton_club_scoring import PEAK_START_HOUR as PEAK_START_HOUR
-from rinkline.badminton_club_scoring import PLAYER_GRADES as PLAYER_GRADES
-from rinkline.badminton_club_scoring import REFUND_TIERS as REFUND_TIERS
-from rinkline.badminton_club_scoring import SHUTTLE_GRAMS as SHUTTLE_GRAMS
-from rinkline.badminton_club_scoring import SPEED_BANDS as SPEED_BANDS
-from rinkline.badminton_club_scoring import TENSION_LBS as TENSION_LBS
-from rinkline.badminton_club_scoring import _check_court_booking as _check_court_booking
-from rinkline.badminton_club_scoring import _check_game as _check_game
-from rinkline.badminton_club_scoring import _check_match as _check_match
-from rinkline.badminton_club_scoring import _check_racket as _check_racket
-from rinkline.badminton_club_scoring import cancellation_refund_cents as cancellation_refund_cents
-from rinkline.badminton_club_scoring import court_fee_cents as court_fee_cents
-from rinkline.badminton_club_scoring import game_score_legal as game_score_legal
-from rinkline.badminton_club_scoring import game_winner as game_winner
-from rinkline.badminton_club_scoring import grip_size as grip_size
-from rinkline.badminton_club_scoring import ladder_points as ladder_points
-from rinkline.badminton_club_scoring import peak_band as peak_band
-from rinkline.badminton_club_scoring import quote_badminton as quote_badminton
-from rinkline.badminton_club_scoring import rally_seconds_estimate as rally_seconds_estimate
-from rinkline.badminton_club_scoring import restring_due_hours as restring_due_hours
-from rinkline.badminton_club_scoring import shuttle_speed as shuttle_speed
-from rinkline.badminton_club_scoring import shuttle_tube_cents as shuttle_tube_cents
-from rinkline.badminton_club_scoring import shuttles_grams as shuttles_grams
-from rinkline.badminton_club_scoring import tension_ok as tension_ok
+from rinkline.badminton_club_scoring import (
+    COURT_SURFACES,
+    GAME_CAP,
+    MATCH_FORMATS,
+    PLAYER_GRADES,
+    _check_court_booking,
+    _check_game,
+    _check_match,
+    _check_racket,
+)
 from rinkline.store import count, money, ref, spec, stamp, status, text
 from rinkline.store_spec import SERVICE_TRANSITIONS, specs_of
 

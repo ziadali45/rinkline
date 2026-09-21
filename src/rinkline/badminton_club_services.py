@@ -1,7 +1,7 @@
 """Service layer for badminton_club: transactional domain logic.
 
-Scoring, shuttle speeds, tension bands, fees, and specs live
-in ``badminton_club_domain``; this module keeps courts,
+Scoring, shuttle speeds, tension bands, and fees live in
+``badminton_club_scoring`` (specs in ``badminton_club_domain``); this module keeps courts,
 bookings, matches, games, and rackets, with the match winner
 counted in SQL inside the game transaction so a third game
 can never follow a two-game sweep.
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from rinkline.badminton_club_domain import (
+from rinkline.badminton_club_scoring import (
     COURT_SURFACES,
     GAMES_TO_WIN,
     MATCH_FORMATS,
@@ -229,13 +229,40 @@ def badminton_summary(store: Store, start: datetime, end: datetime) -> Record:
 
 
 def player_matches(store: Store, player_name: str) -> Record:
-    """One player's matches on either side, counted in SQL."""
-    home = store.list_lower("badminton_matches", "home_name", player_name, order="id")
-    away = store.list_lower("badminton_matches", "away_name", player_name, order="id")
+    """One player's matches on either side, counted in SQL.
+
+    The counts are one bound aggregate over both sides (a player
+    named on both sides of one match counts on each, exactly as
+    the two list reads summed), and the match rows themselves are
+    one UNION ALL of the two sides in id order instead of two
+    loads merged and sorted in Python.
+    """
+    totals = store.conn.execute(
+        "SELECT"
+        " COALESCE(SUM(CASE WHEN lower(home_name) = lower(?) THEN 1 ELSE 0 END), 0)"
+        " AS home_matches,"
+        " COALESCE(SUM(CASE WHEN lower(away_name) = lower(?) THEN 1 ELSE 0 END), 0)"
+        " AS away_matches,"
+        " COALESCE(SUM(CASE WHEN lower(home_name) = lower(?)"
+        " AND status = 'completed' THEN 1 ELSE 0 END), 0)"
+        " + COALESCE(SUM(CASE WHEN lower(away_name) = lower(?)"
+        " AND status = 'completed' THEN 1 ELSE 0 END), 0) AS completed"
+        " FROM badminton_matches"
+        " WHERE lower(home_name) = lower(?) OR lower(away_name) = lower(?)",
+        (player_name,) * 6,
+    ).fetchone()
+    rows = store.conn.execute(
+        "SELECT * FROM ("
+        " SELECT * FROM badminton_matches WHERE lower(home_name) = lower(?)"
+        " UNION ALL"
+        " SELECT * FROM badminton_matches WHERE lower(away_name) = lower(?)"
+        ") ORDER BY id",
+        (player_name, player_name),
+    )
     return {
         "player_name": player_name,
-        "home_matches": len(home),
-        "away_matches": len(away),
-        "matches": sorted(home + away, key=lambda row: int(row["id"])),
-        "completed": len([row for row in home + away if row["status"] == "completed"]),
+        "home_matches": int(totals["home_matches"]),
+        "away_matches": int(totals["away_matches"]),
+        "matches": [dict(row) for row in rows],
+        "completed": int(totals["completed"]),
     }
