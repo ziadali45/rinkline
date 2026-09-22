@@ -17,100 +17,101 @@ Rules unique to this slice:
 
 from __future__ import annotations
 
-from rinkline import commands as commands
-from rinkline.command_delegates import CLUB_EXPORTS as CLUB_EXPORTS
+from rinkline import commands
 from rinkline.command_delegates import finish_void_cancel_delegates as _finish_void_cancel_delegates
-from rinkline.command_delegates import player_lifecycle_rows as player_lifecycle_rows
-from rinkline.command_delegates import position_delegates as position_delegates
-from rinkline.command_delegates import team_lifecycle_rows as team_lifecycle_rows
-from rinkline.hockey_club_domain import CARD_KINDS as CARD_KINDS
-from rinkline.hockey_club_domain import CARD_SPEC as CARD_SPEC
-from rinkline.hockey_club_domain import CARD_SUSPENSION_MINUTES as CARD_SUSPENSION_MINUTES
-from rinkline.hockey_club_domain import CORNER_SPEC as CORNER_SPEC
-from rinkline.hockey_club_domain import DRAW_POINTS as DRAW_POINTS
-from rinkline.hockey_club_domain import GOAL_KINDS as GOAL_KINDS
-from rinkline.hockey_club_domain import GOAL_SPEC as GOAL_SPEC
-from rinkline.hockey_club_domain import MATCH_MINUTES as MATCH_MINUTES
-from rinkline.hockey_club_domain import MATCH_SPEC as MATCH_SPEC
-from rinkline.hockey_club_domain import MEMBER_KINDS as MEMBER_KINDS
-from rinkline.hockey_club_domain import PITCH_SPEC as PITCH_SPEC
-from rinkline.hockey_club_domain import PITCH_SURFACES as PITCH_SURFACES
-from rinkline.hockey_club_domain import PLAYER_SPEC as PLAYER_SPEC
-from rinkline.hockey_club_domain import POSITIONS as POSITIONS
-from rinkline.hockey_club_domain import QUARTER_MINUTES as QUARTER_MINUTES
-from rinkline.hockey_club_domain import QUARTERS as QUARTERS
-from rinkline.hockey_club_domain import SPECS as SPECS
-from rinkline.hockey_club_domain import STICK_BOWS as STICK_BOWS
-from rinkline.hockey_club_domain import STICK_SPEC as STICK_SPEC
-from rinkline.hockey_club_domain import TEAM_SPEC as TEAM_SPEC
-from rinkline.hockey_club_domain import WIN_POINTS as WIN_POINTS
-from rinkline.hockey_club_domain import cancellation_refund_cents as cancellation_refund_cents
-from rinkline.hockey_club_domain import card_rate_bp as card_rate_bp
-from rinkline.hockey_club_domain import card_return_minute as card_return_minute
-from rinkline.hockey_club_domain import corner_goal_share_bp as corner_goal_share_bp
-from rinkline.hockey_club_domain import league_points as league_points
-from rinkline.hockey_club_domain import match_fee_cents as match_fee_cents
-from rinkline.hockey_club_domain import penalty_corner_bp as penalty_corner_bp
-from rinkline.hockey_club_domain import quarter_of as quarter_of
-from rinkline.hockey_club_domain import quote_hockey as quote_hockey
-from rinkline.hockey_club_domain import result_band as result_band
-from rinkline.hockey_club_domain import scorer_share_bp as scorer_share_bp
-from rinkline.hockey_club_domain import strike_rate_bp as strike_rate_bp
-from rinkline.hockey_club_domain import suspension_minutes as suspension_minutes
-from rinkline.hockey_club_reports import goals_by_kind as goals_by_kind
-from rinkline.hockey_club_reports import hockey_summary as hockey_summary
-from rinkline.hockey_club_reports import league_table as _league_table
-from rinkline.hockey_club_reports import league_table as league_table
-from rinkline.hockey_club_reports import match_position as match_position
-from rinkline.hockey_club_reports import matches_by_surface as matches_by_surface
-from rinkline.hockey_club_reports import player_position as player_position
-from rinkline.hockey_club_reports import recent_goals as recent_goals
-from rinkline.hockey_club_reports import team_position as team_position
-from rinkline.hockey_club_services import add_pitch as add_pitch
-from rinkline.hockey_club_services import add_player as add_player
-from rinkline.hockey_club_services import add_stick as add_stick
-from rinkline.hockey_club_services import add_team as add_team
-from rinkline.hockey_club_services import cancel_match as cancel_match
-from rinkline.hockey_club_services import finish_match as finish_match
-from rinkline.hockey_club_services import record_card as record_card
-from rinkline.hockey_club_services import record_corner as record_corner
-from rinkline.hockey_club_services import record_goal as record_goal
-from rinkline.hockey_club_services import schedule_match as schedule_match
-from rinkline.hockey_club_services import start_match as start_match
-from rinkline.hockey_club_services import void_goal as void_goal
-
-__all__ = sorted(
-    [
-        *CLUB_EXPORTS,
-        "CARD_KINDS",
-        "CARD_SPEC",
-        "CARD_SUSPENSION_MINUTES",
-        "CORNER_SPEC",
-        "GOAL_KINDS",
-        "PITCH_SPEC",
-        "PITCH_SURFACES",
-        "QUARTERS",
-        "QUARTER_MINUTES",
-        "STICK_BOWS",
-        "STICK_SPEC",
-        "add_pitch",
-        "add_stick",
-        "card_rate_bp",
-        "card_return_minute",
-        "corner_goal_share_bp",
-        "goals_by_kind",
-        "hockey_summary",
-        "penalty_corner_bp",
-        "quarter_of",
-        "quote_hockey",
-        "record_card",
-        "record_corner",
-        "result_band",
-        "scorer_share_bp",
-        "strike_rate_bp",
-        "suspension_minutes",
-    ]
+from rinkline.command_delegates import (
+    player_lifecycle_rows,
+    position_delegates,
+    team_lifecycle_rows,
 )
+from rinkline.hockey_club_domain import (
+    CARD_KINDS,
+    GOAL_KINDS,
+    MEMBER_KINDS,
+    PITCH_SURFACES,
+    POSITIONS,
+    SPECS,
+    STICK_BOWS,
+    cancellation_refund_cents,
+    card_rate_bp,
+    card_return_minute,
+    corner_goal_share_bp,
+    league_points,
+    match_fee_cents,
+    penalty_corner_bp,
+    quarter_of,
+    quote_hockey,
+    result_band,
+    scorer_share_bp,
+    strike_rate_bp,
+    suspension_minutes,
+)
+from rinkline.hockey_club_reports import (
+    goals_by_kind,
+    hockey_summary,
+    league_table,
+    match_position,
+    matches_by_surface,
+    player_position,
+    recent_goals,
+    team_position,
+)
+from rinkline.hockey_club_services import (
+    add_pitch,
+    add_player,
+    add_stick,
+    add_team,
+    cancel_match,
+    finish_match,
+    record_card,
+    record_corner,
+    record_goal,
+    schedule_match,
+    start_match,
+    void_goal,
+)
+
+# Public surface: the registry contract (SPECS, COMMANDS) plus the
+# service/report/domain names callers actually use. Spec and
+# constant re-exports nothing imported are gone; those live in
+# ``hockey_club_domain`` for anyone who needs them.
+__all__ = [
+    "COMMANDS",
+    "SPECS",
+    "add_pitch",
+    "add_player",
+    "add_stick",
+    "add_team",
+    "cancel_match",
+    "cancellation_refund_cents",
+    "card_rate_bp",
+    "card_return_minute",
+    "corner_goal_share_bp",
+    "finish_match",
+    "goals_by_kind",
+    "hockey_summary",
+    "league_points",
+    "league_table",
+    "match_fee_cents",
+    "match_position",
+    "matches_by_surface",
+    "penalty_corner_bp",
+    "player_position",
+    "quarter_of",
+    "quote_hockey",
+    "recent_goals",
+    "record_card",
+    "record_corner",
+    "record_goal",
+    "result_band",
+    "schedule_match",
+    "scorer_share_bp",
+    "start_match",
+    "strike_rate_bp",
+    "suspension_minutes",
+    "team_position",
+    "void_goal",
+]
 
 catalogue = commands.catalogue_of(
     member_kinds=MEMBER_KINDS,
@@ -188,7 +189,7 @@ match_finish, goal_void, match_cancel = _finish_void_cancel_delegates(
     finish_match, void_goal, cancel_match
 )
 position, team, player, table = position_delegates(
-    match_position, team_position, player_position, _league_table
+    match_position, team_position, player_position, league_table
 )
 quote = commands.calculator(quote_hockey, "green_cards:int", "yellow_cards:int", "member_kind")
 recent = commands.delegate(recent_goals, "limit:int")
