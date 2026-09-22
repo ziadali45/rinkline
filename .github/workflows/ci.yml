@@ -23,7 +23,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install -e ".[dev]"
+      - name: Install dev tools
+        run: pip install coverage mypy pip-audit ruff ".[dev]"
       - name: Lint
         run: ruff check src tests scripts
       - name: Format check
