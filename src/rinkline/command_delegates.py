@@ -5,8 +5,7 @@ from the factories that build handlers for it: the delegate spec
 grammar (required, typed, optional, window, payment, attribution)
 and the create/list/show/transition shapes, each deriving its
 documented options from the same declaration that parses argv.
-``command_factories`` re-exports every name so ``commands`` keeps
-one import surface.
+``commands`` imports the factories from here directly.
 """
 
 from __future__ import annotations

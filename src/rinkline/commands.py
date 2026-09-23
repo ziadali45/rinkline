@@ -46,7 +46,7 @@ from rinkline.command_args import (
     total_cents,
     window_rows,
 )
-from rinkline.command_factories import (
+from rinkline.command_delegates import (
     calculator,
     creator,
     dated_transitioner,
