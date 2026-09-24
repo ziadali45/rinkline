@@ -33,9 +33,9 @@ jobs:
       - name: Duplication gate
         run: uv run python scripts/duplication.py
       - name: Tests with coverage
-        # Coverage is measured and reported (config in
-        # pyproject.toml); the suite itself is the gate, the
-        # percentage is evidence, not a target to game.
+        # `coverage report` enforces fail_under from
+        # pyproject.toml ([tool.coverage.report]): the step fails
+        # if total coverage drops below that floor.
         run: |
           uv run --with coverage coverage run -m pytest
           uv run --with coverage coverage report

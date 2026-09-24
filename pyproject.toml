@@ -50,6 +50,10 @@ source = ["rinkline"]
 branch = true
 
 [tool.coverage.report]
+# Measured 86.61% (branch coverage, full suite); the floor sits
+# two points under the measurement so ordinary churn does not
+# flake CI, while a real coverage drop fails `coverage report`.
+fail_under = 84
 show_missing = true
 skip_covered = true
 exclude_lines = ["pragma: no cover", "if __name__ == .__main__."]
