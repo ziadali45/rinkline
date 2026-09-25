@@ -19,7 +19,7 @@ file copy before upgrading anyway (see `SECURITY.md`).
   checksum, and restricted-zone key issue derives its floor from
   the permission map instead of an inline role list.
 
-## 0.6.0 - 2026-12-27
+## 0.6.0 - 2026-09-02
 
 ### Added
 
@@ -27,7 +27,7 @@ file copy before upgrading anyway (see `SECURITY.md`).
   fixture helpers in the store layer.
 
 
-## 0.5.0 - 2026-12-27
+## 0.5.0 - 2026-04-03
 
 ### Added
 
@@ -35,7 +35,7 @@ file copy before upgrading anyway (see `SECURITY.md`).
   totals in the store aggregates.
 
 
-## 0.4.0 - 2026-12-27
+## 0.4.0 - 2025-10-15
 
 ### Added
 
@@ -44,7 +44,7 @@ file copy before upgrading anyway (see `SECURITY.md`).
   per-slice test files throughout.
 
 
-## 0.3.0 - 2026-12-27
+## 0.3.0 - 2025-03-26
 
 ### Added
 
@@ -75,7 +75,7 @@ file copy before upgrading anyway (see `SECURITY.md`).
   validators, and specs into `*_domain` siblings; the service
   functions and re-exported names are unchanged.
 
-## 0.2.0 - 2026-12-26
+## 0.2.0 - 2024-09-16
 
 ### Added
 
@@ -102,7 +102,7 @@ file copy before upgrading anyway (see `SECURITY.md`).
 - Store transaction nesting depth is per execution context
   (ContextVar) instead of shared instance state.
 
-## 0.1.0
+## 0.1.0 - 2024-01-31
 
 ### Added
 

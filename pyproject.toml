@@ -8,11 +8,12 @@ version = "0.6.0"
 description = "Operations CLI for an ice rink: sheets, sessions, skate rentals, safety."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "Proprietary" }
-dependencies = ["structlog>=24.1"]
+authors = [{ name = "Ziad Ali" }]
+license = { text = "MIT" }
+dependencies = ["structlog>=23.1"]
 
 [project.optional-dependencies]
-sentry = ["sentry-sdk>=2.0"]
+sentry = ["sentry-sdk>=1.14"]
 
 [project.scripts]
 rinkline = "rinkline.cli:main"

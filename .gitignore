@@ -14,3 +14,8 @@ build/
 .env
 .coverage
 htmlcov/
+STATE.md
+TODO.md
+PLAN.md
+NOTES.md
+SCRATCH.md
