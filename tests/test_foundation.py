@@ -257,7 +257,7 @@ def test_duplication_ceilings_are_the_agreed_ones() -> None:
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.CEILING_PERCENT == 16.0
+    assert module.CEILING_PERCENT == 12.0
     assert module.CEILING_BLOCK_REPEATS == 5
     percent, repeats, _total = module.measure()
     assert percent <= 14.5

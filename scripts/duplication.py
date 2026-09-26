@@ -1,4 +1,4 @@
-"""Duplication gate: ceilings 16.0% duplicated lines / block repeat 5.
+"""Duplication gate: ceilings 12.0% duplicated lines / block repeat 5.
 
 A line counts as duplicated when it belongs to a normalised block of
 ``BLOCK`` consecutive meaningful lines that appears more than once
@@ -19,7 +19,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-CEILING_PERCENT = 16.0
+CEILING_PERCENT = 12.0
 CEILING_BLOCK_REPEATS = 5
 BLOCK = 4
 ROOT = Path(__file__).resolve().parent.parent
