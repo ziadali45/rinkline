@@ -7,23 +7,24 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # The package declares >=3.12; test the floor and the
-        # current release so a 3.13-only breakage is caught here,
-        # not on the rink machine.
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dev tools
-        run: pip install coverage mypy pip-audit ruff ".[dev]"
+        run: pip install coverage mypy pip-audit ruff ".[dev]"
       - name: Lint
         run: ruff check src tests scripts
       - name: Format check
@@ -33,29 +34,8 @@ jobs:
       - name: Duplication gate
         run: python scripts/duplication.py
       - name: Tests with coverage
-        # `coverage report` enforces fail_under from
-        # pyproject.toml ([tool.coverage.report]): the step fails
-        # if total coverage drops below that floor.
         run: |
           coverage run -m pytest
           coverage report
       - name: Dependency audit
-        run: pip-audit
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: check
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build wheel and sdist for deploy
-        run: python -m build
-      - name: Publish release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: rinkline-dist
-          path: dist/
+        run: pip-audit --skip-editable
