@@ -7,7 +7,7 @@ Python 3.12, SQLite storage, no server to babysit.
 ## Quick start
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 export RINKLINE_TOKEN_SECRET="$(openssl rand -hex 24)"   # >= 16 chars, keep secret
 export RINKLINE_DB="$PWD/rinkline.db"
 
@@ -15,18 +15,18 @@ export RINKLINE_DB="$PWD/rinkline.db"
 # the token secret above + a chosen token in the environment
 # (never argv). Missing any one refuses the bootstrap.
 RINKLINE_ALLOW_BOOTSTRAP=1 RINKLINE_NEW_TOKEN=<redacted> \
-    uv run rinkline actors add --name ada --role admin
+    rinkline actors add --name ada --role admin
 
 export RINKLINE_ACTOR=ada
 export RINKLINE_TOKEN=<token from above>
 
-uv run rinkline sheets add --name "Main rink" --length-m 60 --width-m 30 \
+rinkline sheets add --name "Main rink" --length-m 60 --width-m 30 \
     --current-thickness-mm 35
-uv run rinkline sessions add --sheet-id 1 --title "Public skate" \
+rinkline sessions add --sheet-id 1 --title "Public skate" \
     --starts-at 2026-12-26T18:00:00Z --ends-at 2026-12-26T20:00:00Z \
     --base-price-cents 1200
-uv run rinkline sessions admit --session-id 1 --skater-name "Sam" --category child
-uv run rinkline system health
+rinkline sessions admit --session-id 1 --skater-name "Sam" --category child
+rinkline system health
 ```
 
 Output is JSON on stdout (metrics are Prometheus text). Errors go to
@@ -70,13 +70,13 @@ from the live registry and pinned by a test, so it cannot drift.
 ## Development
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 ruff check src tests scripts
 ruff format --check src tests scripts
 mypy
-uv run python scripts/duplication.py   # ceilings: 12.0% / 5 repeats
+python scripts/duplication.py   # ceilings: 12.0% / 5 repeats
 pytest
-uv run python scripts/generate_command_reference.py  # after command changes
+python scripts/generate_command_reference.py  # after command changes
 ```
 
 Layout: `src/rinkline/` holds the foundation modules (`errors`,
@@ -107,10 +107,9 @@ SQLite database.
 
 ## Install
 
-Python 3.12 and [uv](https://docs.astral.sh/uv/) are the only
-requirements. `pip install -e .` creates the environment from the
-committed lockfile; the optional `sentry` extra
-(`pip install -e . --extra sentry`) enables error reporting when
+Python 3.12 is the only requirement. `pip install -e ".[dev]"`
+installs the package and development tools; the optional `sentry`
+extra (`pip install -e ".[sentry]"`) enables error reporting when
 `SENTRY_DSN` is set.
 
 ## Environment
@@ -169,7 +168,7 @@ live registry and pinned by a test.
 ruff check src tests scripts
 ruff format --check src tests scripts
 mypy
-uv run python scripts/duplication.py
+python scripts/duplication.py
 pytest
 ```
 

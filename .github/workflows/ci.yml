@@ -19,11 +19,11 @@ jobs:
         python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install -e .
+        run: pip install -e ".[dev]"
       - name: Lint
         run: ruff check src tests scripts
       - name: Format check
@@ -31,16 +31,16 @@ jobs:
       - name: Type check
         run: mypy
       - name: Duplication gate
-        run: uv run python scripts/duplication.py
+        run: python scripts/duplication.py
       - name: Tests with coverage
         # `coverage report` enforces fail_under from
         # pyproject.toml ([tool.coverage.report]): the step fails
         # if total coverage drops below that floor.
         run: |
-          uv run --with coverage coverage run -m pytest
-          uv run --with coverage coverage report
+          coverage run -m pytest
+          coverage report
       - name: Dependency audit
-        run: uv run --with pip-audit pip-audit
+        run: pip-audit
   release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: check
@@ -49,9 +49,11 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Build wheel and sdist for deploy
-        run: uv build
+        run: python -m build
       - name: Publish release artifacts
         uses: actions/upload-artifact@v4
         with:

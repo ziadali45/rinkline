@@ -57,13 +57,13 @@ failure-case tests is not done.
 All of these must pass before review; CI runs the same list:
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 ruff check src tests scripts
 ruff format --check src tests scripts
 mypy            # strict
-uv run python scripts/duplication.py
+python scripts/duplication.py
 pytest
-uv run python scripts/generate_command_reference.py  # after command changes
+python scripts/generate_command_reference.py  # after command changes
 ```
 
 Keep files under 500 lines (aim near 300; split at a real seam).
